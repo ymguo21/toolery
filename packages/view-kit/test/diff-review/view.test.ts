@@ -657,3 +657,34 @@ describe("commands", () => {
     expect(states()[0]).toBe("pending");
   });
 });
+
+describe("a revise follow-up", () => {
+  /** A snapshot of another run of the same panel, as a revise turn makes. */
+  const ofRun = (runId: string, options: SnapshotOptions): ViewSnapshot => {
+    const value = snapshot(options);
+    return { ...value, state: { ...value.state, runId } };
+  };
+
+  it("drops the decisions about the old version and reviews the new one", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept");
+    click("reject");
+    expect(states()).toEqual(["accepted", "rejected", "pending", "pending"]);
+    // The turn starts: the steps after the revised one have no output yet.
+    transport.push({ type: "snapshot", snapshot: ofRun("run-2", { original: ORIGINAL, revised: "<result>There were", diff: null, status: "running" }) });
+    expect(root.querySelectorAll(".dr-chg")).toHaveLength(0);
+    expect(root.textContent).toContain("Checking the text…");
+    const revisedAgain = "There were five apples. She goes to school. I received your message.";
+    transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, revisedAgain)) });
+    expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
+    expect([...root.querySelectorAll(".dr-chg ins")].map((n) => n.textContent)).toContain("received");
+    expect(currentId()).toBe("c0");
+  });
+
+  it("reviews a new version that equals the old one afresh, since it is a new run", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept");
+    transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, REVISED)) });
+    expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
+  });
+});

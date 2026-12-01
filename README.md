@@ -79,6 +79,7 @@ When you need more, the same folder grows with you:
 |---|---|---|
 | **Parameters** | Options users set in Settings or right in the panel's toolbar | Translate's target language |
 | **Images** | Screenshots sent straight to a vision model | Formula → LaTeX |
+| **Follow-up** | Changes or questions typed below the result, without leaving the panel | Translate's revisions ("more formal") |
 | **Steps of your own** | TypeScript or JavaScript between, before or after AI calls | Translate's prompt picker |
 | **Events** | Follow-up AI calls triggered from the view | Grammar review's "Explain" |
 | **A view of your own** | Any HTML page, rendered in the panel | Translate, Formula → LaTeX |

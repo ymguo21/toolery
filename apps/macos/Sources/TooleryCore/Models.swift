@@ -299,6 +299,26 @@ public struct ToolSummary: Codable, Equatable, Sendable {
     /// each once: the files that must exist in `folder`.
     public var files: [String]
     public var icon: Icon?
+    /// The manifest's `followUp`, or nil for a tool without one (the core
+    /// sends `null`; older cores leave the key out).
+    public var followUp: FollowUp?
+
+    /// `ToolSummary.followUp`: the user can keep working on a finished result
+    /// by typing an instruction below it.
+    public struct FollowUp: Codable, Equatable, Sendable {
+        /// The id of the step that gets the instruction.
+        public var step: String
+        /// "revise" (the instruction changes the result) or "thread" (a question about it).
+        public var mode: String
+        /// The hint for the input field, in the interface language of the settings at load time.
+        public var placeholder: String?
+
+        public init(step: String, mode: String, placeholder: String? = nil) {
+            self.step = step
+            self.mode = mode
+            self.placeholder = placeholder
+        }
+    }
 
     public struct ViewRef: Codable, Equatable, Sendable {
         /// "core/<name>" for a core view, otherwise "./<path>" of the tool's own page in `folder`.
@@ -322,6 +342,72 @@ public struct LoadToolsResult: Codable, Equatable, Sendable {
     public init(tools: [ToolSummary], problems: [LoadProblem]) {
         self.tools = tools
         self.problems = problems
+    }
+}
+
+/// `FollowUpState` (packages/protocol/src/view.ts), as far as the app needs
+/// it for the input bar: what `followUpChanged` passes. The completed turns
+/// are only counted; their content is the view's to show.
+public struct FollowUpState: Decodable, Equatable, Sendable {
+    /// "revise" or "thread".
+    public var mode: String
+    /// The manifest's placeholder in the interface language, or nil.
+    public var placeholder: String?
+    /// A follow-up would be accepted now.
+    public var available: Bool
+    /// How many turns have completed.
+    public var turnCount: Int
+    /// The turn in progress, or the last one that failed or was cancelled.
+    public var pending: Pending?
+
+    public struct Pending: Decodable, Equatable, Sendable {
+        public var instruction: String
+        /// "running" or "error".
+        public var status: String
+        /// The code of the error of a failed turn; "cancelled" when it was stopped.
+        public var errorCode: String?
+
+        public var isRunning: Bool { status == "running" }
+
+        public init(instruction: String, status: String, errorCode: String? = nil) {
+            self.instruction = instruction
+            self.status = status
+            self.errorCode = errorCode
+        }
+
+        private enum Keys: String, CodingKey { case instruction, status, error }
+        private struct Failure: Decodable { let code: String? }
+
+        public init(from decoder: Decoder) throws {
+            let keyed = try decoder.container(keyedBy: Keys.self)
+            instruction = try keyed.decode(String.self, forKey: .instruction)
+            status = try keyed.decode(String.self, forKey: .status)
+            errorCode = try keyed.decodeIfPresent(Failure.self, forKey: .error)?.code
+        }
+    }
+
+    public init(mode: String, placeholder: String? = nil, available: Bool, turnCount: Int = 0, pending: Pending? = nil) {
+        self.mode = mode
+        self.placeholder = placeholder
+        self.available = available
+        self.turnCount = turnCount
+        self.pending = pending
+    }
+
+    private enum Keys: String, CodingKey { case mode, placeholder, available, turns, pending }
+
+    public init(from decoder: Decoder) throws {
+        let keyed = try decoder.container(keyedBy: Keys.self)
+        mode = try keyed.decode(String.self, forKey: .mode)
+        placeholder = try keyed.decodeIfPresent(String.self, forKey: .placeholder)
+        available = try keyed.decodeIfPresent(Bool.self, forKey: .available) ?? false
+        turnCount = try keyed.decodeIfPresent([JSONValue].self, forKey: .turns)?.count ?? 0
+        pending = try keyed.decodeIfPresent(Pending.self, forKey: .pending)
+    }
+
+    /// Parses the JSON of `NativeHost.followUpChanged`; nil when it is not a follow-up state.
+    public static func parse(_ json: String) -> FollowUpState? {
+        try? decodeJSON(FollowUpState.self, from: json)
     }
 }
 

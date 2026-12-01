@@ -56,6 +56,14 @@ describe("newTool", () => {
     expect(checkTool(tool)).toEqual([]);
   });
 
+  it("lets the user ask follow-up questions about the answer", () => {
+    const tool = newTool("asker", dir);
+    const manifest = validateManifest(JSON.parse(readFileSync(join(tool, "tool.json"), "utf8")));
+    expect(manifest.followUp).toEqual({ step: "answer", mode: "thread" });
+    expect(manifest.steps.map((step) => step.id)).toContain("answer");
+    expect(readFileSync(join(tool, "README.md"), "utf8")).toContain("followUp");
+  });
+
   it("refuses an invalid id and an existing folder", () => {
     expect(() => newTool("Demo Tool", dir)).toThrow(/not a valid tool id/);
     newTool("demo", dir);

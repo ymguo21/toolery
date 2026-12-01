@@ -28,6 +28,11 @@ final class WebViewChannel: ViewChannel {
     func resized(_ height: Double) {
         DispatchQueue.main.async { [weak owner] in owner?.onHeight(CGFloat(height)) }
     }
+
+    func followUpChanged(_ followUpJSON: String) {
+        guard let state = FollowUpState.parse(followUpJSON) else { return }
+        DispatchQueue.main.async { [weak owner] in owner?.followUpChanged(state) }
+    }
 }
 
 /// One session's result: the native toolbar on top of a transparent web view
@@ -44,6 +49,10 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
     private let core: CoreHost
     private let toolbar: ToolbarView
     private let webView: ViewWebView
+    /// The input bar at the bottom, for a tool with `followUp`; nil otherwise.
+    private let followUpBar: FollowUpBar?
+    /// The first follow-up of the panel pins it, so the conversation survives a click elsewhere.
+    private var sentFollowUp = false
     private let fields: [String: ParamField]
     /// The page's own address; nothing else may load in the panel.
     private var page: URL?
@@ -55,6 +64,7 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         let strings = Strings(locale: locale)
         let toolTitle = localizedText(tool.name, locale: locale) ?? tool.displayName
         toolbar = ToolbarView(strings: strings, toolTitle: toolTitle, badge: ToolBadge(tool))
+        followUpBar = tool.followUp.map { FollowUpBar(declared: $0, strings: strings) }
         fields = Dictionary(uniqueKeysWithValues: tool.params.compactMap { name, spec in
             ParamField.parse(name: name, spec: spec, locale: locale).map { (name, $0) }
         })
@@ -82,10 +92,22 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         view.frame = NSRect(x: 0, y: 0, width: width, height: height)
         toolbar.frame = NSRect(x: 0, y: height - PanelGeometry.toolbarHeight, width: width, height: PanelGeometry.toolbarHeight)
         toolbar.autoresizingMask = [.width, .minYMargin]
-        webView.frame = NSRect(x: 0, y: 0, width: width, height: height - PanelGeometry.toolbarHeight)
+        // The bar, when there is one, takes the bottom; the page fills what is between.
+        let barHeight = followUpBar == nil ? 0 : PanelGeometry.followUpBarHeight
+        webView.frame = NSRect(x: 0, y: barHeight, width: width, height: height - PanelGeometry.toolbarHeight - barHeight)
         webView.autoresizingMask = [.width, .height]
         view.addSubview(webView)
         view.addSubview(toolbar)
+        if let followUpBar {
+            followUpBar.frame = NSRect(x: 0, y: 0, width: width, height: barHeight)
+            followUpBar.autoresizingMask = [.width, .maxYMargin]
+            view.addSubview(followUpBar)
+            followUpBar.onSend = { [weak self] instruction in self?.sendFollowUp(instruction) ?? false }
+            followUpBar.onStop = { [weak self] in
+                guard let self else { return }
+                self.core.cancel(session: self.session)
+            }
+        }
 
         toolbar.onPin = onPin
         toolbar.onCommand = { [weak self] id in
@@ -113,6 +135,29 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         return view.isDescendant(of: webView)
     }
 
+    /// The follow-up field to give keyboard focus to (Tab), when the tool has
+    /// one, it can be typed in now, and it does not have focus already.
+    func followUpFieldToFocus(_ responder: NSResponder?) -> NSView? {
+        guard let followUpBar, followUpBar.field.isEnabled, !followUpBar.hasFocus(responder) else { return nil }
+        return followUpBar.field
+    }
+
+    /// Sends a follow-up the user typed. True when the core accepted it.
+    private func sendFollowUp(_ instruction: String) -> Bool {
+        do {
+            try core.followUp(session: session, instruction: instruction)
+        } catch {
+            NSLog("Toolery: follow-up refused: \(error)")
+            return false
+        }
+        if !sentFollowUp {
+            sentFollowUp = true
+            // As if the pin button had been pressed: clicking into another app keeps the panel.
+            toolbar.setPinned(true)
+        }
+        return true
+    }
+
     /// Stops the page and lets go of it. The session itself is closed by the shell.
     func teardown() {
         channel.owner = nil
@@ -135,6 +180,10 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
     fileprivate func toolbarChanged(_ spec: ToolbarSpec) {
         commands = spec.commands
         toolbar.update(spec, fields: fields)
+    }
+
+    fileprivate func followUpChanged(_ state: FollowUpState) {
+        followUpBar?.update(state)
     }
 
     // MARK: - Page to core

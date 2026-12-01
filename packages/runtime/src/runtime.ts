@@ -11,6 +11,9 @@ import {
   type CancelSource,
   type CancelToken,
   type ErrorInfo,
+  type FollowUpPending,
+  type FollowUpState,
+  type FollowUpTurn,
   type HostBridge,
   type HostSettings,
   type Json,
@@ -20,6 +23,7 @@ import {
   type RuntimeToViewMessage,
   type StepContext,
   type StepDefinition,
+  type StepFollowUp,
   type StepState,
   type ViewChannel,
   type ViewSnapshot,
@@ -106,6 +110,21 @@ export interface Run {
    * copy: changing it changes nothing.
    */
   readonly toolbar: ViewToolbar | null;
+  /**
+   * Sends a follow-up instruction, exactly as the view's "follow-up" message
+   * would. In "revise" mode this starts a new run (follow `current`); in
+   * "thread" mode the answer goes to `followUpState`. Acts on the view
+   * channel, so it does not matter which run of the chain it is called on.
+   * Throws TooleryError "bad_request" when the follow-up is refused: the tool
+   * declares no `followUp`, no run of the chain has ended "done" since the
+   * last rerun, or the instruction is empty after trimming.
+   */
+  followUp(instruction: string): void;
+  /**
+   * The follow-up state snapshots carry (`ViewSnapshot.followUp`), or null
+   * when the tool declares no `followUp`. A copy.
+   */
+  readonly followUpState: FollowUpState | null;
 }
 
 export interface Runtime {
@@ -157,6 +176,26 @@ interface Env extends RuntimeOptions {
   nextRunId: () => string;
 }
 
+/** What a revise run is made from; kept on the run so `rerun({})` can repeat it. */
+interface ReviseTurn {
+  instruction: string;
+  /** The run whose result the turn revises: the last run of the conversation that ended done. */
+  base: RunImpl;
+  /** The completed turns when this turn started. */
+  before: FollowUpTurn[];
+}
+
+/** A thread answer in flight. */
+interface ThreadAnswer {
+  instruction: string;
+  /** The finished run the question is about. */
+  run: RunImpl;
+  /** Its own, so that stopping one answer leaves the run and later answers alone. */
+  source: CancelSource;
+}
+
+type AnswerResult = { ok: true; output: JsonObject } | { ok: false; error: ErrorInfo };
+
 /**
  * A view channel plus the chain of runs shown on it. Messages from the view
  * always go to the current run.
@@ -169,6 +208,15 @@ class Session {
   toolbar: ViewToolbar | null = null;
   private toolbarKey: string | null = null;
   private readonly snapshots: Throttle | null;
+
+  // The follow-up conversation (tools with `followUp` only). In memory, for the life of the channel.
+  private turns: FollowUpTurn[] = [];
+  private pending: FollowUpPending | null = null;
+  /** The last run of the conversation that ended done; follow-ups build on it. Null: none accepted. */
+  private base: RunImpl | null = null;
+  private answer: ThreadAnswer | null = null;
+  /** What `followUpChanged` was last called with, without streamed output. */
+  private followUpKey: string | null = null;
 
   readonly env: Env;
   readonly tool: ResolvedTool;
@@ -189,6 +237,7 @@ class Session {
    */
   begin(input: PipelineInput): RunImpl {
     this.current = new RunImpl(this, input);
+    this.notifyFollowUp();
     this.current.begin();
     this.view?.onMessage((raw) => {
       try {
@@ -274,6 +323,11 @@ class Session {
       case "cancel":
         run.cancel();
         break;
+      case "follow-up": {
+        const problem = this.followUp(message.instruction);
+        if (problem) this.warn(`Ignoring follow-up: ${problem}`);
+        break;
+      }
       case "resize":
         try {
           this.env.host.viewResized?.(message.height, { runId: run.runId, toolId: this.tool.id });
@@ -331,6 +385,11 @@ class Session {
 
   private rerun(text: string | undefined, params: JsonObject | undefined): void {
     const previous = this.current;
+    // Retrying a revise turn repeats it: same instruction, same base.
+    if (text === undefined && params === undefined && previous.turn) {
+      this.startTurn(previous.turn);
+      return;
+    }
     let input = previous.input;
     if (text !== undefined) {
       if (input.kind === "text") {
@@ -342,10 +401,140 @@ class Session {
       }
     }
     if (params) this.overrides = { ...this.overrides, ...clone(params) };
+    // The result the conversation was about is being regenerated.
+    this.clearConversation();
     const next = new RunImpl(this, input);
     this.current = next;
     previous.cancel();
     next.begin();
+    this.notifyFollowUp();
+  }
+
+  // ───────────── follow-up ─────────────
+
+  /** Starts a follow-up. Returns why it was refused, or null when it was accepted. */
+  followUp(raw: unknown): string | null {
+    const spec = this.tool.followUp;
+    if (!spec) return `tool "${this.tool.id}" declares no followUp`;
+    if (typeof raw !== "string") return `the instruction is ${describeType(raw)}, not a string`;
+    const instruction = raw.trim();
+    if (instruction === "") return "the instruction is empty";
+    if (!this.base) return "there is no finished result to build on yet";
+    if (spec.mode === "revise") this.startTurn({ instruction, base: this.base, before: clone(this.turns) });
+    else this.ask(instruction, this.base);
+    return null;
+  }
+
+  /** A new run for a revise turn, replacing the current one as a rerun does. */
+  private startTurn(turn: ReviseTurn): void {
+    const previous = this.current;
+    // Repeating a turn that had finished takes it back out of the turns.
+    this.turns = clone(turn.before);
+    this.base = turn.base;
+    this.pending = { instruction: turn.instruction, status: "running" };
+    const next = new RunImpl(this, turn.base.input, turn);
+    this.current = next;
+    previous.cancel();
+    next.begin();
+    this.notifyFollowUp();
+  }
+
+  /** Answers a thread question on the finished run, without a new run. */
+  private ask(instruction: string, run: RunImpl): void {
+    this.stopAnswer(null, false);
+    const answer: ThreadAnswer = { instruction, run, source: createCancelSource() };
+    this.answer = answer;
+    this.pending = { instruction, status: "running" };
+    this.changed(run, true);
+    this.notifyFollowUp();
+    const onProgress = (partial: JsonObject): void => {
+      if (this.answer !== answer || !this.pending) return;
+      this.pending.output = partial;
+      this.changed(run, false);
+    };
+    void run.answer(answer, clone(this.turns), onProgress).then((result) => {
+      if (this.answer !== answer) return;
+      this.answer = null;
+      if (result.ok) {
+        this.turns.push({ instruction, output: result.output });
+        this.pending = null;
+      } else {
+        const partial = this.pending?.output;
+        this.pending = { instruction, status: "error", error: result.error, ...(partial ? { output: partial } : {}) };
+      }
+      this.changed(run, true);
+      this.notifyFollowUp();
+    });
+  }
+
+  /**
+   * Stops the thread answer in flight, if `run` (any run when null) is the one
+   * it is about. `record`: keep it as a cancelled pending turn, as a stop
+   * by the user does; otherwise it is dropped without a trace. Returns
+   * whether there was an answer to stop.
+   */
+  stopAnswer(run: RunImpl | null, record: boolean): boolean {
+    const answer = this.answer;
+    if (!answer || (run !== null && answer.run !== run)) return false;
+    this.answer = null;
+    answer.source.cancel();
+    if (!record) return true;
+    const partial = this.pending?.output;
+    this.pending = { instruction: answer.instruction, status: "error", error: cancelledError(), ...(partial ? { output: partial } : {}) };
+    this.changed(answer.run, true);
+    this.notifyFollowUp();
+    return true;
+  }
+
+  private clearConversation(): void {
+    this.stopAnswer(null, false);
+    this.turns = [];
+    this.pending = null;
+    this.base = null;
+  }
+
+  /** A run of this channel ended. Called before its final snapshot goes out. */
+  runFinished(run: RunImpl, status: "done" | "error" | "cancelled"): void {
+    const spec = this.tool.followUp;
+    if (!spec || run !== this.current) return;
+    const turn = run.turn;
+    if (status === "done") {
+      if (turn) {
+        this.turns = [...clone(turn.before), { instruction: turn.instruction, output: run.outputOf(spec.step) ?? {} }];
+        this.pending = null;
+      }
+      this.base = run;
+    } else if (turn) {
+      this.pending = { instruction: turn.instruction, status: "error", error: run.error ?? cancelledError() };
+    }
+    this.notifyFollowUp();
+  }
+
+  /** The conversation as snapshots carry it, or null for a tool without `followUp`. A copy. */
+  followUpState(): FollowUpState | null {
+    const spec = this.tool.followUp;
+    if (!spec) return null;
+    return {
+      mode: spec.mode,
+      placeholder: spec.placeholder === undefined ? null : localize(spec.placeholder, this.current.locale),
+      available: this.base !== null,
+      turns: clone(this.turns),
+      pending: this.pending ? clone(this.pending) : null,
+    };
+  }
+
+  /** Tells the host when the state changed in a way its input field cares about (not for streamed output). */
+  private notifyFollowUp(): void {
+    const state = this.followUpState();
+    if (!state) return;
+    const key = JSON.stringify({ ...state, pending: state.pending ? { ...state.pending, output: undefined } : null });
+    if (key === this.followUpKey) return;
+    this.followUpKey = key;
+    try {
+      this.env.host.followUpChanged?.(state, this.context());
+    } catch (error) {
+      this.warn(`followUpChanged failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 }
 
@@ -365,11 +554,16 @@ class RunImpl implements Run {
   private finished = false;
   private settingsError: ErrorInfo | null = null;
   private inputProblem: string | null = null;
+  /** Main steps before this index are carried over from the base of a revise turn, not run. */
+  private readonly carried: number;
 
   private readonly session: Session;
+  /** Set when this run is a revise turn. */
+  readonly turn: ReviseTurn | null;
 
-  constructor(session: Session, input: PipelineInput) {
+  constructor(session: Session, input: PipelineInput, turn?: ReviseTurn) {
     this.session = session;
+    this.turn = turn ?? null;
     const { env, tool } = session;
     this.runId = env.nextRunId();
     this.toolId = tool.id;
@@ -386,16 +580,23 @@ class RunImpl implements Run {
     this.settings = settings;
     this.ai = env.ai.client(providerFor(settings, tool.id));
     const userParams = hasOwn(settings.toolParams ?? {}, tool.id) ? settings.toolParams[tool.id] : undefined;
-    this.params = resolveParams(
-      tool.params,
-      [
-        { origin: "settings", values: userParams },
-        { origin: "view", values: session.overrides },
-      ],
-      (message, data) => session.warn(message, data),
-    );
+    // A revise turn runs with the input and parameters of the result it revises.
+    this.params = turn
+      ? clone(turn.base.params)
+      : resolveParams(
+          tool.params,
+          [
+            { origin: "settings", values: userParams },
+            { origin: "view", values: session.overrides },
+          ],
+          (message, data) => session.warn(message, data),
+        );
+    this.carried = turn ? Math.max(0, tool.steps.findIndex((step) => step.id === tool.followUp?.step)) : 0;
     const steps: { [id: string]: StepState } = {};
-    for (const step of tool.steps) steps[step.id] = { status: "pending" };
+    tool.steps.forEach((step, index) => {
+      const earlier = index < this.carried ? turn?.base.live.steps[step.id]?.output : undefined;
+      steps[step.id] = earlier ? { status: "done", output: clone(earlier) } : { status: "pending" };
+    });
     this.live = { runId: this.runId, toolId: tool.id, status: "running", input: this.input, params: this.params, steps };
   }
 
@@ -415,8 +616,33 @@ class RunImpl implements Run {
     this.session.command(id);
   }
 
+  followUp(instruction: string): void {
+    const problem = this.session.followUp(instruction);
+    if (problem) throw new TooleryError({ code: "bad_request", message: `Follow-up refused: ${problem}` });
+  }
+
+  get followUpState(): FollowUpState | null {
+    return this.session.followUpState();
+  }
+
   get state(): PipelineState {
     return clone(this.live);
+  }
+
+  /** The interface language of this run's settings. */
+  get locale(): string {
+    return this.settings.locale;
+  }
+
+  /** The run's error, once it has ended in one. */
+  get error(): ErrorInfo | undefined {
+    return this.live.error ? clone(this.live.error) : undefined;
+  }
+
+  /** A copy of a main step's output, if it has one. */
+  outputOf(stepId: string): JsonObject | undefined {
+    const output = this.live.steps[stepId]?.output;
+    return output ? clone(output) : undefined;
   }
 
   begin(): void {
@@ -450,8 +676,12 @@ class RunImpl implements Run {
   }
 
   cancel(): void {
+    // A thread answer about this run stops with it (also when the run itself has long finished).
+    const stoppedAnswer = this.session.stopAnswer(this, true);
     if (this.finished) {
-      this.source.cancel();
+      // On a finished run, a stop with an answer in flight means "stop the answer": the
+      // run's own source (and with it every later `emit` handler) stays usable.
+      if (!stoppedAnswer) this.source.cancel();
       return;
     }
     this.source.cancel();
@@ -467,6 +697,7 @@ class RunImpl implements Run {
     const tool = this.session.tool;
     const steps: RefScope["steps"] = {};
     for (const [id, step] of Object.entries(this.live.steps)) if (step.output) steps[id] = step.output;
+    const followUp = this.session.followUpState();
     return {
       props: resolveWith(tool.view.with, { input: this.input, params: this.params, steps, settings: this.refSettings() }, "lenient"),
       state: clone(this.live),
@@ -474,6 +705,7 @@ class RunImpl implements Run {
       theme: this.settings.theme,
       locale: this.settings.locale,
       nativeToolbar: this.session.nativeToolbar(),
+      ...(followUp ? { followUp } : {}),
     };
   }
 
@@ -481,8 +713,9 @@ class RunImpl implements Run {
 
   private async execute(): Promise<void> {
     try {
-      for (const step of this.session.tool.steps) {
+      for (const [index, step] of this.session.tool.steps.entries()) {
         if (this.finished) return;
+        if (index < this.carried) continue;
         const ok = await this.runMainStep(step);
         if (!ok) return;
       }
@@ -498,11 +731,21 @@ class RunImpl implements Run {
     this.live.steps[step.id] = stepState;
     this.session.changed(this, true);
     let active = true;
-    const context = this.context(step, this.source.token, (partial) => {
-      if (!active || this.finished) return;
-      stepState.output = partial;
-      this.session.changed(this, false);
-    });
+    const turn = this.turn;
+    const followUp: StepFollowUp | undefined =
+      turn && step.id === this.session.tool.followUp?.step
+        ? { mode: "revise", instruction: turn.instruction, previous: turn.base.outputOf(step.id) ?? {}, turns: clone(turn.before) }
+        : undefined;
+    const context = this.context(
+      step,
+      this.source.token,
+      (partial) => {
+        if (!active || this.finished) return;
+        stepState.output = partial;
+        this.session.changed(this, false);
+      },
+      followUp,
+    );
     try {
       const definition = await this.loadStep(step);
       if (this.finished) return false;
@@ -535,6 +778,7 @@ class RunImpl implements Run {
         if (step.status === "running") this.live.steps[id] = { ...step, status: "error", error: { ...cancelledError(), step: id } };
       }
     }
+    this.session.runFinished(this, status);
     this.session.changed(this, true);
     const context = { runId: this.runId, toolId: this.toolId };
     if (status === "error" && error) {
@@ -548,11 +792,45 @@ class RunImpl implements Run {
     this.resolveDone(clone(this.live));
   }
 
-  /** Outputs of main steps that have finished. */
-  private finalOutputs(): RefScope["steps"] {
+  /** Outputs of main steps that have finished; with `before`, only of the steps listed before that one. */
+  private finalOutputs(before?: string): RefScope["steps"] {
+    const ids = this.session.tool.steps.map((step) => step.id);
+    const end = before === undefined ? ids.length : ids.indexOf(before);
     const steps: RefScope["steps"] = {};
-    for (const [id, step] of Object.entries(this.live.steps)) if (step.status === "done" && step.output) steps[id] = step.output;
+    for (const [id, step] of Object.entries(this.live.steps)) {
+      if (step.status === "done" && step.output && ids.indexOf(id) < end) steps[id] = step.output;
+    }
     return steps;
+  }
+
+  /**
+   * Runs the follow-up step once more on this finished run, for a thread
+   * question: its `with` resolved as in the main run, `context.followUp` set.
+   * Leaves the pipeline state alone. Never rejects.
+   */
+  async answer(answer: ThreadAnswer, turns: FollowUpTurn[], onProgress: (partial: JsonObject) => void): Promise<AnswerResult> {
+    const tool = this.session.tool;
+    const step = tool.steps.find((candidate) => candidate.id === tool.followUp?.step);
+    const token = answer.source.token;
+    if (!step) return { ok: false, error: { code: "step_not_found", message: "The follow-up step is not in the pipeline" } };
+    try {
+      const previous = this.outputOf(step.id);
+      if (!previous) throw new TooleryError({ code: "step_failed", message: `Step "${step.id}" has no output to follow up on`, step: step.id });
+      const definition = await this.loadStep(step);
+      token.throwIfCancelled();
+      const input = resolveWith(
+        step.with,
+        { input: this.input, params: this.params, steps: this.finalOutputs(step.id), settings: this.refSettings() },
+        "strict",
+      );
+      const followUp: StepFollowUp = { mode: "thread", instruction: answer.instruction, previous, turns };
+      const context = this.context(step, token, onProgress, followUp);
+      const output = this.checkOutput(step, definition, await definition.run(input, context));
+      token.throwIfCancelled();
+      return { ok: true, output };
+    } catch (error) {
+      return { ok: false, error: token.cancelled ? cancelledError() : errorFor(error, step.id) };
+    }
   }
 
   private checkOutput(step: ResolvedStep, definition: StepDefinition, output: unknown): JsonObject {
@@ -605,10 +883,11 @@ class RunImpl implements Run {
     return definition as StepDefinition;
   }
 
-  private context(step: ResolvedStep, cancel: CancelToken, onProgress: (partial: JsonObject) => void): StepContext {
+  private context(step: ResolvedStep, cancel: CancelToken, onProgress: (partial: JsonObject) => void, followUp?: StepFollowUp): StepContext {
     const { host } = this.session.env;
     const prefix = `[${this.toolId}/${step.id}]`;
     return {
+      ...(followUp ? { followUp: clone(followUp) } : {}),
       host: {
         ai: this.ai,
         log: (level, message, data) => {

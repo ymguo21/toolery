@@ -94,6 +94,12 @@ describe("tool.json", () => {
     expect(["prompt" in input, "promptFile" in input].filter(Boolean)).toHaveLength(1);
   });
 
+  it("lets the user revise the translation by typing a follow-up", () => {
+    expect(manifest.followUp).toMatchObject({ step: "translate", mode: "revise" });
+    const placeholder = manifest.followUp?.placeholder;
+    expect(typeof placeholder === "object" && Object.keys(placeholder).sort()).toEqual(["en", "zh-Hans"]);
+  });
+
   it("declares the parameters with valid defaults", () => {
     const target = manifest.params?.target;
     expect(target?.type).toBe("enum");

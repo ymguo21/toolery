@@ -9,7 +9,7 @@
  */
 
 import type { ErrorInfo, ImageRef, Json, JsonObject, PipelineInput } from "./core.ts";
-import type { ActionName, ParamSpec, PipelineState } from "./tool.ts";
+import type { ActionName, FollowUpMode, FollowUpTurn, ParamSpec, PipelineState } from "./tool.ts";
 
 export type Theme = "light" | "dark";
 
@@ -37,6 +37,37 @@ export interface ViewSnapshot {
    * view draws its own toolbar from the same command list.
    */
   nativeToolbar?: boolean;
+  /** Present whenever the tool declares `followUp`. */
+  followUp?: FollowUpState;
+}
+
+/**
+ * The follow-up conversation of a panel. It lives as long as the panel and
+ * is cleared by any `rerun` that starts over. The input field belongs to the
+ * host; a view only shows what it needs of this (a thread conversation, for example).
+ */
+export interface FollowUpState {
+  mode: FollowUpMode;
+  /** The manifest's placeholder in the interface language, or null. */
+  placeholder: string | null;
+  /** True when a follow-up would be accepted now: the panel has a run that ended "done" to build on. */
+  available: boolean;
+  /** Completed turns, oldest first. */
+  turns: FollowUpTurn[];
+  /**
+   * The turn in progress, or the last one that failed or was cancelled
+   * (status "error", with the error; code "cancelled" when it was stopped); else null.
+   * revise: no `output` here (it is in `state`, partial while running).
+   * thread: `output` is the partial answer while running.
+   */
+  pending: FollowUpPending | null;
+}
+
+export interface FollowUpPending {
+  instruction: string;
+  status: "running" | "error";
+  output?: JsonObject;
+  error?: ErrorInfo;
 }
 
 // ───────────────────────────── commands ─────────────────────────────
@@ -164,8 +195,14 @@ export type ViewToRuntimeMessage =
   | { type: "action"; requestId: string; action: ActionName; payload: JsonObject }
   /** Start the pipeline again with changed text or parameters, e.g. after the user edited the source text. */
   | { type: "rerun"; text?: string; params?: JsonObject }
-  /** Stop the current run. */
+  /** Stop the current run, or the follow-up answer in flight. */
   | { type: "cancel" }
+  /**
+   * A follow-up instruction for the tool's `followUp` step. Ignored with a
+   * warning when the tool declares no `followUp`, when there is no finished
+   * result to build on yet, or when the instruction is empty after trimming.
+   */
+  | { type: "follow-up"; instruction: string }
   /** Height of the content in CSS pixels, so the host can size the panel. */
   | { type: "resize"; height: number }
   /** Ask for the bytes of an image as a data URL, to show it. Answered by one "result" whose value is `{ url: string }`. */
@@ -195,6 +232,12 @@ export interface TooleryView {
   act(action: ActionName, payload?: JsonObject): Promise<Json>;
   rerun(change: { text?: string; params?: JsonObject }): void;
   cancel(): void;
+  /**
+   * Sends a follow-up instruction (see `ViewSnapshot.followUp`). Normally the
+   * host's input field sends it; a view calls this only for follow-ups it
+   * offers in its own content.
+   */
+  followUp(instruction: string): void;
   /**
    * Declares the commands of this view and the parameters to offer as controls.
    * Pass the complete list every time; a call that changes nothing sends nothing.

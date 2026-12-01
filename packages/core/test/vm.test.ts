@@ -110,7 +110,7 @@ describe("end-to-end scenarios in a context without platform globals", () => {
     const failures = results.filter((r) => !r.ok).map((r) => `${r.scenario} | ${r.name}: ${r.detail}`);
     expect(failures).toEqual([]);
     const scenarios = new Set(results.map((r) => r.scenario));
-    expect(scenarios.size).toBe(8);
+    expect(scenarios.size).toBe(9);
     expect(results.filter((r) => r.info === undefined).length).toBeGreaterThan(80);
   }, 60_000);
 });

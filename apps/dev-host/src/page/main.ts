@@ -6,8 +6,9 @@
  * Node by POST; Node → page by server-sent events.
  */
 
-import type { ParamSpec, ViewToolbar } from "@toolery/protocol";
+import type { FollowUpState, ParamSpec, ViewToolbar } from "@toolery/protocol";
 import { FRAME_CHANNEL } from "@toolery/view-bridge";
+import { followUpBar } from "./follow-up-model.ts";
 import { localized, setLocale, tr, translatePage } from "./strings.ts";
 import { renderNativeToolbar, toolbarShortcut } from "./toolbar.ts";
 
@@ -30,6 +31,8 @@ interface ToolInfo {
   input: ("text" | "image")[];
   params: { [name: string]: ParamSpec };
   view: string;
+  /** The manifest's `followUp`, placeholder not yet localized. */
+  followUp: { step: string; mode: string; placeholder?: Json } | null;
   viewUrl: string | null;
   viewProblem: string | null;
 }
@@ -109,6 +112,8 @@ interface OpenPanel {
   toolbar: ViewToolbar | null;
   /** From the last snapshot: the declared parameters and the run's current values. */
   params: { specs: { [name: string]: ParamSpec }; values: JsonObject } | null;
+  /** The last follow-up state, from `followUpChanged` (via the server) or a snapshot; null before the first. */
+  followUp: FollowUpState | null;
 }
 
 // ───────────── helpers ─────────────
@@ -168,7 +173,7 @@ let state: HostState | null = null;
 let tools: ToolInfo[] = [];
 let panel: OpenPanel | null = null;
 let image: { id: string; url: string; width: number; height: number; mime: string } | null = null;
-let pipeline: { state: PipelineState; props: Json } | null = null;
+let pipeline: { state: PipelineState; props: Json; followUp: FollowUpState | null } | null = null;
 const logs: LogEntry[] = [];
 const records = new Map<number, AiRecord>();
 let activeTab = "pipeline";
@@ -218,6 +223,41 @@ function applySettings(): void {
   renderAi();
   renderLogs();
   renderToolbar();
+  renderFollowUp();
+}
+
+/** The follow-up input under the frame: the host's, as in the app (views draw none). */
+function renderFollowUp(): void {
+  const target = panel;
+  const tool = target ? tools.find((m) => m.id === target.toolId) : undefined;
+  const locale = state?.settings.locale ?? "en";
+  const declared = tool?.followUp ?? null;
+  const bar = followUpBar(Boolean(target && declared), target?.followUp ?? null, declared?.placeholder !== undefined ? localized(declared.placeholder, locale) : null, {
+    placeholder: tr("followUpPlaceholder"),
+    turns: (count) => `${count} ${tr("followUpTurns")}`,
+    failed: (code) => `${tr("followUpFailed")}: ${code}`,
+    stopped: tr("followUpStopped"),
+  });
+  $("follow-up").hidden = !bar.visible;
+  const input = $("follow-up-input") as HTMLInputElement;
+  input.disabled = !bar.enabled;
+  input.placeholder = bar.placeholder;
+  ($("follow-up-send") as HTMLButtonElement).disabled = !bar.enabled;
+  $("follow-up-stop").hidden = !bar.running;
+  $("follow-up-note").textContent = bar.note;
+}
+
+async function sendFollowUp(): Promise<void> {
+  const target = panel;
+  const input = $("follow-up-input") as HTMLInputElement;
+  const instruction = input.value.trim();
+  if (!target || instruction === "") return;
+  try {
+    await api(`/api/panels/${target.id}/follow-up`, { instruction });
+    input.value = "";
+  } catch (error) {
+    show($("run-error"), error instanceof ApiError ? `${error.info.code}: ${error.info.message}` : String(error));
+  }
 }
 
 /** What the simulated toolbar was last drawn from, so unchanged input does not redraw it. */
@@ -308,7 +348,14 @@ function renderPipeline(): void {
     if (step.output !== undefined) cell.append(details(Object.keys(step.output as object).join(", "), jsonBlock(step.output)));
     table.append(el("tr", {}, [el("td", { text: id }), el("td", { class: `status-${step.status}`, text: step.status }), cell]));
   }
-  children.push(table, details(tr("props"), jsonBlock(props)), details(tr("input"), jsonBlock(run.input)), details("params", jsonBlock(run.params)));
+  children.push(table);
+  const followUp = pipeline.followUp;
+  if (followUp) {
+    const pending = followUp.pending ? ` · ${tr("followUpPending")}: “${followUp.pending.instruction}” ${followUp.pending.status}${followUp.pending.error ? ` (${followUp.pending.error.code})` : ""}` : "";
+    const summary = `${tr("followUp")} (${followUp.mode}) · ${followUp.available ? tr("followUpAvailable") : tr("followUpUnavailable")} · ${followUp.turns.length} ${tr("followUpTurns")}${pending}`;
+    children.push(details(summary, jsonBlock(followUp), followUp.turns.length > 0 || followUp.pending !== null));
+  }
+  children.push(details(tr("props"), jsonBlock(props)), details(tr("input"), jsonBlock(run.input)), details("params", jsonBlock(run.params)));
   tab.replaceChildren(...children);
 }
 
@@ -389,6 +436,7 @@ async function loadTools(): Promise<void> {
   const result = await api<{ tools: ToolInfo[]; problems: Problem[] }>("/api/tools");
   tools = result.tools;
   renderTools();
+  renderFollowUp();
   renderProblems(result.problems);
 }
 
@@ -434,10 +482,11 @@ async function runTool(tool: ToolInfo): Promise<void> {
   }
   try {
     const result = await api<{ panelId: string; viewUrl: string | null; viewProblem: string | null }>("/api/run", { toolId: tool.id, input: built.input });
-    panel = { id: result.panelId, toolId: tool.id, selection: built.selection, queue: Promise.resolve(), toolbar: null, params: null };
+    panel = { id: result.panelId, toolId: tool.id, selection: built.selection, queue: Promise.resolve(), toolbar: null, params: null, followUp: null };
     pipeline = null;
     renderPipeline();
     renderToolbar();
+    renderFollowUp();
     $("panel-name").textContent = `${localized(tool.name, state?.settings.locale ?? "en")} · ${tool.view}`;
     $("panel").hidden = false;
     $("panel-empty").hidden = true;
@@ -457,6 +506,7 @@ function closePanelUi(): void {
   $("panel-empty").hidden = false;
   ($("frame") as HTMLIFrameElement).removeAttribute("src");
   renderToolbar();
+  renderFollowUp();
 }
 
 function toNode(message: JsonObject): void {
@@ -540,7 +590,8 @@ async function answerAction(id: string, action: string, payload: JsonObject): Pr
 type PageEvent =
   | { type: "hello" }
   | { type: "view"; panelId: string; message: JsonObject }
-  | { type: "pipeline"; panelId: string; state: PipelineState; props: Json }
+  | { type: "pipeline"; panelId: string; state: PipelineState; props: Json; followUp: FollowUpState | null }
+  | { type: "follow-up"; panelId: string; followUp: FollowUpState }
   | { type: "panel-closed"; panelId: string }
   | { type: "toolbar"; panelId: string; toolbar: ViewToolbar }
   | { type: "action"; id: string; panelId: string | null; action: string; payload: JsonObject }
@@ -557,13 +608,25 @@ function onEvent(event: PageEvent): void {
     case "view": {
       if (!panel || event.panelId !== panel.id) return;
       ($("frame") as HTMLIFrameElement).contentWindow?.postMessage({ channel: FRAME_CHANNEL, message: event.message }, "*");
-      const message = event.message as { type?: string; snapshot?: { tool: { params: { [name: string]: ParamSpec } }; state: { params: JsonObject } } };
+      const message = event.message as {
+        type?: string;
+        snapshot?: { tool: { params: { [name: string]: ParamSpec } }; state: { params: JsonObject }; followUp?: FollowUpState };
+      };
       if (message.type === "snapshot" && message.snapshot) {
         panel.params = { specs: message.snapshot.tool.params, values: message.snapshot.state.params };
         renderToolbar();
+        if (message.snapshot.followUp) {
+          panel.followUp = message.snapshot.followUp;
+          renderFollowUp();
+        }
       }
       break;
     }
+    case "follow-up":
+      if (!panel || event.panelId !== panel.id) return;
+      panel.followUp = event.followUp;
+      renderFollowUp();
+      break;
     case "toolbar":
       if (!panel || event.panelId !== panel.id) return;
       panel.toolbar = event.toolbar;
@@ -571,7 +634,7 @@ function onEvent(event: PageEvent): void {
       break;
     case "pipeline":
       if (panel && event.panelId !== panel.id) return;
-      pipeline = { state: event.state, props: event.props };
+      pipeline = { state: event.state, props: event.props, followUp: event.followUp };
       if (activeTab === "pipeline") renderPipeline();
       break;
     case "panel-closed":
@@ -747,6 +810,14 @@ function init(): void {
     closePanelUi();
   });
   $("clear-image").addEventListener("click", clearImage);
+  // Enter in the field submits the form.
+  $("follow-up").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void sendFollowUp();
+  });
+  $("follow-up-stop").addEventListener("click", () => {
+    if (panel) void api(`/api/panels/${panel.id}/cancel`, {}).catch(() => {});
+  });
   for (const button of document.querySelectorAll<HTMLButtonElement>(".tabs button")) {
     button.addEventListener("click", () => {
       selectTab(button.dataset.tab ?? "pipeline");

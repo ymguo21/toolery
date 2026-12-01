@@ -188,6 +188,22 @@ public final class CoreHost {
     /// The user invoked a command of the session's view on the native toolbar.
     public func command(session: String, id: String) { onQueue { _ = call("command", [session, id]) } }
 
+    /// The user typed a follow-up instruction in the panel's input bar.
+    /// Throws the core's `ErrorInfo` ("bad_request") when it is refused: the
+    /// tool has no follow-up, no run of the session has ended "done" since
+    /// the last rerun, or the instruction is empty after trimming.
+    public func followUp(session: String, instruction: String) throws {
+        try onQueue {
+            struct Accepted: Decodable {}
+            let text = call("followUp", [session, instruction])?.toString() ?? ""
+            do {
+                _ = try decodeJSON(CoreResult<Accepted>.self, from: text).get()
+            } catch {
+                throw (error as? ErrorInfo) ?? ErrorInfo(code: "unknown", message: "followUp returned \(text)")
+            }
+        }
+    }
+
     /// A message from the session's page (`ViewToRuntimeMessage` JSON). May
     /// arrive before `start`; the core holds it.
     public func viewMessage(session: String, json: String) {
@@ -369,6 +385,7 @@ public final class CoreHost {
         let postToView: @convention(block) (String, String) -> Void = { [weak self] session, json in self?.channels[session]?.deliver(json) }
         let viewResized: @convention(block) (String, Double) -> Void = { [weak self] session, height in self?.channels[session]?.resized(height) }
         let viewCommandsChanged: @convention(block) (String, String) -> Void = { [weak self] session, json in self?.channels[session]?.toolbarChanged(json) }
+        let followUpChanged: @convention(block) (String, String) -> Void = { [weak self] session, json in self?.channels[session]?.followUpChanged(json) }
         let runEnded: @convention(block) (String, String) -> Void = { [weak self] session, state in
             guard let self else { return }
             self.configuration.events?.runEnded(session: session, stateJSON: state)
@@ -404,6 +421,7 @@ public final class CoreHost {
         set("postToView", postToView)
         set("viewResized", viewResized)
         set("viewCommandsChanged", viewCommandsChanged)
+        set("followUpChanged", followUpChanged)
         set("runEnded", runEnded)
         set("reportError", reportError)
         set("providerChecked", providerChecked)

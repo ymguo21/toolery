@@ -42,6 +42,10 @@ struct Strings {
     var pin: String { t("置顶保留：点别处时不关闭", "Keep on top: stays open when you click elsewhere") }
     var unpin: String { t("取消置顶", "Stop keeping on top") }
     var more: String { t("更多", "More") }
+    var followUpThread: String { t("继续提问…", "Ask a follow-up…") }
+    var followUpRevise: String { t("描述要怎么改…", "Describe a change…") }
+    var followUpSend: String { t("发送", "Send") }
+    var followUpStop: String { t("停止", "Stop") }
     var footerRun: String { t("运行", "Run") }
     var footerQuick: String { t("直达", "Quick pick") }
     var footerClose: String { t("关闭", "Close") }

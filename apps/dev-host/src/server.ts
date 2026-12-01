@@ -10,6 +10,8 @@
  *   POST /api/panels/<id>/message  a message from the panel's view
  *   POST /api/panels/<id>/command  { id } — the simulated native toolbar invoked a command
  *   POST /api/panels/<id>/rerun    { params?, text? } — a native parameter control changed
+ *   POST /api/panels/<id>/follow-up  { instruction } — the page's follow-up input
+ *   POST /api/panels/<id>/cancel   stop the current run or follow-up answer
  *   POST /api/panels/<id>/close
  *   POST /api/actions/<id>         the page's answer to an action request
  *   POST /api/images               raw image bytes (?width=&height=)
@@ -35,6 +37,7 @@ import {
   TooleryError,
   type ActionName,
   type ErrorInfo,
+  type FollowUpState,
   type ImageRef,
   type Json,
   type JsonObject,
@@ -91,10 +94,12 @@ const PAGE_CSP =
 /** Server-sent events to the page. */
 export type PageEvent =
   | { type: "view"; panelId: string; message: RuntimeToViewMessage }
-  | { type: "pipeline"; panelId: string; state: PipelineState; props: JsonObject | null }
+  | { type: "pipeline"; panelId: string; state: PipelineState; props: JsonObject | null; followUp: FollowUpState | null }
   | { type: "panel-closed"; panelId: string }
   /** The panel's view declared its commands and parameter controls. */
   | { type: "toolbar"; panelId: string; toolbar: ViewToolbar }
+  /** The panel's follow-up state changed in a way the input field cares about (`HostBridge.followUpChanged`). */
+  | { type: "follow-up"; panelId: string; followUp: FollowUpState }
   | { type: "action"; id: string; panelId: string | null; action: ActionName; payload: JsonObject }
   | { type: "settings" }
   | { type: "log"; entry: unknown }
@@ -205,6 +210,10 @@ export class DevServer {
           // draw one panel's commands on another.
           const panel = [...this.panels.values()].find((p) => p.run.current.runId === event.runId || p.run.runId === event.runId);
           if (panel && !panel.closed) this.broadcast({ type: "toolbar", panelId: panel.id, toolbar: event.toolbar });
+        } else if (event.type === "follow-up") {
+          // The first call comes while the panel is being opened; the page starts from the tool's declaration.
+          const panel = [...this.panels.values()].find((p) => p.run.current.runId === event.runId);
+          if (panel && !panel.closed) this.broadcast({ type: "follow-up", panelId: panel.id, followUp: event.followUp });
         }
       }),
       host.settings.onChange((settings) => {
@@ -281,7 +290,7 @@ export class DevServer {
       if (run.current === run) {
         if (!panel.closed && panel.reported !== run.runId) {
           panel.reported = run.runId;
-          this.broadcast({ type: "pipeline", panelId: panel.id, state, props: panel.lastSnapshot?.props ?? null });
+          this.broadcast({ type: "pipeline", panelId: panel.id, state, props: panel.lastSnapshot?.props ?? null, followUp: panel.run.followUpState });
         }
         return;
       }
@@ -306,7 +315,7 @@ export class DevServer {
     if (message.type === "snapshot") {
       panel.lastSnapshot = message.snapshot;
       outgoing = { type: "snapshot", snapshot: this.withCurrentLook(panel, message.snapshot) };
-      this.broadcast({ type: "pipeline", panelId, state: message.snapshot.state, props: message.snapshot.props });
+      this.broadcast({ type: "pipeline", panelId, state: message.snapshot.state, props: message.snapshot.props, followUp: message.snapshot.followUp ?? null });
     }
     this.broadcast({ type: "view", panelId, message: outgoing });
   }
@@ -403,6 +412,7 @@ export class DevServer {
           params: m.params,
           actions: m.actions,
           view: m.view.use,
+          followUp: m.followUp ?? null,
           viewUrl: location.url,
           viewProblem: location.problem ?? null,
         } as unknown as Json;
@@ -477,7 +487,7 @@ export class DevServer {
       const { panel, viewUrl, viewProblem } = await this.openPanel(toolId, input);
       return this.json(res, 200, { panelId: panel.id, runId: panel.run.runId, toolId, viewUrl, viewProblem: viewProblem ?? null });
     }
-    const panelMatch = /^\/api\/panels\/([^/]+)\/(message|close|command|rerun)$/.exec(path);
+    const panelMatch = /^\/api\/panels\/([^/]+)\/(message|close|command|rerun|follow-up|cancel)$/.exec(path);
     if (panelMatch) {
       const panel = this.panels.get(panelMatch[1]!);
       if (panelMatch[2] === "close") {
@@ -498,6 +508,18 @@ export class DevServer {
         this.host.log("info", `Rerun of ${panel.toolId} from the toolbar (${next.runId})`);
         void this.follow(panel);
         return this.json(res, 200, { ok: true, runId: next.runId });
+      }
+      if (panelMatch[2] === "follow-up") {
+        if (!isObject(body) || typeof body.instruction !== "string") throw bad("Expected { instruction }");
+        // Refused follow-ups throw TooleryError "bad_request", answered with 400.
+        panel.run.followUp(body.instruction);
+        this.host.log("info", `Follow-up for ${panel.toolId}: "${body.instruction.trim()}"`);
+        void this.follow(panel);
+        return this.json(res, 200, { ok: true, runId: panel.run.current.runId });
+      }
+      if (panelMatch[2] === "cancel") {
+        panel.run.current.cancel();
+        return this.json(res, 200, { ok: true });
       }
       if (!isObject(body) || !isObject(body.message)) throw bad("Expected { message }");
       panel.channel.deliver(body.message as unknown as ViewToRuntimeMessage);

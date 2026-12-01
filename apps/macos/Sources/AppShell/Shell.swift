@@ -500,6 +500,12 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             if result.pageHasFocus(responder) { return false }
             let editor = responder as? NSTextView
             if editor?.hasMarkedText() == true { return false }
+            // Tab outside any text field (a field keeps its own key-view loop) goes to the follow-up field.
+            if press.key == "Tab" && !press.hasModifiers && editor == nil, let field = result.followUpFieldToFocus(responder) {
+                panel.panel.makeFirstResponder(field)
+                return true
+            }
+            // In the follow-up field, as in any text field, only shortcuts with Command (and Escape) count.
             if let command = ShortcutRouter.command(for: press, in: result.commands, inTextInput: editor != nil) {
                 core.command(session: result.session, id: command.id)
                 return true

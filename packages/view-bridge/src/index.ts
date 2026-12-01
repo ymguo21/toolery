@@ -130,6 +130,9 @@ export function connect(transport: ViewTransport = detectTransport()): TooleryVi
     cancel() {
       transport.send({ type: "cancel" });
     },
+    followUp(instruction) {
+      transport.send({ type: "follow-up", instruction });
+    },
     setCommands(commands: ViewCommand[], options: { params?: string[] } = {}) {
       const message: ViewToRuntimeMessage = { type: "commands", commands, params: options.params ?? [] };
       const serialized = JSON.stringify(message);

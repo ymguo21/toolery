@@ -15,7 +15,7 @@ core (`packages/core`) runs inside it in JavaScriptCore; views run in WKWebView.
 | `CaptureKit` | Region screenshots (the system's `screencapture`) and OCR (Vision). |
 | `HostServices` | SelectionKit and CaptureKit behind the AppContracts protocols. |
 | `SettingsUI` | The main window (Tools, AI Provider, Settings), the tool list, global hotkeys, installing and removing tools. |
-| `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
+| `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView, and the follow-up bar below it for tools that have one), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
 | `TooleryApp` (executable) | Plugs the real services into the shell. |
 
 Tests: `TooleryCoreTests`, `SettingsUITests`, `AppShellTests` (XCTest);
@@ -113,6 +113,23 @@ A tool's badge in the panel, the panel's toolbar and the main window is `ToolBad
 Symbol and color, `wand.and.stars` on orange when the tool has no `icon`, and
 `wand.and.stars` for a symbol name the system does not have.
 
+## The follow-up bar
+
+A tool whose manifest has `followUp` (`ToolSummary.followUp`) gets an input bar at the
+bottom of its result panel, below the page (`FollowUpBar` in `Sources/AppShell`); other
+tools look as before. The field is disabled until a run of the panel has ended `done`
+(`followUpChanged` reports `available`), and shows the tool's placeholder or one for
+the mode ("Ask a follow-up…" for `thread`, "Describe a change…" for `revise`). Return sends
+the trimmed text with `CoreHost.followUp`; the field is cleared when the core accepts it
+and keeps the text (the refusal is logged) when it does not. Nothing is sent while an
+input method is composing. The button at the right end sends, or stops the running turn
+(`CoreHost.cancel`) while one runs. Tab moves the keyboard into the field when it is not
+in the page or another text field; Escape still closes the panel, and shortcuts without
+Command are ignored while typing in the field, as in any text field. The first follow-up
+of a panel pins it, as the pin button does, so that clicking into another app keeps the
+conversation; closing the panel unpins it as before. The page shows the result: a new
+version (`revise`) or the questions and answers (`thread`, `core/markdown`).
+
 ## How the Swift side maps to the boundary
 
 The boundary between Swift and JavaScript is defined in `packages/core/src/native.ts`
@@ -128,12 +145,12 @@ reads; everything else stays `JSONValue`.
 | `readText` | `ToolFolders.readText` on a work queue |
 | `imageData` | `ImageStore` (ImageIO) on a work queue |
 | `performAction` | `ActionPerformer` (the shell's, on the main thread) |
-| `postToView`, `viewResized`, `viewCommandsChanged` | the session's `ViewChannel` |
+| `postToView`, `viewResized`, `viewCommandsChanged`, `followUpChanged` | the session's `ViewChannel` (`followUpChanged` as `FollowUpState`) |
 | `runEnded`, `reportError` | `CoreEventHandler`; `runHeadless` waits on `runEnded` |
 | `providerChecked` | the completion of `CoreHost.checkProvider` |
 | `evaluateScript` | `JSContext.current().evaluateScript`, so step errors carry `toolery-step://<folder>/<path>:<line>` |
 | `loadTools` | `CoreHost.loadTools`, `CoreHost.tryTools` (validate one more without keeping it); `ToolLibrary` drives both |
-| `start`, `cancel`, `close`, `rerun`, `command`, `viewMessage`, `setNativeToolbar`, `setAppearance`, `sessionState` | methods of the same names on `CoreHost` (`state(session:)` for `sessionState`) |
+| `start`, `cancel`, `close`, `rerun`, `command`, `followUp`, `viewMessage`, `setNativeToolbar`, `setAppearance`, `sessionState` | methods of the same names on `CoreHost` (`state(session:)` for `sessionState`) |
 | `checkProvider` | `CoreHost.checkProvider(_:completion:)` |
 | `dispose` | `CoreHost.shutdown()` |
 

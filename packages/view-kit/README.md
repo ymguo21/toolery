@@ -12,13 +12,13 @@ A tool's own view imports this package and `@toolery/view-bridge` as libraries, 
 
 | Import | Contents |
 |---|---|
-| `@toolery/view-kit` | Everything: Markdown, math and code rendering, plus all of `/page`. |
+| `@toolery/view-kit` | Everything: Markdown, math and code rendering, `FollowUpThread` (the conversation of a `thread` follow-up), plus all of `/page`. |
 | `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: elements, copy and close through the host, the command bar, theme, strings, status line, error area, the usual commands. |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick`: drive a view in tests (needs a DOM such as happy-dom). |
 | `@toolery/view-kit/styles/base.css` | Tokens, controls, cards, Markdown and KaTeX styles; `styles/tokens.css` and `styles/commandbar.css` on their own. |
 
-Source layout: `src/` the library (`markdown.ts`, `scan.ts`, `heal.ts`, `math.ts`, `sanitize.ts`, `view.ts`, `commands.ts`, `page.ts`, `ui.ts`, `i18n.ts`, `constants.ts`), `styles/`, and `views/markdown/` and `views/diff-review/` for the core views.
+Source layout: `src/` the library (`markdown.ts`, `scan.ts`, `heal.ts`, `math.ts`, `sanitize.ts`, `view.ts`, `commands.ts`, `page.ts`, `ui.ts`, `follow-up.ts`, `i18n.ts`, `constants.ts`), `styles/`, and `views/markdown/` and `views/diff-review/` for the core views.
 
 ## How rendering works
 

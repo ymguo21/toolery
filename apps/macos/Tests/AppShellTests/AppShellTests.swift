@@ -458,6 +458,66 @@ final class ToolsTests: XCTestCase {
     }
 }
 
+final class FollowUpBarTests: XCTestCase {
+    private let thread = ToolSummary.FollowUp(step: "answer", mode: "thread", placeholder: nil)
+    private let revise = ToolSummary.FollowUp(step: "translate", mode: "revise", placeholder: "From the manifest")
+
+    func testPlaceholderPrefersTheStateThenTheManifestThenTheMode() {
+        let en = Strings(locale: "en")
+        let zh = Strings(locale: "zh-Hans")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: thread, strings: en), "Ask a follow-up…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: thread, strings: zh), "继续提问…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: ToolSummary.FollowUp(step: "t", mode: "revise", placeholder: nil), strings: zh), "描述要怎么改…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: revise, strings: en), "From the manifest")
+        XCTAssertEqual(FollowUpInput.placeholder(state: FollowUpState(mode: "revise", placeholder: "From the state", available: true), declared: revise, strings: en), "From the state")
+    }
+
+    func testTheButtonSendsWhenThereIsTextAndStopsWhileATurnRuns() {
+        let available = FollowUpState(mode: "thread", available: true)
+        XCTAssertEqual(FollowUpInput.button(state: nil, text: "Why?"), .send(enabled: false), "nothing to build on yet")
+        XCTAssertEqual(FollowUpInput.button(state: available, text: "  "), .send(enabled: false))
+        XCTAssertEqual(FollowUpInput.button(state: available, text: " Why? "), .send(enabled: true))
+        let running = FollowUpState(mode: "thread", available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "running"))
+        XCTAssertEqual(FollowUpInput.button(state: running, text: ""), .stop)
+        let failed = FollowUpState(mode: "thread", available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "error", errorCode: "network"))
+        XCTAssertEqual(FollowUpInput.button(state: failed, text: "Again"), .send(enabled: true))
+        XCTAssertEqual(FollowUpInput.instruction(from: "  more formal \n"), "more formal")
+        XCTAssertNil(FollowUpInput.instruction(from: " \n "))
+        XCTAssertFalse(FollowUpInput.fieldEnabled(state: FollowUpState(mode: "revise", available: false)))
+    }
+
+    func testReturnSendsTheTrimmedTextAndClearsTheFieldOnlyWhenAccepted() {
+        let bar = FollowUpBar(declared: thread, strings: Strings(locale: "en"))
+        var sent: [String] = []
+        var accept = false
+        bar.onSend = { text in
+            sent.append(text)
+            return accept
+        }
+        let returnKey = #selector(NSResponder.insertNewline(_:))
+        XCTAssertFalse(bar.field.isEnabled, "disabled until a follow-up is possible")
+        bar.field.stringValue = "Why?"
+        XCTAssertTrue(bar.control(bar.field, textView: NSTextView(), doCommandBy: returnKey))
+        XCTAssertEqual(sent, [], "nothing is sent while unavailable")
+
+        bar.update(FollowUpState(mode: "thread", available: true))
+        XCTAssertTrue(bar.field.isEnabled)
+        XCTAssertEqual(bar.field.placeholderString, "Ask a follow-up…")
+        _ = bar.control(bar.field, textView: NSTextView(), doCommandBy: returnKey)
+        XCTAssertEqual(sent, ["Why?"])
+        XCTAssertEqual(bar.field.stringValue, "Why?", "a refused follow-up keeps its text")
+        accept = true
+        bar.field.stringValue = "  Why not? "
+        _ = bar.control(bar.field, textView: NSTextView(), doCommandBy: returnKey)
+        XCTAssertEqual(sent, ["Why?", "Why not?"])
+        XCTAssertEqual(bar.field.stringValue, "")
+        bar.field.stringValue = "   "
+        _ = bar.control(bar.field, textView: NSTextView(), doCommandBy: returnKey)
+        XCTAssertEqual(sent.count, 2, "an empty field sends nothing")
+        XCTAssertFalse(bar.control(bar.field, textView: NSTextView(), doCommandBy: #selector(NSResponder.moveLeft(_:))), "other keys are the field's")
+    }
+}
+
 final class FakeServicesTests: XCTestCase {
     func testTheTestImageIsAReadablePNG() throws {
         let png = try XCTUnwrap(FakeCaptureService.testImage())

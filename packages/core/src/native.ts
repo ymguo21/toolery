@@ -26,6 +26,8 @@
 import type {
   ActionName,
   ErrorInfo,
+  FollowUpMode,
+  FollowUpState,
   HostSettings,
   ImageData,
   ImageDataOptions,
@@ -151,6 +153,15 @@ export interface NativeHost {
   viewCommandsChanged?(sessionId: string, toolbarJson: string): void;
 
   /**
+   * The follow-up state of the session changed in a way an input field cares
+   * about: availability, a turn starting or ending, the turns being cleared;
+   * not for streamed parts of an answer. `followUpJson` is a `FollowUpState`
+   * (the `followUp` of snapshots). Only for tools that declare `followUp`; the
+   * first call comes during `start`.
+   */
+  followUpChanged?(sessionId: string, followUpJson: string): void;
+
+  /**
    * A run of the session ended (done, error or cancelled). `stateJson` is its
    * final `PipelineState`. A run replaced by a rerun ends as cancelled; its
    * `runId` then differs from the session's current one.
@@ -235,6 +246,16 @@ export interface CoreApi {
 
   /** The user invoked a command of the session's view (native toolbar or shortcut). */
   command(sessionId: string, commandId: string): void;
+
+  /**
+   * The user typed a follow-up instruction in the host's input field.
+   * Returns `Result<{}>`: "bad_request" for an unknown session, a tool without
+   * `followUp`, a session without a run that ended done since the last rerun,
+   * or an instruction that is empty after trimming. In "revise" mode a new run
+   * starts (its end comes through `runEnded`); in "thread" mode the answer
+   * comes in snapshots and `followUpChanged`.
+   */
+  followUp(sessionId: string, instruction: string): string;
 
   /**
    * A message from the session's view, as JSON text (`ViewToRuntimeMessage`).
@@ -379,6 +400,8 @@ export interface ToolSummary {
    */
   files: string[];
   icon?: ToolIcon;
+  /** The manifest's `followUp` with the placeholder in the interface language, or null when the tool has none. */
+  followUp: { step: string; mode: FollowUpMode; placeholder: string | null } | null;
 }
 
 export interface LoadToolsResult {
@@ -416,6 +439,7 @@ export interface AppearanceChange {
 /** Re-exported for the host documentation: the JSON shapes named above. */
 export type {
   ErrorInfo,
+  FollowUpState,
   HostSettings,
   ImageData,
   ImageDataOptions,

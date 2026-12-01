@@ -32,6 +32,7 @@ export function scaffold(id: string): { [path: string]: string } {
     ],
     view: { use: "core/markdown", with: { text: "$steps.answer.text", reasoning: "$steps.answer.reasoning" } },
     actions: ["copy", "open-url", "close"],
+    followUp: { step: "answer", mode: "thread" },
   };
   return {
     "tool.json": `${JSON.stringify(manifest, null, 2)}\n`,
@@ -42,6 +43,7 @@ export function scaffold(id: string): { [path: string]: string } {
       "",
       "A Toolery tool. The selected text goes to `core/llm` with `prompts/system.md` and",
       "`prompts/user.md` (`{{text}}` is the text), and `core/markdown` shows the answer.",
+      "Questions the user types below the answer go to the same step (`followUp` in `tool.json`).",
       "",
       "Edit the prompts and `tool.json`, then check the folder with `toolery check`",
       "(in the Toolery repository: `npm run toolery -- check <this folder>`).",

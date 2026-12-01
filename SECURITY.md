@@ -10,7 +10,7 @@ Toolery runs tools written by other people on text and screenshots from your scr
 
 ### What a tool can do
 
-- **See the input you give it**: the selected text, the text you type into the panel, or the screenshot you take (for a text tool, also the text recognised in it), and the name of the app the text came from. A tool never reads the screen or the selection on its own; the app reads them when you invoke the tool.
+- **See the input you give it**: the selected text, the text you type into the panel, or the screenshot you take (for a text tool, also the text recognised in it), and the name of the app the text came from. For a tool that offers follow-ups, also what you type into the field below its result. A tool never reads the screen or the selection on its own; the app reads them when you invoke the tool.
 - **Call the AI provider you configured for it**, with any content and as often as its steps ask, at your provider's cost. A tool does not choose the provider or the model; you do, per tool.
 - **Read the files in its own folder**, such as its prompts.
 - **Show a view**: a web page in the panel.

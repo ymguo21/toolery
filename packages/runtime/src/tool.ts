@@ -3,7 +3,21 @@
  * runtime runs, with the defaults of optional fields filled in.
  */
 
-import type { ActionName, BlockRef, FolderHandle, InputKind, Json, LoadedTool, LocalizedString, PanelEntry, ParamSpec, StepSpec, ToolIcon, WithMap } from "@toolery/protocol";
+import type {
+  ActionName,
+  BlockRef,
+  FolderHandle,
+  FollowUpSpec,
+  InputKind,
+  Json,
+  LoadedTool,
+  LocalizedString,
+  PanelEntry,
+  ParamSpec,
+  StepSpec,
+  ToolIcon,
+  WithMap,
+} from "@toolery/protocol";
 import { cloneJson } from "./json.ts";
 import { validateManifest } from "./validate.ts";
 
@@ -35,6 +49,8 @@ export interface ResolvedTool {
   view: ResolvedView;
   on: { [event: string]: ResolvedStep[] };
   actions: ActionName[];
+  /** Absent when the tool has no follow-up. `step` names a step of `steps`. */
+  followUp?: FollowUpSpec;
 }
 
 function resolveStep(step: StepSpec): ResolvedStep {
@@ -67,5 +83,9 @@ export function resolveTool(loaded: LoadedTool): ResolvedTool {
   };
   if (manifest.description !== undefined) resolved.description = cloneJson(manifest.description);
   if (manifest.icon !== undefined) resolved.icon = { ...manifest.icon };
+  if (manifest.followUp !== undefined) {
+    const { step, mode, placeholder } = manifest.followUp;
+    resolved.followUp = { step, mode, ...(placeholder !== undefined ? { placeholder: cloneJson(placeholder) } : {}) };
+  }
   return resolved;
 }

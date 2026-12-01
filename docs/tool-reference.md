@@ -10,6 +10,7 @@ The complete description of the tool format, api version 0. For a walk-through, 
 - [Input](#input)
 - [`panel`](#panel)
 - [Actions](#actions)
+- [Follow-up](#follow-up)
 - [Core steps](#core-steps)
 - [Core views](#core-views)
 - [The step API](#the-step-api)
@@ -54,6 +55,7 @@ Installable folder (what the app and the development host load): `tool.json`, th
 | `view` | object `{ use, with? }` | yes | What shows the result. |
 | `on` | object: event name → array of steps | no | Handlers run when the view emits the event. |
 | `actions` | array of action names | no | What the view may ask the host to do. Default `[]`. See [Actions](#actions). |
+| `followUp` | object `{ step, mode, placeholder? }` | no | Lets the user keep working on the result by typing an instruction. See [Follow-up](#follow-up). |
 
 A **localized string** is either a non-empty string or an object that maps BCP 47 language tags to strings, for example `{ "en": "Summarize", "zh-Hans": "摘要" }`. The object needs at least one entry. The host picks the entry for the interface language: the exact tag, then shorter forms of it (`zh-Hans-CN` → `zh-Hans` → `zh`), compared without regard to case; then `en`; then the first entry.
 
@@ -209,6 +211,58 @@ The tool's author decides; it is not a user setting. `formula-latex` uses `"scre
 
 The result of an action is a JSON value, usually `null`, or an error.
 
+## Follow-up
+
+With `followUp`, the panel offers an input field below the result once the run has ended `done`. The field belongs to the host (the app draws it natively, the development host in its page); views draw none.
+
+```json
+"followUp": { "step": "translate", "mode": "revise", "placeholder": { "en": "Ask for a change", "zh-Hans": "提出修改" } }
+```
+
+| Key | Rules |
+|---|---|
+| `step` | Id of a step in `steps` (not one under `on`). That step gets `context.followUp`. |
+| `mode` | `"revise"`: the instruction changes the result. `"thread"`: the instruction is a question about the result. |
+| `placeholder` | Optional localized string: the hint in the input field. |
+
+Unknown keys are errors. Without `followUp` the tool has no follow-up.
+
+**`revise`.** Each instruction starts a new run in the same panel (a new run id; a run still going is cancelled, as a rerun does), with the input and parameter values of the result it revises. The steps before `step` do not run again: they are `done` at once with their earlier outputs. `step` runs with `context.followUp`, and the steps after it run as usual, so the view shows the new version as it would show any result. The next instruction builds on the last version that ended `done`; a turn that failed or was cancelled leaves no trace in `turns`.
+
+**`thread`.** No new run: the result and the run id stay as they are. `step` runs once more, with its `with` resolved against the finished run as in the main run, and with `context.followUp`. Its progress and output go to `snapshot.followUp` (`pending`, then `turns`), not into `state.steps`, and no other step runs. One question at a time: a new one cancels the answer in flight. A failed or cancelled answer stays as `pending` with its error until the next instruction or a rerun.
+
+**Both.** A follow-up is accepted only when the tool declares `followUp` and the panel has a run that ended `done` since the last rerun; an instruction is trimmed, and an empty one is refused. `cancel` (the view's, or the host's) stops a turn or an answer. A rerun with new text or parameters starts over and clears the conversation; so does any rerun in `thread` mode, and a retry (`rerun` with nothing changed) of an ordinary run. A retry while the current run is a `revise` turn repeats that turn: same instruction, same base. The conversation lives in memory while the panel is open; there is no limit on the number of turns.
+
+What the step sees (`context.followUp`, present only for `step`, only while it runs for a follow-up):
+
+```ts
+interface StepFollowUp {
+  mode: "revise" | "thread";
+  instruction: string;            // what the user typed for this turn, trimmed
+  previous: JsonObject;           // revise: the version being replaced; thread: the step's output in the finished run
+  turns: { instruction: string; output: JsonObject }[];   // completed earlier turns, oldest first
+}
+```
+
+In `revise` mode the output of a turn must have the shape the later steps and the view expect, as the step's first output does. A custom step decides itself what to do with an instruction; [`core/llm`](#corellm) handles both modes.
+
+What views and hosts see (`snapshot.followUp`, present whenever the tool declares `followUp`):
+
+```ts
+interface FollowUpState {
+  mode: "revise" | "thread";
+  placeholder: string | null;     // in the interface language
+  available: boolean;             // a follow-up would be accepted now
+  turns: { instruction: string; output: JsonObject }[];   // completed turns, oldest first
+  pending: {                      // the turn in progress, or the last one that failed or was cancelled
+    instruction: string;
+    status: "running" | "error";
+    output?: JsonObject;          // thread: the partial answer; revise: absent (the new version is in `state`)
+    error?: ErrorInfo;            // code "cancelled" when it was stopped
+  } | null;
+}
+```
+
 ## Core steps
 
 All core steps reject input of the wrong type with `step_failed`, naming the key.
@@ -232,6 +286,13 @@ One AI request, sent to the provider the user chose for the tool, streamed into 
 Other keys are rejected. Placeholders are `{{name}}` (spaces inside the braces are allowed; names are letters, digits, `_`, `-` and `.`). They are filled in one pass, so placeholders inside inserted values stay as they are. A value that is not a string is inserted as JSON text. A placeholder without a value in `vars` fails the step. Keep user text in `vars`, never in the template itself.
 
 Output: `{ text: string, reasoning: string | null, finishReason: "stop" | "length" | "content_filter" | "other" }`. While the answer streams, the partial output has the same shape with `finishReason: null`. `reasoning` holds what a model exposed as its reasoning (from a separate field, or from a `<think>` block at the start of the reply), and `text` has it removed.
+
+**On a follow-up** (when it is the tool's `followUp.step`), `core/llm` builds the system prompt and the first user message as for an ordinary run (same files, vars and image), then:
+
+- `revise`: three messages, whatever the number of turns: the prompt, the current version (`previous.text`) as the assistant's reply, and one user message that asks for a revision. That message starts with a fixed paragraph (`REVISE_FRAME` in [`llm.ts`](../packages/runtime/src/llm.ts)) asking for the complete revised result in the same format, without commentary; then, when there are earlier turns, "Earlier requests, which still apply:" with their instructions numbered; then "Request: " and the instruction. Intermediate versions are not sent: models do worse when requirements are spread over many turns. `temperature`, `maxTokens` and `responseFormat` stay as declared.
+- `thread`: the prompt, the result (`previous.text`) as the assistant's reply, then each earlier question and answer, then the question. The system prompt is the tool's own (if any), a blank line, and a fixed note (`THREAD_NOTE`) saying that the user asks follow-up questions about the result and that the result's formatting rules do not apply to answers. `maxTokens` and `responseFormat` are not sent, as they were chosen for the result; `temperature` stays.
+
+A `previous` or earlier answer without a non-empty `text` fails the step with `step_failed`.
 
 ### `core/normalize-text`
 
@@ -312,6 +373,8 @@ It emits no events. Commands (see [Views](views.md#commands-and-the-toolbar)):
 | `close` | Esc | when `close` is allowed; no toolbar button |
 
 Actions it uses: `copy` (the copy command and the copy button of code blocks), `open-url` (links in the text), `close`. Without `copy` it falls back to the page's clipboard API.
+
+With a `thread` follow-up it shows the conversation below the result: each question, each answer as Markdown (the pending one as it streams), and why an answer failed. The copy command still copies the result. A `revise` follow-up needs nothing from it: each version arrives as `text`.
 
 ### `core/diff-review`
 
@@ -398,6 +461,7 @@ Step code runs in JavaScriptCore in the app and in a Node `vm` context in the de
 | `settings` | `{ languages: { primary, secondary }, locale }` | The user's languages and the interface language. |
 | `readText(path)` | `Promise<string>` | Reads a UTF-8 file in the tool folder. The path is relative to the folder, with or without `./`. A path that leaves the folder fails with `permission_denied`; a missing file with `step_failed`. |
 | `progress(partial)` | | Publishes a partial output (a JSON object) while the step runs; each call replaces the previous one. The view sees it as the step's output. Ignored after cancellation. |
+| `followUp` | `StepFollowUp` or absent | Only for the manifest's `followUp.step`, only while it runs for a follow-up: the mode, the instruction, the output it is about and the earlier turns. See [Follow-up](#follow-up). |
 
 ### AI requests
 
@@ -448,7 +512,7 @@ throw new TooleryError({ code: "unsupported_input", message: "There is no text t
 | `quota` | The account is out of credit or over its quota. |
 | `rate_limit` | Too many requests. |
 | `model_not_found` | The provider does not know the model. |
-| `bad_request` | The provider refused the request, or a request from a view or host was malformed. |
+| `bad_request` | The provider refused the request, a request from a view or host was malformed, or a host's follow-up was refused. |
 | `content_filter` | The provider's content filter blocked the prompt or the answer. |
 | `server` | The provider failed or is overloaded. |
 | `network` | The connection failed, or a stream ended without the provider's end signal. |
@@ -487,6 +551,7 @@ interface PipelineState {
 - Cancelling ends the run as `cancelled` at once. The step that was running becomes `error` with code `cancelled` and keeps its partial output. Late results are dropped.
 - A rerun (from the view or a toolbar control) cancels the current run and starts a new one in the same panel. Parameter changes accumulate. New text replaces `input.text` and drops `input.ocr` and `input.image`, which belong to the screenshot, not to the edited text. Text sent for an image input is ignored.
 - Steps under `on` do not appear in `steps`; their result goes to the view as the answer to its `emit`. Cancelling a run also cancels its handlers.
+- A `revise` follow-up is a new run whose steps before the follow-up step start `done` with the outputs of the run it revises. A `thread` follow-up changes no run state; its answer is in `snapshot.followUp`. See [Follow-up](#follow-up).
 
 ## Limits the validator enforces
 
@@ -502,5 +567,6 @@ interface PipelineState {
 - `icon`: an object with a non-empty `symbol` and, optionally, one of the nine `color` names.
 - `with`: JSON values only; references well-formed; `$event` only under `on`.
 - `actions`: only the five known names.
+- `followUp`: only `step`, `mode` and `placeholder`; `step` is the id of a step in `steps`; `mode` is `"revise"` or `"thread"`; `placeholder` a localized string.
 
 `toolery check` also checks that every `./` file the manifest names exists, a step either as its `.js` file or as the `.ts` file it is built from. Installing a tool in the app checks that every `./` file exists in the chosen folder as the app loads it (a step as its `.js` file); a source folder whose steps are still TypeScript is refused with a message that says to run `toolery build` and install the folder it writes. Limits on what a view declares as commands are listed in [Views](views.md#limits).

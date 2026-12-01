@@ -8,9 +8,10 @@
  */
 
 import { createGateway, providerOrigin } from "@toolery/gateway";
-import { createRuntime, type ResolvedTool, type Run } from "@toolery/runtime";
+import { createRuntime, localize, type ResolvedTool, type Run } from "@toolery/runtime";
 import {
   TooleryError,
+  type FollowUpState,
   type HostBridge,
   type JsonObject,
   type PipelineInput,
@@ -176,12 +177,20 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
     if (closed.length > MAX_CLOSED_REMEMBERED) closed.shift();
   };
 
+  /** The follow-up state with its placeholder in the language `setAppearance` chose, if it chose one. */
+  const localizedFollowUp = (session: Session, followUp: FollowUpState): FollowUpState => {
+    const placeholder = session.tool.followUp?.placeholder;
+    if (session.appearance.locale === undefined || placeholder === undefined) return followUp;
+    return { ...followUp, placeholder: localize(placeholder, session.appearance.locale) };
+  };
+
   /** Applies the appearance override of the session and remembers the snapshot. */
   const outgoing = (session: Session, message: RuntimeToViewMessage): RuntimeToViewMessage => {
     if (message.type !== "snapshot") return message;
     const snapshot: ViewSnapshot = { ...message.snapshot };
     if (session.appearance.theme !== undefined) snapshot.theme = session.appearance.theme;
     if (session.appearance.locale !== undefined) snapshot.locale = session.appearance.locale;
+    if (snapshot.followUp) snapshot.followUp = localizedFollowUp(session, snapshot.followUp);
     session.lastSnapshot = snapshot;
     return { type: "snapshot", snapshot };
   };
@@ -232,6 +241,10 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
     viewCommandsChanged: (toolbar) => {
       const session = getSession();
       if (!session.closed) native.viewCommandsChanged?.(session.id, toJson(toolbar));
+    },
+    followUpChanged: (followUp) => {
+      const session = getSession();
+      if (!session.closed) native.followUpChanged?.(session.id, toJson(localizedFollowUp(session, followUp)));
     },
     reportError: (error) => {
       const session = getSession();
@@ -404,6 +417,18 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
       guard("command", undefined, () => {
         sessionFor(sessionId, "command")?.root.current.command(commandId);
       }),
+
+    followUp: (sessionId, instruction) => {
+      try {
+        const session = sessions.get(sessionId);
+        if (!session) throw new TooleryError({ code: "bad_request", message: `No open session "${sessionId}"` });
+        session.root.current.followUp(instruction);
+        watch(session); // a revise turn is a new run
+        return okJson();
+      } catch (error) {
+        return errorJson(error);
+      }
+    },
 
     viewMessage: (sessionId, messageJson) => guard("viewMessage", undefined, () => viewMessage(sessionId, messageJson)),
 

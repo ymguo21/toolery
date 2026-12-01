@@ -5,7 +5,19 @@
  * (e.g. vitest's happy-dom environment).
  */
 
-import type { ErrorInfo, Json, JsonObject, ParamSpec, RuntimeToViewMessage, TooleryView, ViewSnapshot, ViewToRuntimeMessage, ActionName, RunStatus } from "@toolery/protocol";
+import type {
+  ActionName,
+  ErrorInfo,
+  FollowUpState,
+  Json,
+  JsonObject,
+  ParamSpec,
+  RunStatus,
+  RuntimeToViewMessage,
+  TooleryView,
+  ViewSnapshot,
+  ViewToRuntimeMessage,
+} from "@toolery/protocol";
 import { connect, type ViewTransport } from "@toolery/view-bridge";
 
 export interface Harness {
@@ -57,13 +69,16 @@ export interface SnapshotOptions {
   theme?: "light" | "dark";
   locale?: string;
   nativeToolbar?: boolean;
+  /** Default "run-1". A revise follow-up or a rerun shows up as a new run id. */
+  runId?: string;
+  followUp?: FollowUpState;
 }
 
 export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
   return {
     props: options.props ?? {},
     state: {
-      runId: "run-1",
+      runId: options.runId ?? "run-1",
       toolId: "test",
       status: options.status ?? "done",
       input: { kind: "text", text: "hello", source: "selection" },
@@ -75,6 +90,7 @@ export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
     theme: options.theme ?? "light",
     locale: options.locale ?? "en",
     ...(options.nativeToolbar !== undefined ? { nativeToolbar: options.nativeToolbar } : {}),
+    ...(options.followUp ? { followUp: options.followUp } : {}),
   };
 }
 

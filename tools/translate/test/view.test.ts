@@ -185,3 +185,50 @@ describe("command declarations", () => {
     expect(h.actions("copy")).toHaveLength(0);
   });
 });
+
+describe("a revise follow-up", () => {
+  const followUp = { mode: "revise" as const, placeholder: "Ask for a change", available: true, turns: [], pending: null };
+  const base = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "sentence" };
+  const actions: ("copy" | "close" | "replace-selection")[] = ["copy", "close", "replace-selection"];
+
+  it("shows the new version as it streams in, and copies and replaces with it", async () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: base, actions, followUp }));
+    // The turn is a new run: the earlier steps are carried over, the translation starts again.
+    const pending = { instruction: "more formal", status: "running" as const };
+    h.push(snapshot({ runId: "run-2", status: "running", props: { ...base, translation: null }, actions, followUp: { ...followUp, pending } }));
+    expect(root.querySelector<HTMLTextAreaElement>(".tb-source-input")!.value).toBe("你好");
+    expect(root.querySelector<HTMLElement>(".tb-status")?.hidden).toBe(false);
+    expect(cmd("replace")?.disabled).toBe(true);
+    h.push(snapshot({ runId: "run-2", status: "running", props: { ...base, translation: "Good" }, actions, followUp: { ...followUp, pending } }));
+    await tick(40);
+    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("Good");
+    const turns = [{ instruction: "more formal", output: { text: "Good day" } }];
+    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: { ...followUp, turns } }));
+    await tick(40);
+    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("Good day");
+    cmd("replace")!.click();
+    expect(h.actions("replace-selection").at(-1)!.payload).toEqual({ text: "Good day" });
+    key("c", { mod: true, shift: true });
+    expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Good day" });
+  });
+
+  it("keeps a source the user is editing while a turn replaces the translation", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: base, actions, followUp }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    input.value = "你好吗";
+    input.dispatchEvent(new Event("input"));
+    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp }));
+    expect(input.value).toBe("你好吗");
+    expect(root.querySelector<HTMLElement>(".tb-hint")?.hidden).toBe(false);
+  });
+
+  it("retries a failed turn with an unchanged rerun, which repeats it", () => {
+    const h = mount(startTranslateView);
+    const error = { code: "network" as const, message: "offline", step: "translate" };
+    h.push(snapshot({ runId: "run-2", status: "error", error, props: { ...base, translation: "Goo" }, actions, followUp: { ...followUp, pending: { instruction: "more formal", status: "error", error } } }));
+    root.querySelector<HTMLButtonElement>(".tb-retry")!.click();
+    expect(h.sent.at(-1)).toEqual({ type: "rerun" });
+  });
+});

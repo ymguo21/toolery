@@ -233,6 +233,11 @@ export function parseViewMessage(raw: unknown, options: ParseViewMessageOptions 
       if (raw.params !== undefined) message.params = raw.params as JsonObject;
       return good(message);
     }
+    case "follow-up": {
+      // Trimming and refusing an empty instruction is the runtime's business: it warns about it.
+      if (typeof raw.instruction !== "string") return bad("instruction is not a string");
+      return good({ type: "follow-up", instruction: raw.instruction });
+    }
     case "resize": {
       if (typeof raw.height !== "number" || !Number.isFinite(raw.height) || raw.height < 0) return bad("height is not a non-negative number");
       return good({ type: "resize", height: raw.height });

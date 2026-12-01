@@ -15,11 +15,15 @@ public protocol ViewChannel: AnyObject {
     func toolbarChanged(_ toolbarJSON: String)
     /// The view's content height in CSS pixels.
     func resized(_ height: Double)
+    /// The session's follow-up state changed (`FollowUpState` JSON; see
+    /// `FollowUpState.parse`). Only for tools that declare `followUp`.
+    func followUpChanged(_ followUpJSON: String)
 }
 
 extension ViewChannel {
     public func toolbarChanged(_ toolbarJSON: String) {}
     public func resized(_ height: Double) {}
+    public func followUpChanged(_ followUpJSON: String) {}
 }
 
 /// Records what the runtime sends and lets a test play the page. For tests.
@@ -28,6 +32,7 @@ public final class RecordingViewChannel: ViewChannel {
     private var messages: [JSONValue] = []
     private var toolbars: [JSONValue] = []
     private var heights: [Double] = []
+    private var followUps: [FollowUpState] = []
     private var watchers: [(predicate: ([JSONValue]) -> Bool, signal: DispatchSemaphore)] = []
     /// Called (on the core queue) with each message after it is recorded.
     public var onMessage: ((JSONValue) -> Void)?
@@ -56,6 +61,20 @@ public final class RecordingViewChannel: ViewChannel {
         lock.lock()
         heights.append(height)
         lock.unlock()
+    }
+
+    public func followUpChanged(_ followUpJSON: String) {
+        guard let state = FollowUpState.parse(followUpJSON) else { return }
+        lock.lock()
+        followUps.append(state)
+        lock.unlock()
+    }
+
+    /// Every follow-up state `followUpChanged` reported, oldest first.
+    public var followUpStates: [FollowUpState] {
+        lock.lock()
+        defer { lock.unlock() }
+        return followUps
     }
 
     public var received: [JSONValue] {

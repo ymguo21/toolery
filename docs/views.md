@@ -6,6 +6,7 @@ A view is the web page that shows a tool's result in the panel. This document co
 - [The page](#the-page)
 - [The bridge: `@toolery/view-bridge`](#the-bridge-tooleryview-bridge)
 - [The library: `@toolery/view-kit`](#the-library-tooleryview-kit)
+- [Follow-ups](#follow-ups)
 - [Commands and the toolbar](#commands-and-the-toolbar)
 - [Look and layout](#look-and-layout)
 - [Testing a view](#testing-a-view)
@@ -90,7 +91,8 @@ view.subscribe((snapshot) => render(snapshot));
 | `emit(event, payload?, { onProgress? })` | Runs the tool's `on[event]` steps. Resolves with the last step's output; `onProgress` receives its partial output. Rejects with `TooleryError`. |
 | `act(action, payload?)` | Asks the host for an [action](tool-reference.md#actions). Rejects with `permission_denied` when the manifest does not list it. |
 | `rerun({ text?, params? })` | Runs the pipeline again with edited text or changed parameters. |
-| `cancel()` | Stops the current run. |
+| `cancel()` | Stops the current run, or the follow-up answer in flight. |
+| `followUp(instruction)` | Sends a [follow-up](tool-reference.md#follow-up) instruction. The host's input field normally does this; a view calls it only for follow-ups it offers in its own content. |
 | `setCommands(commands, { params? })` | Declares the view's commands and the parameters to offer as controls; see below. |
 | `onCommand(handler)` | Calls `handler(id)` when the host says the user invoked a command. |
 | `imageUrl(image, { maxEdge? })` | Resolves with a data URL for an image of the pipeline, such as the screenshot the input came from. |
@@ -107,6 +109,7 @@ A snapshot is sent whole on every change:
 | `theme` | `"light"` or `"dark"`. |
 | `locale` | The interface language (`en` or `zh-Hans`). |
 | `nativeToolbar` | True when the host draws the view's commands itself. |
+| `followUp` | Present when the tool declares `followUp`: the mode, whether a follow-up is possible now, the completed turns and the pending one. See [Follow-ups](#follow-ups). |
 
 The bridge finds its host by itself: in the app it talks to the web view's `toolery` message handler and is called back through `window.__tooleryReceive`; in the development host it uses `postMessage` with the parent frame. Tests pass their own transport (see below).
 
@@ -116,7 +119,7 @@ view-kit holds what views share. Import only the subpath you need, so a view tha
 
 | Import | Contents |
 |---|---|
-| `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
+| `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `FollowUpThread`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
 | `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`: formulas without Markdown. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick` for tests. |
@@ -129,6 +132,23 @@ Notes on the pieces most views use:
 - `applyTheme(snapshot)` sets `data-theme` and `color-scheme` on the document from the snapshot. Call it on every snapshot.
 - `t(locale, key)` and `errorText(locale, code)` return view-kit's strings in English or Simplified Chinese: the words of the shared pieces (Copy, Retry, Cancel, Close, …); `errorText` explains an [error code](tool-reference.md#errors) to the user. Keep your view's own words in a table of its own and pick it with `pickStrings(snapshot.locale, { en, zh })`, which chooses as `t` does; `tools/translate/view/strings.ts` is an example.
 - `ErrorArea` shows the run's error with a retry button; `StatusLine` shows "Working…" while nothing has arrived yet.
+
+## Follow-ups
+
+A tool with [`followUp`](tool-reference.md#follow-up) lets the user type an instruction after the result is complete. The input field is the host's, never the view's: the app draws it natively below the page, and the development host below the frame. A view draws no input for it.
+
+- **`revise`**: each instruction makes a new run, and the new version arrives as an ordinary result: the step outputs and props change and `state.runId` is new. The steps before the follow-up step are `done` from the start, so their props keep their values. A view that keys anything on the run id (as `core/diff-review` keys its decisions) starts over with the new version; most views need nothing.
+- **`thread`**: the result stays as it is and the answers arrive in `snapshot.followUp`: `turns` (completed questions and answers) and `pending` (the question being answered, its partial `output`, or its `error`). `FollowUpThread` from `@toolery/view-kit` draws them, each question followed by its answer as Markdown, with the pending answer streaming and a failed one explained. Put its `element` below the result and call `update(snapshot)` on every snapshot; `core/markdown` does exactly this.
+
+```ts
+import { FollowUpThread } from "@toolery/view-kit";
+
+const thread = new FollowUpThread(view);
+container.append(resultCard, thread.element);
+view.subscribe((snapshot) => thread.update(snapshot));
+```
+
+The view's `cancel()` stops a turn or an answer in flight, and a retry (`rerun({})`) after a failed `revise` turn repeats that turn.
 
 ## Commands and the toolbar
 

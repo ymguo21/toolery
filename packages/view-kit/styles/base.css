@@ -278,6 +278,37 @@
   font-size: 13px;
 }
 
+/* Follow-up conversation (thread mode): questions as bubbles, answers as cards */
+.tb-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tb-thread-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tb-thread-question {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: var(--tb-accent-soft);
+  color: var(--tb-fg);
+  font-size: var(--tb-size-content);
+  line-height: var(--tb-leading-content);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tb-thread-status {
+  padding: 0 2px;
+}
+.tb-thread-status.tb-thread-error {
+  color: var(--tb-danger);
+}
+
 /* ───────── Markdown ───────── */
 
 .tb-markdown {

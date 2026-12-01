@@ -59,8 +59,37 @@ function messageText(message: AiMessage | undefined): string {
 
 const PROOFREAD = /<proofread_source>([\s\S]*?)<\/proofread_source>/;
 
+/** What `core/llm` asks for on a revise follow-up (see `REVISE_FRAME` in the runtime). */
+const REVISE = /^Revise your previous reply as requested below\.[\s\S]*\nRequest: ([\s\S]*)$/;
+
+/** The fake's version of a revised reply: the previous one, with the request noted below it. */
+export function fakeRevision(previous: string, request: string): string {
+  return `${previous}\n\n[Revised as asked: ${request.trim()}]`;
+}
+
+/** The fake's answer to the `n`th follow-up question about a result. */
+export function fakeFollowUpAnswer(question: string, n: number): string {
+  return `A fixed answer from the development host's fake AI to follow-up question ${n}: “${question.trim()}”. A real model would answer it from the result above.`;
+}
+
+/**
+ * A request with earlier turns (a follow-up): the last message is the new
+ * request, the one before it the model's previous reply. A revise request
+ * gets the previous reply back with the request noted; a question gets a
+ * fixed answer that names it.
+ */
+function followUpAnswer(request: AiRequest): string {
+  const messages = request.messages;
+  const last = messageText(messages[messages.length - 1]);
+  const revise = REVISE.exec(last);
+  if (revise) return fakeRevision(messageText(messages[messages.length - 2]), revise[1]!);
+  const questions = messages.filter((message) => message.role === "user").length - 1;
+  return fakeFollowUpAnswer(last, questions);
+}
+
 /** The scripted answer for one request of one tool. */
 export function fakeAnswer(toolId: string, request: AiRequest): string {
+  if (request.messages.length > 1) return followUpAnswer(request);
   const prompt = messageText(request.messages[request.messages.length - 1]);
   switch (toolId) {
     case "translate":

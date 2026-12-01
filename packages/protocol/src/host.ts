@@ -10,7 +10,7 @@
 import type { AiConfig, ImageStore, ProviderTransport } from "./ai.ts";
 import type { ErrorInfo, Json, JsonObject, UserLanguages } from "./core.ts";
 import type { ActionName, ToolManifest, StepDefinition } from "./tool.ts";
-import type { RuntimeToViewMessage, Theme, ViewToolbar, ViewToRuntimeMessage } from "./view.ts";
+import type { FollowUpState, RuntimeToViewMessage, Theme, ViewToolbar, ViewToRuntimeMessage } from "./view.ts";
 
 /** The folder a tool was loaded from. Opaque to the core; the host understands it. */
 export type FolderHandle = string;
@@ -103,6 +103,16 @@ export interface HostBridge {
    * `snapshot.state.params`.
    */
   viewCommandsChanged?(toolbar: ViewToolbar, context: { runId: string; toolId: string }): void;
+
+  /**
+   * The follow-up state of a panel changed in a way an input field cares
+   * about: availability, a turn starting or ending, the turns being cleared.
+   * Not called for streamed parts of an answer. Only for tools that declare
+   * `followUp`; the first call comes when the panel's first run starts.
+   * `followUp` is the state snapshots carry (`ViewSnapshot.followUp`); the
+   * host sends follow-ups with `followUp(instruction)` on the run.
+   */
+  followUpChanged?(followUp: FollowUpState, context: { runId: string; toolId: string }): void;
 
   /** Called when a run ends in an error no view is showing, so the host can surface it. */
   reportError?(error: ErrorInfo, context: { runId: string; toolId: string }): void;

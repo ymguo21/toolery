@@ -82,7 +82,11 @@ README.md
     "copy",
     "open-url",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "answer",
+    "mode": "thread"
+  }
 }
 ```
 
@@ -97,6 +101,7 @@ What each part means:
 - `"steps"` is the pipeline, run from top to bottom. This one has one step, `answer`, which `use`s the core step `core/llm`: it reads the two prompt files, puts the values from `vars` into the `{{…}}` placeholders, sends the result to the AI and streams the answer back. `"$input.text"` is a reference: it stands for the text the tool was given. You never name a model; the user chooses which AI provider each tool uses.
 - `"view"` shows the result. `core/markdown` renders Markdown (with math and code) while it streams. Its `with` passes it the answer, `$steps.answer.text`, and the model's reasoning if it exposes any.
 - `"actions"` lists what the view may ask the app to do; anything else is refused. `core/markdown` uses exactly these three: `copy` (its Copy button), `open-url` (links in the answer, opened after the user agrees) and `close` (Esc). It never replaces the selection, so `replace-selection` would only be an unused permission.
+- `"followUp"` lets the user ask questions about the answer by typing below it; see [Follow-up questions and revisions](#follow-up-questions-and-revisions). Remove it if the tool should not offer that.
 
 The prompts are plain text. `prompts/user.md` holds the user's text between markers:
 
@@ -134,7 +139,16 @@ npm run dev
 
 Open <http://127.0.0.1:5317/>. The left column plays the app you work in: select some text in the text box, then press **Summarize** among the tool buttons below it. The middle column is the panel and shows the tool's view. The right column shows the pipeline state of each step, every AI request, and the log. The **Language** menu in the header switches the page and the views between Simplified Chinese and English.
 
-Until an AI provider with a key is set up, a **fake AI** answers every request with the same sentence ("This is a fixed answer from the development host's fake AI."), streamed in small pieces. That is enough to see that the pipeline runs, that the prompts are filled in as you expect (look at **AI requests**), and how the view behaves. The host rebuilds a tool when its files change, before the next run; **Reload tools** refreshes the list after you add or remove a tool.
+Until an AI provider with a key is set up, a **fake AI** answers every request with the same sentence ("This is a fixed answer from the development host's fake AI."), streamed in small pieces; a follow-up question gets a fixed answer that repeats the question. That is enough to see that the pipeline runs, that the prompts are filled in as you expect (look at **AI requests**), and how the view behaves. The host rebuilds a tool when its files change, before the next run; **Reload tools** refreshes the list after you add or remove a tool.
+
+### Follow-up questions and revisions
+
+When the answer is complete, the panel shows an input field below it (in the development host, under the panel's frame). Whatever the user types there goes back to the step named in `followUp`, here `answer`, and `core/llm` sends it together with the original prompt and the answer. There are two modes:
+
+- `"thread"`, as in the template: the user asks about the answer ("why?", "give an example"). The answer stays as it is; questions and answers collect below it, and `core/markdown` shows them as a conversation.
+- `"revise"`: the user asks for a change ("shorter", "more formal"). The step runs again with the request, its new output replaces the old one, and every later step runs again, so the view shows the new version as it showed the first. The translate tool in `tools/translate` works this way.
+
+`"placeholder"` sets the hint in the input field, for example `"placeholder": { "en": "Ask about the summary", "zh-Hans": "就摘要提问" }`. Turns are kept while the panel is open; changing the text or a parameter starts over. The [tool reference](tool-reference.md#follow-up) describes both modes in full, including what a step of your own sees as `context.followUp`.
 
 ### Try it with a real AI provider
 

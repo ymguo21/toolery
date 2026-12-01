@@ -101,6 +101,34 @@ export interface ToolIcon {
 /** What the view may ask the host to do. Payloads: see ViewToRuntimeMessage in view.ts. */
 export type ActionName = "copy" | "replace-selection" | "insert-after-selection" | "open-url" | "close";
 
+/**
+ * How a follow-up works (`ToolManifest.followUp`):
+ *
+ *   "revise"   the instruction changes the result: the step runs again with
+ *              it, its new output replaces the old one, and the steps after
+ *              it run again
+ *   "thread"   the instruction is a question about the result: the result
+ *              stays, and questions and answers accumulate beside it
+ */
+export type FollowUpMode = "revise" | "thread";
+
+/** Lets the user keep working on a finished result by typing an instruction. */
+export interface FollowUpSpec {
+  /** Id of a step in the main `steps` list (not one under `on`). It gets `context.followUp`. */
+  step: string;
+  mode: FollowUpMode;
+  /** The hint in the input field. */
+  placeholder?: LocalizedString;
+}
+
+/** One completed follow-up turn. */
+export interface FollowUpTurn {
+  /** What the user typed. */
+  instruction: string;
+  /** revise: the version of the step's output the turn produced; thread: the answer. */
+  output: JsonObject;
+}
+
 export interface ToolManifest {
   api: typeof API_VERSION;
   /** Lower-case letters, digits and "-". Unique among installed tools. */
@@ -130,6 +158,8 @@ export interface ToolManifest {
   on?: { [event: string]: StepSpec[] };
   /** Actions the view is allowed to request. Anything else is refused. */
   actions?: ActionName[];
+  /** Absent: the tool has no follow-up. */
+  followUp?: FollowUpSpec;
 }
 
 // ───────────────────────────── step API ─────────────────────────────
@@ -158,6 +188,29 @@ export interface StepContext {
    * text. Each call replaces the previous partial output. The view sees it.
    */
   progress(partial: JsonObject): void;
+  /**
+   * Present only for the step named by the manifest's `followUp.step`, and
+   * only while it runs for a follow-up.
+   */
+  followUp?: StepFollowUp;
+}
+
+/** What the follow-up step sees of the follow-up it runs for. */
+export interface StepFollowUp {
+  mode: FollowUpMode;
+  /** What the user typed for this turn, trimmed. */
+  instruction: string;
+  /**
+   * This step's own earlier output the follow-up is about. revise: the
+   * current version (the output being replaced); thread: the step's output
+   * in the finished run (the result the questions are about).
+   */
+  previous: JsonObject;
+  /**
+   * Completed earlier turns of this conversation, oldest first. revise: each
+   * instruction and the version it produced; thread: each question and its answer.
+   */
+  turns: FollowUpTurn[];
 }
 
 export interface StepDefinition<I extends JsonObject = JsonObject, O extends JsonObject = JsonObject> {

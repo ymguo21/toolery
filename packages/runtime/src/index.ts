@@ -30,5 +30,5 @@ export {
 } from "./messages.ts";
 export type { ParsedViewMessage, ParseViewMessageOptions } from "./messages.ts";
 export { Throttle } from "./throttle.ts";
-export { llmStep, fillTemplate, steps } from "./llm.ts";
+export { llmStep, fillTemplate, reviseRequest, steps, REVISE_FRAME, THREAD_NOTE } from "./llm.ts";
 export type { LlmStepInput, LlmStepOutput } from "./llm.ts";

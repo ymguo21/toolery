@@ -9,9 +9,9 @@ Code that runs in JavaScriptCore (runtime, gateway, steps) may rely only on the 
 | File | Contents |
 |---|---|
 | [`src/core.ts`](src/core.ts) | `API_VERSION` (0), JSON types, `LocalizedString`, the pipeline input (`TextInput`, `ImageInput`, `ImageRef`, `OcrResult`), `UserLanguages`, `ErrorCode`, `ErrorInfo`, `TooleryError`, `CancelToken` and `createCancelSource`. |
-| [`src/tool.ts`](src/tool.ts) | The manifest (`ToolManifest`, `StepSpec`, `ViewSpec`, `ParamSpec`, `ActionName`, `PanelEntry`, `ToolIcon`, `IconColor`, the reference syntax of `WithMap`), the step API (`StepDefinition`, `StepContext`, `StepHost`, `defineStep`) and pipeline state (`PipelineState`, `StepState`, `RunStatus`). |
+| [`src/tool.ts`](src/tool.ts) | The manifest (`ToolManifest`, `StepSpec`, `ViewSpec`, `ParamSpec`, `ActionName`, `PanelEntry`, `ToolIcon`, `IconColor`, `FollowUpSpec`, the reference syntax of `WithMap`), the step API (`StepDefinition`, `StepContext`, `StepHost`, `StepFollowUp`, `defineStep`) and pipeline state (`PipelineState`, `StepState`, `RunStatus`). |
 | [`src/ai.ts`](src/ai.ts) | What steps call (`AiClient`, `AiRequest`, `AiResult`, `AiStreamEvent`), provider configuration (`ProviderConfig`, `ProviderKind`, `AiConfig`), and the host transport the gateway uses (`ProviderHttpRequest`, `ProviderTransport`, `ImageStore`). |
-| [`src/view.ts`](src/view.ts) | The view protocol: `ViewSnapshot`, both message directions, commands (`ViewCommand`, `ViewToolbar`, `COMMAND_ICONS`) and `TooleryView`, the API a view page uses. |
+| [`src/view.ts`](src/view.ts) | The view protocol: `ViewSnapshot` (with `FollowUpState`), both message directions, commands (`ViewCommand`, `ViewToolbar`, `COMMAND_ICONS`) and `TooleryView`, the API a view page uses. |
 | [`src/host.ts`](src/host.ts) | `HostBridge`: what a host provides so the runtime can run (`HostSettings`, timers, transport, images, file reads, step loading, actions, view callbacks), and `ViewChannel`. |
 
 The tool format is documented for authors in [docs/tool-reference.md](../../docs/tool-reference.md); the comments in these files are the precise definitions.

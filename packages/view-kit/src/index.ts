@@ -17,6 +17,7 @@ export { renderMath, hydrateStyles, adaptTex, type MathResult } from "./math.ts"
 export { scanMath, normalizeNewlines, BARE_ENVIRONMENTS, type MathSpan, type PendingMath, type ScanResult, type ScanOptions } from "./scan.ts";
 export { createMarkdownView, type MarkdownView, type MarkdownViewOptions } from "./view.ts";
 export { hostMarkdown, ReasoningBlock } from "./markdown-parts.ts";
+export { FollowUpThread } from "./follow-up.ts";
 export { healStreamingMarkdown, holdBackTableHeader } from "./heal.ts";
 export { highlightCode, isHighlightable } from "./highlight.ts";
 export { isAllowedUrl } from "./sanitize.ts";

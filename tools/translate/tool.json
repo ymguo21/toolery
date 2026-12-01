@@ -168,5 +168,13 @@
     "copy",
     "replace-selection",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "translate",
+    "mode": "revise",
+    "placeholder": {
+      "en": "Ask for a change, e.g. “more formal” or “keep the term in English”",
+      "zh-Hans": "提出修改，例如“更正式一些”或“术语保留英文”"
+    }
+  }
 }
