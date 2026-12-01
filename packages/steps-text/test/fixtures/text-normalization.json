@@ -1,0 +1,583 @@
+[
+  {
+    "name": "en-hard-wrap-three-lines",
+    "category": "selection-unwrap",
+    "input": "Neural networks learn internal representations\nthat transfer well across many related tasks\nwithout requiring any extra labelled data.",
+    "expected": "Neural networks learn internal representations that transfer well across many related tasks without requiring any extra labelled data.",
+    "why": "每行都接近段内最长行（≥0.75），说明是版面折行，换行替换为空格。"
+  },
+  {
+    "name": "en-blank-line-keeps-paragraphs",
+    "category": "selection-unwrap",
+    "input": "First paragraph line one\ncontinues here.\n\nSecond paragraph starts\nand ends here.",
+    "expected": "First paragraph line one continues here.\n\nSecond paragraph starts and ends here.",
+    "why": "空行是真正的段落分隔，必须保留为一个空行；段内折行照常合并。"
+  },
+  {
+    "name": "en-multiple-blank-lines-collapse",
+    "category": "selection-unwrap",
+    "input": "Alpha paragraph text.\n\n\n\nBeta paragraph text.",
+    "expected": "Alpha paragraph text.\n\nBeta paragraph text.",
+    "why": "连续多个空行压成一个段落分隔，避免把排版空白带进译文。"
+  },
+  {
+    "name": "en-short-heading-line-kept",
+    "category": "selection-unwrap",
+    "input": "Introduction\nThis section explains how the response cache is warmed\nbefore the first request arrives from a client.",
+    "expected": "Introduction\nThis section explains how the response cache is warmed before the first request arrives from a client.",
+    "why": "标题行远短于段内最长行，说明它本来就在这里结束；后两行是折行，合并。"
+  },
+  {
+    "name": "en-full-line-ending-with-period-joins",
+    "category": "selection-unwrap",
+    "input": "The model was trained for three days on eight GPUs.\nAfter that, we evaluated it on the held-out split.",
+    "expected": "The model was trained for three days on eight GPUs. After that, we evaluated it on the held-out split.",
+    "why": "上一行虽以句号结尾，但它是满行，换行可能只是恰好折在句末，合并更安全。"
+  },
+  {
+    "name": "en-short-line-ending-with-period-kept",
+    "category": "selection-unwrap",
+    "input": "All tests passed.\nThe next release will include the new exporter and an updated parser for configuration files.",
+    "expected": "All tests passed.\nThe next release will include the new exporter and an updated parser for configuration files.",
+    "why": "上一行短且以句号结尾、下一行大写开头，是作者主动换行，保留。"
+  },
+  {
+    "name": "en-crlf-normalized",
+    "category": "selection-unwrap",
+    "input": "Line one of the text is long enough to wrap\r\nhere in the middle of a sentence.",
+    "expected": "Line one of the text is long enough to wrap here in the middle of a sentence.",
+    "why": "Windows 换行先统一成 \\n 再判断，否则 \\r 会残留在译文里。"
+  },
+  {
+    "name": "en-collapse-inner-spaces",
+    "category": "selection-unwrap",
+    "input": "Too   many    spaces   here   in this sentence\nand   here too.",
+    "expected": "Too many spaces here in this sentence and here too.",
+    "why": "行内连续空格压成一个；先压空格再量行宽，否则行宽被空格拉长。"
+  },
+  {
+    "name": "en-nbsp-and-zero-width",
+    "category": "selection-unwrap",
+    "input": "Price: 100​ USD",
+    "expected": "Price: 100 USD",
+    "why": "不换行空格转普通空格，零宽字符删除；它们从网页和 PDF 复制时很常见，会干扰分词和语言检测。"
+  },
+  {
+    "name": "en-closing-lines-kept",
+    "category": "selection-unwrap",
+    "input": "Best regards,\nAlex Chen\nProduct Team",
+    "expected": "Best regards,\nAlex Chen\nProduct Team",
+    "why": "三行以上且整体很窄（最长 ≤40 字符、平均 ≤28 字符）的拉丁文字块按诗歌/落款处理，保留所有换行。"
+  },
+  {
+    "name": "en-short-verse-kept",
+    "category": "selection-unwrap",
+    "input": "Snow on the pine\nwind in the reeds\nthe lake holds\nits breath",
+    "expected": "Snow on the pine\nwind in the reeds\nthe lake holds\nits breath",
+    "why": "短行诗：每行都短，不能当折行合并。"
+  },
+  {
+    "name": "hyphen-split-word-rejoined",
+    "category": "dehyphen",
+    "input": "The algorithm performs a recon-\nstruction of the missing frames.",
+    "expected": "The algorithm performs a reconstruction of the missing frames.",
+    "why": "行尾连字符 + 下一行小写开头，拼起来是词典里的词，删掉连字符并且不加空格。"
+  },
+  {
+    "name": "hyphen-compound-preserved",
+    "category": "dehyphen",
+    "input": "Across all experiments we report state-of-the-\nart results on both benchmarks.",
+    "expected": "Across all experiments we report state-of-the-art results on both benchmarks.",
+    "why": "连字符前的片段本身已含连字符，是复合词，保留连字符、不加空格。"
+  },
+  {
+    "name": "hyphen-non-word-keeps-dash",
+    "category": "dehyphen",
+    "input": "Reviewers pointed out that this is a well-\nknown limitation of the method.",
+    "expected": "Reviewers pointed out that this is a well-known limitation of the method.",
+    "why": "拼起来的 wellknown 不是词，说明原文就有连字符，保留。没有宿主词典时，靠内置的复合词首词表（well、self、non……）判断。"
+  },
+  {
+    "name": "hyphen-before-uppercase-kept",
+    "category": "dehyphen",
+    "input": "The second table reports results for the pre-\nCOVID period are shown below.",
+    "expected": "The second table reports results for the pre-COVID period are shown below.",
+    "why": "下一行大写开头（专名、缩写）时不删连字符。"
+  },
+  {
+    "name": "hyphen-standalone-dash",
+    "category": "dehyphen",
+    "input": "To disable the check, choose true or -\nfalse depending on the flag.",
+    "expected": "To disable the check, choose true or - false depending on the flag.",
+    "why": "行尾是前面带空格的独立短横线，是符号不是断词，两边留空格。"
+  },
+  {
+    "name": "hyphen-soft-hyphen-removed",
+    "category": "dehyphen",
+    "input": "Delegates from every member state attended the inter­\nnational committee meeting.",
+    "expected": "Delegates from every member state attended the international committee meeting.",
+    "why": "软连字符 U+00AD 只是断词提示，无条件删除并直接拼接。"
+  },
+  {
+    "name": "hyphen-url-not-split",
+    "category": "dehyphen",
+    "input": "See https://example.com/docs/getting-\nstarted for details.",
+    "expected": "See https://example.com/docs/getting-started for details.",
+    "why": "行尾的词是网址时，连字符属于网址本身，保留连字符、不加空格。"
+  },
+  {
+    "name": "list-numbered-kept",
+    "category": "structure-keep",
+    "input": "Steps:\n1. Open the settings panel.\n2. Paste your API key.\n3. Press save.",
+    "expected": "Steps:\n1. Open the settings panel.\n2. Paste your API key.\n3. Press save.",
+    "why": "下一行以列表标记开头时一律保留换行。"
+  },
+  {
+    "name": "list-bullet-continuation-joined",
+    "category": "structure-keep",
+    "input": "- Supports streaming output for long\n  answers from the model\n- Works offline for cached results",
+    "expected": "- Supports streaming output for long answers from the model\n- Works offline for cached results",
+    "why": "列表项内的缩进续行（不以标记开头）并回上一项；新标记开头的行另起一行。"
+  },
+  {
+    "name": "list-chinese-markers-kept",
+    "category": "structure-keep",
+    "input": "注意事项：\n（1）请勿上传含有个人信息的截图；\n（2）结果仅供参考。",
+    "expected": "注意事项：\n（1）请勿上传含有个人信息的截图；\n（2）结果仅供参考。",
+    "why": "中文列表标记（（1）、①、一、）同样识别为列表项。"
+  },
+  {
+    "name": "code-block-kept",
+    "category": "structure-keep",
+    "input": "function add(a, b) {\n  return a + b;\n}",
+    "expected": "function add(a, b) {\n  return a + b;\n}",
+    "why": "多数行像代码（以 { } ; 结尾或以关键字开头），整块不做去换行，也不压缩缩进。"
+  },
+  {
+    "name": "code-assignment-with-trailing-comment-kept",
+    "category": "structure-keep",
+    "input": "x = 1  # set the counter\ny = 2",
+    "expected": "x = 1  # set the counter\ny = 2",
+    "why": "并非每行都以注释符开头，不剥注释；整块像代码，保持原样。"
+  },
+  {
+    "name": "markdown-table-kept",
+    "category": "structure-keep",
+    "input": "| Name | Value |\n|------|-------|\n| a | 1 |",
+    "expected": "| Name | Value |\n|------|-------|\n| a | 1 |",
+    "why": "含两个以上竖线的行按表格行处理，保留换行。"
+  },
+  {
+    "name": "tab-separated-kept",
+    "category": "structure-keep",
+    "input": "Name\tScore\nAlice\t92\nBob\t85",
+    "expected": "Name\tScore\nAlice\t92\nBob\t85",
+    "why": "含制表符的行是从表格复制来的，保留换行和制表符。"
+  },
+  {
+    "name": "zh-hard-wrap-no-space",
+    "category": "cjk-join",
+    "input": "大型语言模型在翻译任务上的表现已经\n接近专业译者，但在术语一致性方面仍\n有明显不足。",
+    "expected": "大型语言模型在翻译任务上的表现已经接近专业译者，但在术语一致性方面仍有明显不足。",
+    "why": "中文折行合并时不加空格。"
+  },
+  {
+    "name": "zh-heading-kept",
+    "category": "cjk-join",
+    "input": "第一章 总则\n本规定适用于公司内部所有使用外部模型接口的项目，\n包括测试环境。",
+    "expected": "第一章 总则\n本规定适用于公司内部所有使用外部模型接口的项目，包括测试环境。",
+    "why": "标题行远短于段内最长行，保留换行；正文折行合并且不加空格。"
+  },
+  {
+    "name": "zh-latin-boundary-follows-local-spacing",
+    "category": "mixed-join",
+    "input": "为了方便后续维护，我们在这个项目里统一使用\nTypeScript 编写所有前端模块。",
+    "expected": "为了方便后续维护，我们在这个项目里统一使用 TypeScript 编写所有前端模块。",
+    "why": "汉字与拉丁字母在断行处相接：段内已有的汉字/拉丁边界多数带空格，就补一个空格，跟随原文习惯。"
+  },
+  {
+    "name": "zh-latin-boundary-no-local-spacing",
+    "category": "mixed-join",
+    "input": "新版本改进了对多个窗口同时打开时的焦点处理，并修复了\nmacOS菜单栏图标偶尔消失的问题。",
+    "expected": "新版本改进了对多个窗口同时打开时的焦点处理，并修复了macOS菜单栏图标偶尔消失的问题。",
+    "why": "段内汉字/拉丁边界都不带空格（或没有证据），断行处也不加空格，不凭空发明空格。"
+  },
+  {
+    "name": "ja-hard-wrap-no-space",
+    "category": "cjk-join",
+    "input": "このツールは選択したテキストを自動的に翻訳し、結果を\n元のアプリに書き戻すことができます。",
+    "expected": "このツールは選択したテキストを自動的に翻訳し、結果を元のアプリに書き戻すことができます。",
+    "why": "日文（假名、汉字）合并时不加空格。"
+  },
+  {
+    "name": "ko-hard-wrap-with-space",
+    "category": "cjk-join",
+    "input": "이 도구는 선택한 텍스트를 자동으로 번역하고 결과를\n원래 앱에 다시 쓸 수 있습니다.",
+    "expected": "이 도구는 선택한 텍스트를 자동으로 번역하고 결과를 원래 앱에 다시 쓸 수 있습니다.",
+    "why": "韩文词与词之间用空格，谚文边界按拉丁规则加空格，不能套用中日规则。"
+  },
+  {
+    "name": "zh-equal-punctuated-lines-kept",
+    "category": "cjk-join",
+    "input": "山间晨雾起，溪上小舟横。\n林深鸟声远，风过稻花香。",
+    "expected": "山间晨雾起，溪上小舟横。\n林深鸟声远，风过稻花香。",
+    "why": "行长相同、都以中文标点结尾的短行是诗词格式，保留换行。"
+  },
+  {
+    "name": "zh-modern-verse-kept",
+    "category": "cjk-join",
+    "input": "灯熄了\n窗外还有雨\n我数着雨声\n等天亮",
+    "expected": "灯熄了\n窗外还有雨\n我数着雨声\n等天亮",
+    "why": "三行以上且每行不超过 12 个汉字的块按现代诗处理，保留换行。"
+  },
+  {
+    "name": "comment-slash-lines",
+    "category": "comment-strip",
+    "input": "// Returns the number of retries left\n// before the request is abandoned.",
+    "expected": "Returns the number of retries left before the request is abandoned.",
+    "why": "所有非空行都以 // 开头：去掉注释符和其后一个空格，再按普通文字去换行。"
+  },
+  {
+    "name": "comment-hash-lines",
+    "category": "comment-strip",
+    "input": "# Load the configuration file and\n# merge it with the defaults.",
+    "expected": "Load the configuration file and merge it with the defaults.",
+    "why": "所有行都以 # 加空格开头，按注释处理。"
+  },
+  {
+    "name": "comment-block-javadoc",
+    "category": "comment-strip",
+    "input": "/**\n * Creates a new session for the\n * current user and stores it.\n */",
+    "expected": "Creates a new session for the current user and stores it.",
+    "why": "块注释：去掉起止行和每行前的星号。"
+  },
+  {
+    "name": "comment-zh-slash-lines",
+    "category": "comment-strip",
+    "input": "// 如果缓存已经过期，就重新请求一次\n// 并把结果写回本地。",
+    "expected": "如果缓存已经过期，就重新请求一次并把结果写回本地。",
+    "why": "中文注释去掉注释符后按中文规则合并，不加空格。"
+  },
+  {
+    "name": "hashtag-not-comment",
+    "category": "comment-strip",
+    "input": "#release notes are ready\nfor review",
+    "expected": "#release notes are ready for review",
+    "why": "# 后面没有空格是话题标签，不当注释符。"
+  },
+  {
+    "name": "single-markdown-heading-kept",
+    "category": "comment-strip",
+    "input": "# Getting Started",
+    "expected": "# Getting Started",
+    "why": "只有一行且以 # 开头时可能是 Markdown 标题，不剥。"
+  },
+  {
+    "name": "email-quote-stripped",
+    "category": "comment-strip",
+    "input": "> I think we should postpone the release\n> until the tests pass.",
+    "expected": "I think we should postpone the release until the tests pass.",
+    "why": "所有行都以引用符 > 开头时去掉引用符。"
+  },
+  {
+    "name": "line-numbers-stripped",
+    "category": "comment-strip",
+    "input": "1  The quick brown fox jumps over the\n2  lazy dog near the riverbank.",
+    "expected": "The quick brown fox jumps over the lazy dog near the riverbank.",
+    "why": "每行开头是从 1 起连续递增的数字加空白：是代码编辑器或 PDF 的行号，去掉。"
+  },
+  {
+    "name": "common-indentation-removed",
+    "category": "comment-strip",
+    "input": "    Compute the moving average of the\n    input series using a fixed window.",
+    "expected": "Compute the moving average of the input series using a fixed window.",
+    "why": "所有行共同的前导缩进（如文档字符串）先去掉，再判断折行。"
+  },
+  {
+    "name": "en-ocr-fullwidth-punct-to-ascii",
+    "category": "punctuation",
+    "input": "Please restart the app，then try again。",
+    "expected": "Please restart the app, then try again.",
+    "why": "英文段落里 OCR 误出的全角逗号、句号转半角，并在逗号后补空格。"
+  },
+  {
+    "name": "zh-ocr-ascii-punct-to-fullwidth",
+    "category": "punctuation",
+    "input": "请先保存文件,然后重新打开.",
+    "expected": "请先保存文件，然后重新打开。",
+    "why": "中文段落里紧贴汉字的半角逗号、句号转全角。"
+  },
+  {
+    "name": "zh-ocr-protect-version-url-decimal",
+    "category": "punctuation",
+    "input": "当前版本是2.4.1,下载地址是https://example.org/a.b,价格为9.99元.",
+    "expected": "当前版本是2.4.1，下载地址是https://example.org/a.b，价格为9.99元。",
+    "why": "版本号、网址、小数先保护起来，只转换它们外面紧贴汉字的标点。"
+  },
+  {
+    "name": "zh-keep-ascii-commas-between-latin-words",
+    "category": "punctuation",
+    "input": "支持的格式包括 PNG, JPEG, WebP 三种。",
+    "expected": "支持的格式包括 PNG, JPEG, WebP 三种。",
+    "why": "两侧都是拉丁字母的逗号属于英文片段，不转全角。"
+  },
+  {
+    "name": "en-keep-em-dash-and-ellipsis",
+    "category": "punctuation",
+    "input": "Wait — this isn't done…",
+    "expected": "Wait — this isn't done…",
+    "why": "破折号和省略号是作者用字，不改成 - 和 ...。"
+  },
+  {
+    "name": "zh-keep-chinese-dash",
+    "category": "punctuation",
+    "input": "他说——这只是开始。",
+    "expected": "他说——这只是开始。",
+    "why": "中文破折号若按英文规则换成短横线会变成 --，必须保留。"
+  },
+  {
+    "name": "fullwidth-alnum-to-halfwidth",
+    "category": "punctuation",
+    "input": "ＯＣＲ识别结果为１２３",
+    "expected": "OCR识别结果为123",
+    "why": "全角字母和数字转半角，只做字母数字，不碰全角标点。"
+  },
+  {
+    "name": "en-space-before-punct-removed",
+    "category": "punctuation",
+    "input": "This works , but it is slow .",
+    "expected": "This works, but it is slow.",
+    "why": "英文里标点前的空格删除。"
+  },
+  {
+    "name": "zh-ocr-spaces-between-han-removed",
+    "category": "punctuation",
+    "input": "这 是 一 个 测 试",
+    "expected": "这是一个测试",
+    "why": "两个汉字之间的单个空格在中文段落里是 OCR 噪声，删除。"
+  },
+  {
+    "name": "en-standalone-l-not-changed",
+    "category": "punctuation",
+    "input": "Add 5 l of water.",
+    "expected": "Add 5 l of water.",
+    "why": "不做 l→I 这类猜测式修正：单位 l 会被改坏。"
+  },
+  {
+    "name": "ocr-wrap-joined",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"The service retries failed requests up to\", \"x\": 20, \"y\": 20, \"w\": 287, \"h\": 14}, {\"t\": \"three times before reporting an error.\", \"x\": 20, \"y\": 38, \"w\": 266, \"h\": 14}]}",
+    "expected": "The service retries failed requests up to three times before reporting an error.",
+    "why": "上一行右端到达块右边界，剩余空间放不下下一行首词，判为长行，合并。"
+  },
+  {
+    "name": "ocr-big-gap-new-paragraph",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"Caching reduces latency for repeated\", \"x\": 20, \"y\": 20, \"w\": 252, \"h\": 14}, {\"t\": \"queries against the same endpoint.\", \"x\": 20, \"y\": 38, \"w\": 238, \"h\": 14}, {\"t\": \"Invalidation happens when the source\", \"x\": 20, \"y\": 72, \"w\": 252, \"h\": 14}, {\"t\": \"data changes or the entry expires.\", \"x\": 20, \"y\": 90, \"w\": 238, \"h\": 14}]}",
+    "expected": "Caching reduces latency for repeated queries against the same endpoint.\n\nInvalidation happens when the source data changes or the entry expires.",
+    "why": "第 2、3 行间距 20pt，常规行距 4pt；间距与大间距阈值（14pt）之比约 1.43，超过 1.0，且上一行以句号结尾、下一行大写开头，另起段落。"
+  },
+  {
+    "name": "ocr-first-line-indent-new-paragraph",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"Caching reduces latency for repeated\", \"x\": 20, \"y\": 20, \"w\": 252, \"h\": 14}, {\"t\": \"queries against the same endpoint.\", \"x\": 20, \"y\": 38, \"w\": 238, \"h\": 14}, {\"t\": \"Invalidation happens whenever the\", \"x\": 48, \"y\": 56, \"w\": 231, \"h\": 14}, {\"t\": \"source data changes or the entry expires.\", \"x\": 20, \"y\": 74, \"w\": 287, \"h\": 14}]}",
+    "expected": "Caching reduces latency for repeated queries against the same endpoint.\n\nInvalidation happens whenever the source data changes or the entry expires.",
+    "why": "第 3 行比块左边界缩进 4 个字符宽（> 1.8 字符），且上一行以句号结尾，判为首行缩进的新段落。"
+  },
+  {
+    "name": "ocr-list-items-line-break",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"Requirements:\", \"x\": 20, \"y\": 20, \"w\": 91, \"h\": 14}, {\"t\": \"1. macOS 14 or later\", \"x\": 20, \"y\": 38, \"w\": 140, \"h\": 14}, {\"t\": \"2. An API key for a supported provider\", \"x\": 20, \"y\": 56, \"w\": 266, \"h\": 14}, {\"t\": \"3. Network access to the endpoint\", \"x\": 20, \"y\": 74, \"w\": 231, \"h\": 14}]}",
+    "expected": "Requirements:\n1. macOS 14 or later\n2. An API key for a supported provider\n3. Network access to the endpoint",
+    "why": "列表项之间、列表前的短引导行之后都用单换行，不合并也不空行。"
+  },
+  {
+    "name": "ocr-list-hanging-indent-continuation",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"1. Select the text you want to translate\", \"x\": 20, \"y\": 20, \"w\": 280, \"h\": 14}, {\"t\": \"and press the shortcut.\", \"x\": 38, \"y\": 38, \"w\": 161, \"h\": 14}, {\"t\": \"2. Read the result in the panel.\", \"x\": 20, \"y\": 56, \"w\": 224, \"h\": 14}]}",
+    "expected": "1. Select the text you want to translate and press the shortcut.\n2. Read the result in the panel.",
+    "why": "悬挂缩进的续行（x 对齐到列表正文、小写开头）并回上一项。"
+  },
+  {
+    "name": "ocr-hyphenated-word",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"The cache stores intermediate repre-\", \"x\": 20, \"y\": 20, \"w\": 252, \"h\": 14}, {\"t\": \"sentations for later reuse.\", \"x\": 20, \"y\": 38, \"w\": 189, \"h\": 14}]}",
+    "expected": "The cache stores intermediate representations for later reuse.",
+    "why": "长行行尾连字符、下一行小写开头、拼合后是词典词：去连字符直接拼接。"
+  },
+  {
+    "name": "ocr-zh-wrap-no-space",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"截图翻译会先识别图片中的文字，再把识别\", \"x\": 20, \"y\": 20, \"w\": 266, \"h\": 16}, {\"t\": \"结果交给模型处理。\", \"x\": 20, \"y\": 40, \"w\": 126, \"h\": 16}]}",
+    "expected": "截图翻译会先识别图片中的文字，再把识别结果交给模型处理。",
+    "why": "中文长行合并，不加空格。"
+  },
+  {
+    "name": "ocr-zh-verse-line-break",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"山间晨雾起，溪上小舟横。\", \"x\": 20, \"y\": 20, \"w\": 168, \"h\": 16}, {\"t\": \"林深鸟声远，风过稻花香。\", \"x\": 20, \"y\": 40, \"w\": 168, \"h\": 16}]}",
+    "expected": "山间晨雾起，溪上小舟横。\n林深鸟声远，风过稻花香。",
+    "why": "两行字数相同、左右对齐、都以句末标点结尾：诗词格式，用单换行。"
+  },
+  {
+    "name": "ocr-heading-larger-font",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"Release Notes\", \"x\": 20, \"y\": 20, \"w\": 156, \"h\": 22}, {\"t\": \"This version adds streaming output and\", \"x\": 20, \"y\": 50, \"w\": 266, \"h\": 14}, {\"t\": \"fixes several focus issues.\", \"x\": 20, \"y\": 68, \"w\": 189, \"h\": 14}]}",
+    "expected": "Release Notes\n\nThis version adds streaming output and fixes several focus issues.",
+    "why": "行高相差超过 25%（22 对 14），字号变化说明是标题，另起段落。"
+  },
+  {
+    "name": "ocr-same-visual-line",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"Name:\", \"x\": 20, \"y\": 20, \"w\": 35, \"h\": 14}, {\"t\": \"Alice Chen\", \"x\": 70, \"y\": 21, \"w\": 70, \"h\": 14}]}",
+    "expected": "Name: Alice Chen",
+    "why": "两个识别框纵向重叠超过行高 60%，属于同一视觉行，用空格连接。"
+  },
+  {
+    "name": "ocr-two-columns",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"Left column text begins here and\", \"x\": 20, \"y\": 20, \"w\": 224, \"h\": 14}, {\"t\": \"Right column starts at the top\", \"x\": 320, \"y\": 20, \"w\": 210, \"h\": 14}, {\"t\": \"continues on the next line.\", \"x\": 20, \"y\": 38, \"w\": 189, \"h\": 14}, {\"t\": \"and has its own sentences.\", \"x\": 320, \"y\": 38, \"w\": 182, \"h\": 14}]}",
+    "expected": "Left column text begins here and continues on the next line.\n\nRight column starts at the top and has its own sentences.",
+    "why": "没有任何行跨过页面中线，按左右两栏分别排序合并；左栏末行以句号结尾，两栏之间另起段落。"
+  },
+  {
+    "name": "ocr-letter-date-right-aligned",
+    "category": "ocr-merge",
+    "input": "{\"imageWidth\": 600, \"lines\": [{\"t\": \"March 3\", \"x\": 480, \"y\": 20, \"w\": 49, \"h\": 14}, {\"t\": \"Dear team,\", \"x\": 20, \"y\": 40, \"w\": 70, \"h\": 14}, {\"t\": \"Thanks for the quick turnaround on the review.\", \"x\": 20, \"y\": 58, \"w\": 322, \"h\": 14}]}",
+    "expected": "March 3\n\nDear team,\nThanks for the quick turnaround on the review.",
+    "why": "日期行在右侧，与下一行的水平距离超过最长行宽的 45%，判为信件格式的分段；称呼后是短行，用单换行。"
+  },
+  {
+    "name": "split-camel-case",
+    "category": "identifier-split",
+    "input": "maxRetryCount",
+    "expected": "max retry count",
+    "why": "单个无空格的驼峰标识符且不是词典词：在小写→大写处断开，首字母大写的词转小写。"
+  },
+  {
+    "name": "split-snake-case",
+    "category": "identifier-split",
+    "input": "parse_http_response",
+    "expected": "parse http response",
+    "why": "下划线替换为空格。"
+  },
+  {
+    "name": "split-acronym-prefix",
+    "category": "identifier-split",
+    "input": "XMLParserDelegate",
+    "expected": "XML parser delegate",
+    "why": "连续大写后接小写时，最后一个大写字母归下一个词；全大写的缩写保持大写。"
+  },
+  {
+    "name": "split-acronym-suffix",
+    "category": "identifier-split",
+    "input": "getUserID",
+    "expected": "get user ID",
+    "why": "结尾的全大写缩写单独成词并保持大写。"
+  },
+  {
+    "name": "split-dictionary-word-untouched",
+    "category": "identifier-split",
+    "input": "hello",
+    "expected": "hello",
+    "why": "普通单词不拆。"
+  },
+  {
+    "name": "split-sentence-untouched",
+    "category": "identifier-split",
+    "input": "call getUserID before saving",
+    "expected": "call getUserID before saving",
+    "why": "多词输入不拆标识符：句子里的代码名交给模型原样处理。"
+  },
+  {
+    "name": "lang-zh-with-english-term",
+    "category": "lang-detect",
+    "input": "我们用 React 写前端",
+    "expected": "zh-Hans",
+    "why": "汉字数（6）≥ 拉丁词数（1），按中文判定。"
+  },
+  {
+    "name": "lang-en-with-chinese-name",
+    "category": "lang-detect",
+    "input": "Please send the file to 王磊 before Friday.",
+    "expected": "en",
+    "why": "拉丁词数多于汉字数，夹一个中文人名不能把整句判成中文。"
+  },
+  {
+    "name": "lang-ja-kana-beats-han",
+    "category": "lang-detect",
+    "input": "今日はAppleの新製品の発表日です",
+    "expected": "ja",
+    "why": "出现假名就判日文，即使汉字更多。"
+  },
+  {
+    "name": "lang-zh-hant",
+    "category": "lang-detect",
+    "input": "這個軟體真的很好用",
+    "expected": "zh-Hant",
+    "why": "繁体专用字占汉字的比例超过 10%，判繁体。"
+  },
+  {
+    "name": "lang-zh-hant-single-char",
+    "category": "lang-detect",
+    "input": "門",
+    "expected": "zh-Hant",
+    "why": "单字也能按繁简对照表判出繁体。"
+  },
+  {
+    "name": "lang-zh-hans-single-char",
+    "category": "lang-detect",
+    "input": "门",
+    "expected": "zh-Hans",
+    "why": "单字简体。"
+  },
+  {
+    "name": "lang-zh-katakana-middle-dot",
+    "category": "lang-detect",
+    "input": "约翰・史密斯是这家公司的创始人",
+    "expected": "zh-Hans",
+    "why": "片假名中点 U+30FB 在中文外国人名里也用，不能当假名。"
+  },
+  {
+    "name": "lang-en-short-word",
+    "category": "lang-detect",
+    "input": "apple",
+    "expected": "en",
+    "why": "短拉丁文本没有其它语言线索时默认英文（系统检测常把它判成土耳其语等）。"
+  },
+  {
+    "name": "target-foreign-to-first",
+    "category": "target-lang",
+    "input": "source=en; first=zh-Hans; second=en",
+    "expected": "zh-Hans",
+    "why": "源语言不是第一语言，翻成第一语言。"
+  },
+  {
+    "name": "target-first-to-second",
+    "category": "target-lang",
+    "input": "source=zh-Hans; first=zh-Hans; second=en",
+    "expected": "en",
+    "why": "源语言就是第一语言，翻成第二语言。"
+  },
+  {
+    "name": "target-hant-counts-as-first",
+    "category": "target-lang",
+    "input": "source=zh-Hant; first=zh-Hans; second=en",
+    "expected": "en",
+    "why": "比较时只看主语言子标签，繁体输入不会被翻成简体。"
+  },
+  {
+    "name": "target-unknown-source",
+    "category": "target-lang",
+    "input": "source=unknown; first=zh-Hans; second=en",
+    "expected": "zh-Hans",
+    "why": "检测不出源语言时翻成第一语言。"
+  },
+  {
+    "name": "target-explicit-wins",
+    "category": "target-lang",
+    "input": "source=en; first=zh-Hans; second=en; explicit=ja",
+    "expected": "ja",
+    "why": "用户在面板上手动选的目标语言优先于自动规则。"
+  }
+]

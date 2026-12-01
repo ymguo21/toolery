@@ -1,0 +1,32 @@
+@import "@toolery/view-kit/styles/base.css";
+
+.tb-translate-view {
+  gap: 12px;
+}
+
+.tb-source-pane:focus-within {
+  box-shadow: 0 0 0 2px var(--tb-accent-soft), inset 0 0 0 0.5px var(--tb-accent);
+}
+
+.tb-source-input {
+  min-height: 2.6em;
+  max-height: 11em;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  font-size: var(--tb-size-content);
+  line-height: var(--tb-leading-content);
+  resize: vertical;
+}
+.tb-source-input:focus-visible {
+  outline: none;
+}
+
+.tb-content[data-kind="word"] {
+  font-size: 14.5px;
+}
+.tb-content[data-kind="word"] p:first-child strong:first-child {
+  font-size: 1.18em;
+  letter-spacing: -0.01em;
+}

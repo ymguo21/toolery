@@ -1,0 +1,23 @@
+{
+  "name": "@toolery/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "toolery new | check | build: scaffold, check and build tools; the build functions every host uses",
+  "license": "Apache-2.0",
+  "bin": {
+    "toolery": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/protocol": "*",
+    "@toolery/runtime": "*",
+    "esbuild": "^0.25.0"
+  }
+}

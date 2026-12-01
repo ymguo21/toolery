@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:views
+      - run: npm test
+      - run: npm run build:tools
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: apps/macos/scripts/bundle-resources.sh
+      - run: swift build
+        working-directory: apps/macos
+      - run: swift test
+        working-directory: apps/macos
+      - name: Build Toolery.app (ad-hoc signed)
+        run: TOOLERY_ARCHS="arm64 x86_64" apps/macos/scripts/build-app.sh release
+      - name: Package Toolery.app
+        run: ditto -c -k --sequesterRsrc --keepParent apps/macos/build/Toolery.app apps/macos/build/Toolery-macos-universal.zip
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Toolery-macos-universal
+          path: apps/macos/build/Toolery-macos-universal.zip
+          retention-days: 14

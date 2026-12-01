@@ -1,0 +1,659 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type {
+  ActionName,
+  ErrorInfo,
+  JsonObject,
+  PipelineState,
+  RuntimeToViewMessage,
+  ViewSnapshot,
+  ViewToRuntimeMessage,
+} from "@toolery/protocol";
+import { connect, type ViewTransport } from "@toolery/view-bridge";
+import { computeDiff, type DiffResult } from "@toolery/steps-diff";
+import { renderMarkdown } from "../../src/markdown.ts";
+import { mountDiffReview, type MountedReview } from "../../views/diff-review/app.ts";
+
+class FakeTransport implements ViewTransport {
+  sent: ViewToRuntimeMessage[] = [];
+  private receiver: ((message: RuntimeToViewMessage) => void) | null = null;
+  send(message: ViewToRuntimeMessage): void {
+    this.sent.push(message);
+  }
+  listen(receiver: (message: RuntimeToViewMessage) => void): void {
+    this.receiver = receiver;
+  }
+  push(message: RuntimeToViewMessage): void {
+    this.receiver?.(message);
+  }
+  of<T extends ViewToRuntimeMessage["type"]>(type: T): Array<Extract<ViewToRuntimeMessage, { type: T }>> {
+    return this.sent.filter((m): m is Extract<ViewToRuntimeMessage, { type: T }> => m.type === type);
+  }
+}
+
+interface SnapshotOptions {
+  original?: string;
+  revised?: string | null;
+  diff?: DiffResult | null;
+  status?: PipelineState["status"];
+  error?: ErrorInfo;
+  locale?: string;
+  actions?: ActionName[];
+  theme?: "light" | "dark";
+  nativeToolbar?: boolean;
+  params?: ViewSnapshot["tool"]["params"];
+  /** The `params` prop: the parameters to offer in the toolbar. */
+  offered?: string[];
+}
+
+function snapshot(options: SnapshotOptions): ViewSnapshot {
+  const original = options.original ?? "";
+  return {
+    props: {
+      original,
+      revised: options.revised ?? null,
+      diff: (options.diff ?? null) as unknown as JsonObject | null,
+      ...(options.offered ? { params: options.offered } : {}),
+    },
+    state: {
+      runId: "run-1",
+      toolId: "grammar-review",
+      status: options.status ?? "done",
+      input: { kind: "text", text: original, source: "selection" },
+      params: {},
+      steps: {},
+      ...(options.error ? { error: options.error } : {}),
+    },
+    tool: {
+      id: "grammar-review",
+      name: "Grammar review",
+      actions: options.actions ?? ["copy", "replace-selection", "close"],
+      params: options.params ?? {},
+    },
+    theme: options.theme ?? "light",
+    locale: options.locale ?? "en",
+    ...(options.nativeToolbar !== undefined ? { nativeToolbar: options.nativeToolbar } : {}),
+  };
+}
+
+const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+let transport: FakeTransport;
+let mounted: MountedReview | null;
+let root: HTMLElement;
+
+function mount(options: SnapshotOptions, renderMarkdown: ((text: string, o?: { streaming?: boolean }) => string) | null = null) {
+  transport = new FakeTransport();
+  root = document.createElement("div");
+  document.body.append(root);
+  const view = connect(transport);
+  mounted = mountDiffReview(root, view, { renderMarkdown, mac: true });
+  transport.push({ type: "snapshot", snapshot: snapshot(options) });
+}
+
+function reviewOf(original: string, revised: string): SnapshotOptions {
+  return { original, revised, diff: computeDiff(original, revised) };
+}
+
+const key = (k: string, init: KeyboardEventInit = {}): void => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+};
+/** A toolbar command button (`data-command`) or, failing that, a content button (`data-action`). */
+const btn = (id: string): HTMLButtonElement | null =>
+  root.querySelector<HTMLButtonElement>(`button[data-command="${id}"]`) ?? root.querySelector<HTMLButtonElement>(`button[data-action="${id}"]`);
+const click = (action: string): void => {
+  const button = btn(action);
+  expect(button, `button ${action}`).not.toBeNull();
+  button?.click();
+};
+const states = (): string[] => [...root.querySelectorAll(".dr-chg")].map((n) => n.getAttribute("data-state") ?? "");
+const currentId = (): string | null => root.querySelector(".dr-chg[data-current]")?.getAttribute("data-id") ?? null;
+
+async function lastAction(): Promise<Extract<ViewToRuntimeMessage, { type: "action" }>> {
+  const action = transport.of("action").at(-1);
+  expect(action).toBeDefined();
+  transport.push({ type: "result", requestId: action!.requestId, ok: true, value: null });
+  await flush();
+  return action!;
+}
+
+const ORIGINAL = "Their was five apples. She go to school. I recieve your mesage.";
+const REVISED = "There were five apples. She goes to school. I receive your message.";
+
+beforeEach(() => {
+  mounted = null;
+});
+afterEach(() => {
+  mounted?.destroy();
+  document.body.innerHTML = "";
+});
+
+describe("rendering", () => {
+  it("shows every change inline with deletions and insertions", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    const changes = root.querySelectorAll(".dr-chg");
+    expect(changes).toHaveLength(4);
+    const first = changes[0]!;
+    expect(first.querySelector("del")?.textContent).toBe("Their was");
+    expect(first.querySelector("ins")?.textContent).toBe("There were");
+    expect(root.querySelector(".dr-text")?.textContent).toContain("five apples.");
+    expect(root.querySelector(".dr-progress")?.textContent).toBe("4 changes · 0 decided");
+    expect(currentId()).toBe("c0");
+    expect(root.textContent).toContain("Undecided changes are accepted");
+  });
+
+  it("follows the snapshot theme and locale", () => {
+    mount({ ...reviewOf(ORIGINAL, REVISED), theme: "dark", locale: "zh-Hans" });
+    expect(root.querySelector(".dr")?.getAttribute("data-theme")).toBe("dark");
+    expect(root.querySelector(".dr-progress")?.textContent).toBe("共 4 处修改 · 已处理 0 处");
+    expect(btn("replace")?.textContent).toContain("替换原文");
+  });
+
+  it("makes whitespace-only changes visible", () => {
+    mount(reviewOf("This is  a test.", "This is a test."));
+    const change = root.querySelector(".dr-chg")!;
+    expect(change.getAttribute("data-kind")).toBe("whitespace");
+    expect(change.querySelector("del")?.textContent).toBe("·");
+    expect(root.querySelector(".dr-pair del")?.textContent).toBe("(space)");
+  });
+
+  it("rejects line-break removals by default and says so", () => {
+    mount(reviewOf("This sentence is\nsplit across lines.", "This sentence is split across lines."));
+    expect(states()).toEqual(["rejected"]);
+    expect(root.textContent).toContain("removes a line break");
+    expect(root.querySelector(".dr-progress")?.textContent).toBe("1 changes · 1 decided");
+  });
+
+  it("tells the user when there is nothing to change", () => {
+    mount({ original: "All good.", revised: "All good.", diff: computeDiff("All good.", "All good."), locale: "zh-CN" });
+    expect(root.querySelector(".dr-empty")?.textContent).toContain("没有发现需要修改的地方");
+    expect(btn("replace")).toBeNull();
+    expect(btn("copy")).not.toBeNull();
+  });
+
+  it("warns about large changes and offers a retry", () => {
+    const before = "Can you tell me what the weather is going to be like tomorrow in the city?";
+    const after = "Tomorrow will be sunny with a high of 24 degrees and light winds from the west.";
+    mount(reviewOf(before, after));
+    const banner = root.querySelector('[data-banner="large-change"]');
+    expect(banner?.textContent).toMatch(/About \d+% of the text changed/);
+    banner?.querySelector<HTMLButtonElement>('button[data-action="retry"]')?.click();
+    expect(transport.of("rerun")).toHaveLength(1);
+  });
+
+  it("hides actions the manifest does not allow", () => {
+    mount({ ...reviewOf(ORIGINAL, REVISED), actions: ["copy"] });
+    expect(btn("replace")).toBeNull();
+    expect(btn("close")).toBeNull();
+    expect(btn("copy")).not.toBeNull();
+  });
+});
+
+describe("decisions", () => {
+  it("accepts, rejects, changes its mind and undoes with buttons", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept");
+    expect(states()).toEqual(["accepted", "pending", "pending", "pending"]);
+    expect(currentId()).toBe("c1");
+    click("reject");
+    expect(states()).toEqual(["accepted", "rejected", "pending", "pending"]);
+    root.querySelector<HTMLElement>('.dr-chg[data-id="c1"]')!.click();
+    click("accept");
+    expect(states()[1]).toBe("accepted");
+    key("u");
+    expect(states()[1]).toBe("rejected");
+    expect(currentId()).toBe("c1");
+    expect(root.querySelector(".dr-progress")?.textContent).toBe("4 changes · 2 decided");
+  });
+
+  it("accepts all and rejects all as single undo steps", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept-all");
+    expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
+    key("R", { shiftKey: true });
+    expect(states()).toEqual(["rejected", "rejected", "rejected", "rejected"]);
+    key("u");
+    expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
+    key("u");
+    expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
+    expect(transport.of("commands").at(-1)?.commands.find((c: { id: string }) => c.id === "undo")?.enabled).toBe(false);
+  });
+
+  it("shows every change in the collapsible accordion with live states and inline quick buttons", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    const items = root.querySelectorAll(".dr-acc-item");
+    expect(items).toHaveLength(4);
+    expect(items[0]!.classList.contains("is-expanded")).toBe(true);
+    expect(items[1]!.classList.contains("is-expanded")).toBe(false);
+    // Quick-reject #2 without expanding it.
+    items[1]!.querySelector<HTMLButtonElement>('[data-quick="reject"]')!.click();
+    expect(states()[1]).toBe("rejected");
+    expect(root.querySelectorAll(".dr-acc-item")[1]!.getAttribute("data-state")).toBe("rejected");
+    // Clicking row #3 expands it and collapses #1.
+    root.querySelectorAll<HTMLElement>(".dr-acc-row")[2]!.click();
+    expect(root.querySelectorAll(".dr-acc-item")[2]!.classList.contains("is-expanded")).toBe(true);
+    expect(root.querySelectorAll(".dr-acc-item")[0]!.classList.contains("is-expanded")).toBe(false);
+  });
+
+  it("lets the user edit the document card and recheck on Enter", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("edit-source");
+    const textarea = root.querySelector<HTMLTextAreaElement>(".dr-edit-input")!;
+    expect(textarea).not.toBeNull();
+    textarea.value = "Updated sentence to check.";
+    textarea.dispatchEvent(new Event("input"));
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(transport.of("rerun").at(-1)).toEqual({ type: "rerun", text: "Updated sentence to check." });
+  });
+
+  it("shows the chosen side after a decision", () => {
+    mount(reviewOf("She go home.", "She goes home."));
+    click("reject");
+    const rejected = root.querySelector(".dr-chg")!;
+    expect(rejected.querySelector("ins")).toBeNull();
+    expect(rejected.textContent).toBe("go");
+    click("accept");
+    expect(root.querySelector(".dr-chg")?.textContent).toBe("goes");
+  });
+});
+
+describe("keyboard", () => {
+  it("moves, decides, decides all and undoes", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    key("ArrowDown");
+    expect(currentId()).toBe("c1");
+    key("j");
+    expect(currentId()).toBe("c2");
+    key("k");
+    key("ArrowUp");
+    expect(currentId()).toBe("c0");
+    key("a");
+    expect(states()[0]).toBe("accepted");
+    key("r");
+    expect(states()[1]).toBe("rejected");
+    key("Enter");
+    expect(states()[2]).toBe("accepted");
+    key("Backspace");
+    expect(states()[3]).toBe("rejected");
+    key("z", { metaKey: true });
+    expect(states()[3]).toBe("pending");
+    key("A", { shiftKey: true });
+    expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
+    key("R", { shiftKey: true });
+    expect(states()).toEqual(["rejected", "rejected", "rejected", "rejected"]);
+    key("u");
+    expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
+  });
+
+  it("shows the keys on the change card's buttons, and no hint line", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    expect(root.querySelector('button[data-action="accept"] kbd')?.textContent).toBe("A");
+    expect(root.querySelector('button[data-action="reject"] kbd')?.textContent).toBe("R");
+    expect(root.querySelector('button[data-action="explain"] kbd')?.textContent).toBe("E");
+    expect(root.querySelector(".dr-keys")).toBeNull();
+  });
+
+  it("ignores keys typed into text fields", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(states()[0]).toBe("pending");
+  });
+});
+
+describe("final text and actions", () => {
+  it("replaces with undecided changes accepted", async () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    key("ArrowDown");
+    key("r"); // reject "go → goes"
+    key("Enter", { metaKey: true });
+    const action = await lastAction();
+    expect(action.action).toBe("replace-selection");
+    expect(action.payload).toEqual({ text: "There were five apples. She go to school. I receive your message." });
+    expect(root.querySelector(".dr-status")?.textContent).toBe("Replaced.");
+  });
+
+  it("copies exactly the original when everything is rejected", async () => {
+    mount(reviewOf("a  b\nc teh d\n", "a b\nc the d\n"));
+    key("R", { shiftKey: true });
+    click("copy");
+    expect((await lastAction()).payload).toEqual({ text: "a  b\nc teh d\n" });
+  });
+
+  it("copies exactly the revision when everything is accepted", async () => {
+    mount(reviewOf("Line one.\n\n- itme\n- two", "Line one.\n\n- item\n- two"));
+    click("accept-all");
+    key("C", { metaKey: true, shiftKey: true });
+    expect((await lastAction()).payload).toEqual({ text: "Line one.\n\n- item\n- two" });
+  });
+
+  it("closes through the close action", async () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    key("Escape");
+    const action = await lastAction();
+    expect(action.action).toBe("close");
+    expect(action.payload).toEqual({});
+  });
+
+  it("reports a refused action", async () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("replace");
+    const action = transport.of("action").at(-1)!;
+    transport.push({
+      type: "result",
+      requestId: action.requestId,
+      ok: false,
+      error: { code: "permission_denied", message: "nope" },
+    });
+    await flush();
+    expect(root.querySelector(".dr-status-error")?.textContent).toContain("This action is not allowed.");
+  });
+});
+
+describe("explain", () => {
+  it("requests an explanation, streams it and caches it", async () => {
+    const seen: Array<{ text: string; streaming?: boolean }> = [];
+    mount(reviewOf("First is fine. She go to school.", "First is fine. She goes to school."), (text, options) => {
+      seen.push({ text, streaming: options?.streaming });
+      return `<p class="md">${text.replace(/</g, "&lt;")}</p>`;
+    });
+    key("e");
+    const emits = transport.of("emit");
+    expect(emits).toHaveLength(1);
+    expect(emits[0]!.event).toBe("explain");
+    expect(emits[0]!.payload).toEqual({
+      changeId: "c0",
+      before: "go",
+      after: "goes",
+      context: "She go to school.",
+      contextAfter: "She goes to school.",
+      locale: "en",
+    });
+    expect(root.querySelector(".dr-explain")?.textContent).toContain("Explaining…");
+
+    transport.push({ type: "progress", requestId: emits[0]!.requestId, partial: { text: "[requ" } });
+    expect(root.querySelector(".dr-badge")).toBeNull();
+    transport.push({ type: "progress", requestId: emits[0]!.requestId, partial: { text: "[required]\nSubject–verb agree" } });
+    expect(root.querySelector(".dr-badge")?.textContent).toBe("Needed");
+    expect(root.querySelector(".dr-explain-body .md")?.textContent).toBe("Subject–verb agree");
+    expect(seen.at(-1)?.streaming).toBe(true);
+
+    transport.push({
+      type: "result",
+      requestId: emits[0]!.requestId,
+      ok: true,
+      value: { text: "[required]\nSubject–verb agreement: “she” takes “goes”.", reasoning: null },
+    });
+    await flush();
+    expect(root.querySelector(".dr-explain-body")?.textContent).toContain("“she” takes “goes”");
+    expect(root.querySelector(".dr-explain")?.textContent).not.toContain("Explaining…");
+    expect(seen.at(-1)?.streaming).toBe(false);
+
+    key("e");
+    click("explain");
+    expect(transport.of("emit")).toHaveLength(1);
+  });
+
+  it("falls back to plain text without a renderer and retries after an error", async () => {
+    mount(reviewOf("She go home.", "She goes home."), null);
+    click("explain");
+    const first = transport.of("emit")[0]!;
+    transport.push({ type: "result", requestId: first.requestId, ok: false, error: { code: "timeout", message: "slow" } });
+    await flush();
+    expect(root.querySelector(".dr-explain")?.textContent).toContain("Could not get an explanation.");
+    root.querySelector<HTMLButtonElement>(".dr-explain button")!.click();
+    const second = transport.of("emit")[1]!;
+    transport.push({ type: "result", requestId: second.requestId, ok: true, value: { text: "<b>plain</b>" } });
+    await flush();
+    const body = root.querySelector(".dr-explain-body")!;
+    expect(body.classList.contains("dr-plain")).toBe(true);
+    expect(body.textContent).toBe("<b>plain</b>");
+    expect(body.querySelector("b")).toBeNull();
+  });
+
+  it("renders Markdown explanations with formula styles applied through the CSSOM", async () => {
+    mount(reviewOf("She go home.", "She goes home."), renderMarkdown);
+    key("e");
+    const request = transport.of("emit")[0]!;
+    transport.push({ type: "result", requestId: request.requestId, ok: true, value: { text: "[optional]\nCompare $x^2$ with **this**." } });
+    await flush();
+    const body = root.querySelector(".dr-explain-body")!;
+    expect(body.classList.contains("tb-markdown")).toBe(true);
+    expect(body.querySelector("strong")?.textContent).toBe("this");
+    expect(body.querySelector(".katex")).not.toBeNull();
+    expect(body.querySelector("[data-tb-style]")).toBeNull();
+    expect(body.querySelector("[style]")).not.toBeNull();
+  });
+
+  it("describes whitespace-only pieces to the model", () => {
+    mount(reviewOf("However , we disagree.", "However, we disagree."));
+    key("e");
+    expect(transport.of("emit")[0]!.payload).toMatchObject({ before: "(space)", after: "(nothing)" });
+  });
+});
+
+describe("progress, errors and cancellation", () => {
+  it("shows the streamed revision while the diff is not ready and can cancel", () => {
+    mount({ original: "Helo world", revised: "<result>Hello wor", diff: null, status: "running" });
+    expect(root.querySelector(".dr-streaming")?.textContent).toBe("Hello wor");
+    expect(root.textContent).toContain("Checking the text…");
+    click("cancel");
+    key("Escape");
+    expect(transport.of("cancel")).toHaveLength(2);
+  });
+
+  it("shows a localized error by code with a retry", () => {
+    mount({ original: "x", diff: null, status: "error", error: { code: "rate_limit", message: "429" }, locale: "zh-Hans" });
+    expect(root.querySelector(".dr-error")?.getAttribute("data-code")).toBe("rate_limit");
+    expect(root.querySelector(".dr-error")?.textContent).toContain("请求过于频繁");
+    click("retry");
+    expect(transport.of("rerun")).toEqual([{ type: "rerun" }]);
+  });
+
+  it("explains a truncated model answer", () => {
+    mount({
+      original: "x",
+      diff: null,
+      status: "error",
+      error: { code: "step_failed", message: "cut off", detail: { finishReason: "length" } },
+    });
+    expect(root.querySelector(".dr-error")?.textContent).toContain("cut off before it finished");
+  });
+
+  it("offers a retry after cancellation", () => {
+    mount({ original: "x", diff: null, status: "cancelled" });
+    expect(root.textContent).toContain("Stopped.");
+    click("retry");
+    expect(transport.of("rerun")).toHaveLength(1);
+  });
+
+  it("starts a fresh review when a new diff arrives", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept-all");
+    transport.push({ type: "snapshot", snapshot: snapshot(reviewOf("She go home.", "She goes home.")) });
+    expect(states()).toEqual(["pending"]);
+  });
+});
+
+describe("commands", () => {
+  type Declared = { id: string; enabled?: boolean; primary?: boolean; group?: string; icon?: string; shortcut?: object; toolbar?: boolean };
+  const declared = (): Declared[] => (transport.of("commands").at(-1)?.commands ?? []) as Declared[];
+  const ids = (): string[] => declared().map((c) => c.id);
+  const find = (id: string): Declared | undefined => declared().find((c) => c.id === id);
+  const command = (id: string): void => transport.push({ type: "command", id });
+
+  it("declares the review commands in groups, with Accept all, Explain all and Replace on the toolbar", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    expect(ids()).toEqual(["previous", "next", "accept", "reject", "explain", "accept-all", "reject-all", "explain-all", "undo", "replace", "copy", "close"]);
+    expect(declared().filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["accept-all", "explain-all", "replace"]);
+    expect(declared().map((c) => c.group)).toEqual(["navigate", "navigate", "decide", "decide", "decide", "all", "all", "all", "all", "output", "output", "window"]);
+    expect(declared().filter((c) => c.primary).map((c) => c.id)).toEqual(["replace"]);
+    expect(find("accept")).toMatchObject({ icon: "accept", shortcut: { key: "a" } });
+    expect(find("undo")).toMatchObject({ icon: "undo", shortcut: { key: "z", mod: true } });
+    expect(transport.of("commands").at(-1)?.params).toEqual([]);
+  });
+
+  it("keeps copy off the toolbar even when replacing is not allowed", () => {
+    mount({ ...reviewOf(ORIGINAL, REVISED), actions: ["copy", "close"] });
+    expect(declared().filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["accept-all", "explain-all"]);
+    expect(btn("copy")).not.toBeNull();
+  });
+
+  it("keeps the enabled flags in step with the review", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    expect(find("previous")?.enabled).toBe(false);
+    expect(find("next")?.enabled).toBeUndefined();
+    expect(find("undo")?.enabled).toBe(false);
+    command("accept");
+    expect(find("previous")?.enabled).toBeUndefined();
+    expect(find("undo")?.enabled).toBeUndefined();
+    command("accept-all");
+    expect(find("accept-all")?.enabled).toBe(false);
+    expect(find("reject-all")?.enabled).toBeUndefined();
+    key("ArrowDown");
+    key("ArrowDown");
+    key("ArrowDown");
+    expect(currentId()).toBe("c3");
+    expect(find("next")?.enabled).toBe(false);
+  });
+
+  it("disables explain while an explanation is loading or shown, and enables it again after a failure", async () => {
+    mount(reviewOf("She go home.", "She goes home."));
+    command("explain");
+    expect(find("explain")?.enabled).toBe(false);
+    command("explain");
+    expect(transport.of("emit")).toHaveLength(1);
+    const first = transport.of("emit")[0]!;
+    transport.push({ type: "result", requestId: first.requestId, ok: false, error: { code: "timeout", message: "slow" } });
+    await flush();
+    expect(find("explain")?.enabled).toBeUndefined();
+  });
+
+  it("carries out commands the host sends", async () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    command("next");
+    expect(currentId()).toBe("c1");
+    command("reject");
+    expect(states()[1]).toBe("rejected");
+    command("undo");
+    expect(states()[1]).toBe("pending");
+    command("reject-all");
+    expect(states()).toEqual(["rejected", "rejected", "rejected", "rejected"]);
+    command("replace");
+    expect((await lastAction()).payload).toEqual({ text: ORIGINAL });
+  });
+
+  it("ignores commands that are disabled or not declared", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    command("previous");
+    command("undo");
+    command("cancel");
+    command("bogus");
+    expect(currentId()).toBe("c0");
+    expect(transport.of("cancel")).toHaveLength(0);
+  });
+
+  it("draws the toolbar in the page without a native toolbar, and nothing with one", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    const toolbar = root.querySelector<HTMLElement>(".tb-commandbar")!;
+    expect(toolbar.hidden).toBe(false);
+    expect([...toolbar.querySelectorAll("button")].map((b) => b.dataset.command)).toEqual(["accept-all", "explain-all", "replace"]);
+    // The expanded change card keeps the actions on the current change.
+    expect([...root.querySelectorAll(".dr-detail button")].map((b) => b.getAttribute("data-action"))).toEqual(["accept", "reject", "explain"]);
+    transport.push({ type: "snapshot", snapshot: snapshot({ ...reviewOf(ORIGINAL, REVISED), nativeToolbar: true }) });
+    expect(toolbar.hidden).toBe(true);
+    expect(root.querySelectorAll("button[data-command]")).toHaveLength(0);
+    expect(root.querySelectorAll(".dr-detail button")).toHaveLength(3);
+    key("a");
+    expect(states()[0]).toBe("accepted");
+    transport.push({ type: "snapshot", snapshot: snapshot({ ...reviewOf(ORIGINAL, REVISED), nativeToolbar: false }) });
+    expect(toolbar.hidden).toBe(false);
+    expect(states()[0]).toBe("accepted");
+  });
+
+  it("offers only cancel while working, and Escape cancels", () => {
+    mount({ original: "Helo", revised: "Hel", diff: null, status: "running" });
+    expect(ids()).toEqual(["cancel"]);
+    expect(find("cancel")?.shortcut).toEqual({ key: "Escape" });
+    key("a");
+    expect(transport.of("action")).toHaveLength(0);
+  });
+
+  it("offers retry and close after an error, retry also on ⌘R", () => {
+    mount({ original: "x", diff: null, status: "error", error: { code: "network", message: "x" } });
+    expect(ids()).toEqual(["retry", "close"]);
+    expect(root.querySelector('button[data-command="retry"]')).toBeNull();
+    key("r", { metaKey: true });
+    command("retry");
+    expect(transport.of("rerun")).toHaveLength(2);
+  });
+
+  it("shows the error, not the review, when the run failed after the diff", () => {
+    mount({ ...reviewOf(ORIGINAL, REVISED), status: "error", error: { code: "network", message: "x" } });
+    expect(root.querySelector(".dr-error")).not.toBeNull();
+    expect(ids()).toEqual(["retry", "close"]);
+    key("a");
+    expect(root.querySelectorAll(".dr-chg")).toHaveLength(0);
+  });
+
+  it("offers copy and close when there is nothing to change", () => {
+    mount({ original: "Fine.", revised: "Fine.", diff: computeDiff("Fine.", "Fine.") });
+    expect(ids()).toEqual(["copy", "close"]);
+    expect(btn("copy")).not.toBeNull();
+  });
+
+  it("offers the parameters its params prop names as toolbar controls that rerun", () => {
+    const strength = {
+      type: "enum" as const,
+      label: { en: "How much to change", "zh-Hans": "修改力度" },
+      default: "errors",
+      options: [
+        { value: "errors", label: { en: "Fix errors only", "zh-Hans": "只改错误" } },
+        { value: "fluency", label: { en: "Fix errors and awkward wording", "zh-Hans": "改错误并润色不通顺的表达" } },
+      ],
+    };
+    const params = { strength, other: { type: "boolean" as const, default: false } };
+    mount({ ...reviewOf(ORIGINAL, REVISED), params, locale: "zh-Hans" });
+    expect(transport.of("commands").at(-1)?.params).toEqual([]);
+    expect(root.querySelector("select[data-param]")).toBeNull();
+    mounted?.destroy();
+    mount({ ...reviewOf(ORIGINAL, REVISED), params, offered: ["strength", "missing"], locale: "zh-Hans" });
+    expect(transport.of("commands").at(-1)?.params).toEqual(["strength"]);
+    const select = root.querySelector<HTMLSelectElement>('select[data-param="strength"]')!;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["只改错误", "改错误并润色不通顺的表达"]);
+    select.value = "fluency";
+    select.dispatchEvent(new Event("change"));
+    expect(transport.of("rerun").at(-1)).toEqual({ type: "rerun", params: { strength: "fluency" } });
+  });
+
+  it("ignores keys while an input method is composing", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    key("a", { isComposing: true });
+    expect(states()[0]).toBe("pending");
+  });
+
+  it("keeps the other shortcuts it had: Y, N, Delete, Shift+J, ?", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    key("y");
+    expect(states()[0]).toBe("accepted");
+    key("n");
+    expect(states()[1]).toBe("rejected");
+    key("Delete");
+    expect(states()[2]).toBe("rejected");
+    key("K", { shiftKey: true });
+    expect(currentId()).toBe("c2");
+    key("J", { shiftKey: true });
+    expect(currentId()).toBe("c3");
+    key("?", { shiftKey: true });
+    expect(transport.of("emit")).toHaveLength(1);
+  });
+
+  it("does not take Enter from a focused button", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    const reject = root.querySelector<HTMLButtonElement>('.dr-detail button[data-action="reject"]')!;
+    reject.focus();
+    reject.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(states()[0]).toBe("pending");
+  });
+});

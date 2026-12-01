@@ -1,0 +1,20 @@
+{
+  "name": "@toolery/tool-formula-latex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A Toolery tool: turn a screenshot of a formula into LaTeX source with a live preview",
+  "license": "Apache-2.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/protocol": "*",
+    "@toolery/view-bridge": "*",
+    "@toolery/view-kit": "*"
+  },
+  "devDependencies": {
+    "@toolery/cli": "*"
+  }
+}

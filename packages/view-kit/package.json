@@ -1,0 +1,34 @@
+{
+  "name": "@toolery/view-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "UI library for views (Markdown, math, code, page pieces, styles) and the core views core/markdown and core/diff-review",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./page": "./src/page.ts",
+    "./math": "./src/formula.ts",
+    "./testing": "./src/testing.ts",
+    "./styles/base.css": "./styles/base.css",
+    "./styles/tokens.css": "./styles/tokens.css",
+    "./styles/commandbar.css": "./styles/commandbar.css"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/protocol": "*",
+    "@toolery/steps-diff": "*",
+    "@toolery/view-bridge": "*",
+    "highlight.js": "^11.12.0",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.0.3",
+    "remend": "^1.5.1"
+  },
+  "devDependencies": {
+    "@toolery/cli": "*"
+  }
+}

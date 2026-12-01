@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>toolery dev host</title>
+    <link rel="stylesheet" href="/page.css" />
+    <script src="/page.js" defer></script>
+  </head>
+  <body>
+    <header class="bar">
+      <h1 data-t="title"></h1>
+      <span id="ai-mode" class="badge"></span>
+      <label class="inline"><input type="checkbox" id="fake-toggle" /> <span data-t="fakeToggle"></span></label>
+      <label class="inline" data-t-title="nativeToolbarHint"><input type="checkbox" id="native-toolbar-toggle" /> <span data-t="nativeToolbarToggle"></span></label>
+      <label class="inline"><span data-t="theme"></span>
+        <select id="theme"><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option></select>
+      </label>
+      <label class="inline"><span data-t="locale"></span>
+        <select id="locale"><option value="zh-Hans">简体中文</option><option value="en">English</option></select>
+      </label>
+      <button id="reload-tools" data-t="reload"></button>
+      <button id="open-settings" data-t="settings"></button>
+    </header>
+    <div id="problems" class="problems" hidden></div>
+
+    <main class="layout">
+      <section class="column app">
+        <h2 data-t="appTitle"></h2>
+        <p class="hint" data-t="appHint"></p>
+        <textarea id="doc" spellcheck="false"></textarea>
+        <div class="row"><button id="reset-doc" data-t="resetDoc"></button></div>
+        <div id="tools" class="tools"></div>
+        <div id="run-error" class="error" hidden></div>
+
+        <h3 data-t="imageTitle"></h3>
+        <div id="drop" class="drop" tabindex="0">
+          <span data-t="dropHint"></span>
+          <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" />
+        </div>
+        <div id="image-info" class="image-info" hidden>
+          <img id="thumb" alt="" />
+          <span id="image-meta"></span>
+          <button id="clear-image" data-t="clear"></button>
+        </div>
+        <details id="ocr-box">
+          <summary data-t="ocrTitle"></summary>
+          <p class="hint" data-t="ocrHint"></p>
+          <textarea id="ocr" rows="7" spellcheck="false"></textarea>
+          <div class="row"><button id="ocr-sample" data-t="ocrSample"></button></div>
+        </details>
+
+        <h3 data-t="clipboard"></h3>
+        <pre id="clipboard" class="clipboard"></pre>
+      </section>
+
+      <section class="column panel-area">
+        <h2 data-t="panelTitle"></h2>
+        <div id="panel" class="panel" hidden>
+          <div class="panel-bar"><span id="panel-name"></span><button id="close-panel" data-t="closePanel"></button></div>
+          <div id="native-toolbar" class="native-toolbar" hidden></div>
+          <iframe id="frame" sandbox="allow-scripts" title="view"></iframe>
+        </div>
+        <p id="panel-empty" class="hint" data-t="noPanel"></p>
+        <div id="view-problem" class="error" hidden></div>
+      </section>
+
+      <section class="column debug">
+        <nav class="tabs">
+          <button data-tab="pipeline" data-t="tabPipeline"></button>
+          <button data-tab="ai" data-t="tabAi"></button>
+          <button data-tab="logs" data-t="tabLogs"></button>
+        </nav>
+        <div id="tab-pipeline" class="tab"></div>
+        <div id="tab-ai" class="tab" hidden></div>
+        <div id="tab-logs" class="tab" hidden>
+          <div class="row">
+            <select id="log-level">
+              <option value="debug">debug</option>
+              <option value="info" selected>info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+          </div>
+          <div id="log-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="settings-dialog">
+      <form method="dialog" id="settings-form">
+        <h2 data-t="settings"></h2>
+        <div class="grid">
+          <label><span data-t="primary"></span><input id="lang-primary" /></label>
+          <label><span data-t="secondary"></span><input id="lang-secondary" /></label>
+        </div>
+        <label><span data-t="providers"></span><textarea id="providers" rows="6" spellcheck="false"></textarea></label>
+        <label><span data-t="toolProviders"></span><textarea id="tool-providers" rows="4" spellcheck="false"></textarea></label>
+        <div class="row"><button type="button" id="insert-example" data-t="insertExample"></button></div>
+        <label><span data-t="toolParams"></span><textarea id="tool-params" rows="4" spellcheck="false"></textarea></label>
+        <h3 data-t="credentials"></h3>
+        <p class="hint" data-t="credentialsHint"></p>
+        <div id="credential-list"></div>
+        <div id="settings-error" class="error" hidden></div>
+        <div class="row end">
+          <button type="button" id="settings-cancel" data-t="cancel"></button>
+          <button type="button" id="settings-save" data-t="save"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="url-dialog">
+      <p data-t="openUrlQuestion"></p>
+      <p><code id="url-text"></code></p>
+      <div class="row end">
+        <button type="button" id="url-cancel" data-t="cancel"></button>
+        <button type="button" id="url-open" data-t="open"></button>
+      </div>
+    </dialog>
+  </body>
+</html>

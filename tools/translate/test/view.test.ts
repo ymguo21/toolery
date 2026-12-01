@@ -1,0 +1,187 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { harness, key, snapshot, tick } from "@toolery/view-kit/testing";
+import { startTranslateView } from "../view/app.ts";
+
+/** A command button of the default toolbar. */
+const cmd = (id: string): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>(`button[data-command="${id}"]`);
+const cmdLabel = (id: string): string | null | undefined => cmd(id)?.querySelector(".tb-cmd-label")?.textContent;
+
+let stop: (() => void) | null = null;
+let root: HTMLElement;
+
+function mount(start: (root: HTMLElement, view: ReturnType<typeof harness>["view"]) => () => void) {
+  root = document.createElement("div");
+  document.body.appendChild(root);
+  const h = harness();
+  stop = start(root, h.view);
+  return h;
+}
+
+afterEach(() => {
+  stop?.();
+  stop = null;
+  root?.remove();
+  vi.useRealTimers();
+});
+
+const TARGET = {
+  type: "enum" as const,
+  default: "auto",
+  options: [{ value: "auto" }, { value: "en", label: { en: "English", "zh-Hans": "英语" } }, { value: "ja" }],
+};
+
+describe("the translate view", () => {
+  const props = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "word" };
+
+  it("shows source and translation, languages, and reruns on Enter in source input", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    expect(input.value).toBe("你好");
+    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("Hello");
+    expect(root.querySelector(".tb-source-pane .tb-lang")?.textContent).toBeTruthy();
+    input.value = "早上好";
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(h.sent.at(-1)).toEqual({ type: "rerun", text: "早上好" });
+    // Shift+Enter does not retranslate.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+    expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(1);
+    // ⌘↩ also retranslates.
+    key("Enter", { mod: true });
+    expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(2);
+  });
+
+  it("offers the target parameter as a picker that reruns", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props, params: { target: TARGET }, paramValues: { target: "en" }, locale: "zh-Hans" }));
+    const select = root.querySelector<HTMLSelectElement>('select[data-param="target"]')!;
+    expect(select).not.toBeNull();
+    expect(select.value).toBe("en");
+    expect(Array.from(select.options).map((o) => o.textContent)).toContain("英语");
+    select.value = "ja";
+    select.dispatchEvent(new Event("change"));
+    expect(h.sent.at(-1)).toEqual({ type: "rerun", params: { target: "ja" } });
+  });
+
+  it("hides the picker without an enum target parameter", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props }));
+    expect(root.querySelector("[data-param]")).toBeNull();
+    expect(h.sent.filter((m) => m.type === "commands").at(-1)).toMatchObject({ params: [] });
+  });
+
+  it("puts Replace in the toolbar and Copy buttons in both cards", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props }));
+    expect(cmd("replace")).toBeNull();
+    expect(cmd("retranslate")).toBeNull();
+    expect(cmd("copy")).toBeNull();
+    h.push(snapshot({ props, actions: ["copy", "close", "replace-selection"] }));
+    cmd("replace")!.click();
+    expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Hello" });
+    key("Enter", { mod: true, shift: true });
+    expect(h.actions("replace-selection")).toHaveLength(2);
+    root.querySelector<HTMLButtonElement>(".tb-copy-source")!.click();
+    expect(h.actions("copy")[0]!.payload).toEqual({ text: "你好" });
+    root.querySelector<HTMLButtonElement>(".tb-copy-translation")!.click();
+    expect(h.actions("copy")[1]!.payload).toEqual({ text: "Hello" });
+  });
+
+  it("offers cancel while streaming and keeps the user's edit", async () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ status: "running", props: { ...props, translation: "Hel" } }));
+    cmd("cancel")!.click();
+    expect(h.sent.at(-1)).toEqual({ type: "cancel" });
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    input.value = "我在改";
+    input.dispatchEvent(new Event("input"));
+    h.push(snapshot({ status: "running", props: { ...props, translation: "Hello wor" } }));
+    await tick(40);
+    expect(input.value).toBe("我在改");
+    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("Hello wor");
+    h.push(snapshot({ status: "done", props: { ...props, source: "新原文" } }));
+    expect(input.value).toBe("我在改");
+    expect(cmd("cancel")).toBeNull();
+  });
+
+  it("shows errors with retry", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ status: "error", error: { code: "network", message: "x" }, props: { ...props, translation: null } }));
+    expect(root.querySelector(".tb-error-text")?.textContent).toMatch(/network/);
+    root.querySelector<HTMLButtonElement>(".tb-retry")!.click();
+    expect(h.sent.at(-1)).toEqual({ type: "rerun" });
+  });
+});
+
+describe("command declarations", () => {
+  type Declared = { id: string; enabled?: boolean; primary?: boolean; group?: string; icon?: string; shortcut?: object; toolbar?: boolean };
+  const declared = (h: ReturnType<typeof harness>): Declared[] => (h.commands()?.commands ?? []) as Declared[];
+  const ids = (h: ReturnType<typeof harness>): string[] => declared(h).map((c) => c.id);
+  const find = (h: ReturnType<typeof harness>, id: string): Declared | undefined => declared(h).find((c) => c.id === id);
+  const toolbar = (): HTMLElement => root.querySelector<HTMLElement>(".tb-commandbar")!;
+
+  it("makes replace the primary toolbar CTA and hides retry/copy from toolbar", () => {
+    const h = mount(startTranslateView);
+    const props = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "word" };
+    h.push(snapshot({ props, params: { target: TARGET }, actions: ["copy", "close", "replace-selection"] }));
+    expect(ids(h)).toEqual(["retranslate", "swap", "copy", "replace", "close"]);
+    expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["swap", "replace"]);
+    expect(h.commands()?.params).toEqual(["target"]);
+    expect(declared(h).filter((c) => c.primary).map((c) => c.id)).toEqual(["replace"]);
+    expect(find(h, "replace")).toMatchObject({ group: "output", shortcut: { key: "Enter", mod: true, shift: true } });
+    h.command("replace");
+    expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Hello" });
+    h.push(snapshot({ status: "running", props: { ...props, translation: "" }, params: { target: TARGET }, actions: ["copy", "close", "replace-selection"] }));
+    expect(ids(h)).toEqual(["retranslate", "cancel", "swap", "copy", "replace", "close"]);
+    expect(find(h, "swap")?.enabled).toBe(false);
+    expect(find(h, "copy")?.enabled).toBe(false);
+    expect(find(h, "replace")?.enabled).toBe(false);
+    h.command("replace");
+    expect(h.actions("replace-selection")).toHaveLength(1);
+  });
+  it("swap translates the translation back into the source language", () => {
+    const h = mount(startTranslateView);
+    const target = { type: "enum" as const, default: "auto", options: [{ value: "auto" }, { value: "zh-Hans" }, { value: "en" }] };
+    h.push(snapshot({ props: { source: "hello", translation: "你好", sourceLanguage: "en", targetLanguage: "zh-Hans" }, params: { target }, nativeToolbar: true }));
+    h.command("swap");
+    expect(h.sent.at(-1)).toEqual({ type: "rerun", text: "你好", params: { target: "en" } });
+    expect(root.querySelector<HTMLTextAreaElement>(".tb-source-input")!.value).toBe("你好");
+    // Same base language when the exact tag is not an option; "auto" when no option fits.
+    h.push(snapshot({ props: { source: "妳好", translation: "Hi", sourceLanguage: "zh-Hant", targetLanguage: "en" }, params: { target }, nativeToolbar: true }));
+    h.command("swap");
+    expect(h.sent.at(-1)).toEqual({ type: "rerun", text: "Hi", params: { target: "zh-Hans" } });
+    h.push(snapshot({ props: { source: "こんにちは", translation: "Hello", sourceLanguage: "ja", targetLanguage: "en" }, params: { target }, nativeToolbar: true }));
+    h.command("swap");
+    expect(h.sent.at(-1)).toEqual({ type: "rerun", text: "Hello", params: { target: "auto" } });
+  });
+  it("the target picker is a toolbar control only without a native toolbar", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: { source: "a", translation: "b" }, params: { target: TARGET }, nativeToolbar: true }));
+    expect(root.querySelector("[data-param]")).toBeNull();
+    expect(h.commands()?.params).toEqual(["target"]);
+    h.push(snapshot({ props: { source: "a", translation: "b" }, params: { target: TARGET }, nativeToolbar: false }));
+    const select = root.querySelector<HTMLSelectElement>('select[data-param="target"]')!;
+    expect(select.value).toBe("auto");
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["auto", "English", "Japanese"]);
+  });
+  it("shows hint and pill after editing source text", () => {
+    const h = mount((r, v) => startTranslateView(r, v, { mac: true }));
+    h.push(snapshot({ props: { source: "hello", translation: "你好" }, nativeToolbar: true }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    const hint = root.querySelector<HTMLElement>(".tb-hint")!;
+    expect(hint.hidden).toBe(true);
+    input.value = "hello there";
+    input.dispatchEvent(new Event("input"));
+    expect(hint.hidden).toBe(false);
+    expect(hint.textContent).toBe("Press Enter to translate · ⇧↩ new line");
+    input.value = "   ";
+    input.dispatchEvent(new Event("input"));
+    expect(find(h, "retranslate")?.enabled).toBe(false);
+    h.command("retranslate");
+    expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(0);
+    key("c", { target: input });
+    expect(h.actions("copy")).toHaveLength(0);
+  });
+});

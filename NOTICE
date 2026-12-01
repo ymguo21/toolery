@@ -1,0 +1,18 @@
+Toolery
+Copyright 2026 The Toolery Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party software
+
+The built views bundle the following libraries; each view's output folder
+carries their full license texts in THIRD_PARTY_LICENSES.txt:
+
+  KaTeX          MIT License
+  markdown-it    MIT License
+  highlight.js   BSD 3-Clause License
+  remend         Apache License 2.0
+
+The macOS app links:
+
+  KeyboardShortcuts (sindresorhus)   MIT License

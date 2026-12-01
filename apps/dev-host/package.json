@@ -1,0 +1,27 @@
+{
+  "name": "@toolery/dev-host",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Development host: runs the portable core in Node with a browser page standing in for the native app",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.page.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/cli": "*",
+    "@toolery/core": "*",
+    "@toolery/gateway": "*",
+    "@toolery/protocol": "*",
+    "@toolery/runtime": "*",
+    "@toolery/steps-diff": "*",
+    "@toolery/steps-text": "*",
+    "@toolery/view-bridge": "*",
+    "esbuild": "^0.25.0"
+  }
+}

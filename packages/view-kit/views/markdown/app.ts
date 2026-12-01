@@ -1,0 +1,78 @@
+import type { TooleryView, ViewSnapshot } from "@toolery/protocol";
+import { hostMarkdown, ReasoningBlock } from "../../src/markdown-parts.ts";
+import {
+  applyTheme,
+  cancelCommand,
+  closeCommand,
+  copyWithFeedback,
+  createCommandBar,
+  el,
+  ErrorArea,
+  retryCommand,
+  SHORTCUTS,
+  StatusLine,
+  stringListProp,
+  stringProp,
+  t,
+  type CommandSpec,
+  type ViewOptions,
+} from "../../src/page.ts";
+
+/**
+ * core/markdown: the generic result view. Shows `props.text` inside a
+ * translucent macOS card, `props.reasoning` as a collapsible disclosure card,
+ * a status line while running, and errors with retry. `props.params` names
+ * the tool's parameters to offer as toolbar controls.
+ */
+export function startMarkdownView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
+  const toolbar = el("div");
+  const reasoning = new ReasoningBlock(view);
+  const status = new StatusLine();
+  const content = el("div", { class: "tb-content" });
+  const errors = new ErrorArea(view, SHORTCUTS.retry);
+  const card = el("section", { class: "tb-card tb-card-elevated tb-markdown-card" }, [status.element, content, errors.element]);
+  const container = el("div", { class: "tb-view tb-markdown-view" }, [toolbar, reasoning.element, card]);
+  root.replaceChildren(container);
+  const markdown = hostMarkdown(content, view);
+  let currentText = "";
+
+  const commands = (snapshot: ViewSnapshot): CommandSpec[] => [
+    ...cancelCommand(view, snapshot),
+    ...retryCommand(view, snapshot),
+    {
+      id: "copy",
+      label: t(snapshot.locale, "copy"),
+      icon: "copy",
+      primary: true,
+      enabled: currentText !== "",
+      shortcut: SHORTCUTS.copy,
+      group: "output",
+      run: () => void copyWithFeedback(view, bar, "copy", currentText),
+    },
+    ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
+  ];
+  const params = (snapshot: ViewSnapshot): string[] => stringListProp(snapshot, "params");
+  const bar = createCommandBar(view, { container: toolbar, commands, params, mac: options.mac });
+
+  const unsubscribe = view.subscribe((snapshot) => {
+    applyTheme(snapshot);
+    const { locale, state } = snapshot;
+    const running = state.status === "running";
+    const text = stringProp(snapshot, "text") ?? "";
+    const thought = stringProp(snapshot, "reasoning");
+    currentText = text;
+    reasoning.update(thought, running && !text, locale);
+    status.update(running && !text, locale);
+    markdown.update(text, { streaming: running });
+    errors.update(snapshot);
+    bar.refresh();
+  });
+  const stopResize = view.autoResize(container);
+
+  return () => {
+    unsubscribe();
+    bar.destroy();
+    stopResize();
+    markdown.destroy();
+  };
+}

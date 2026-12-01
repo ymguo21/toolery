@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+# Development host: local settings, credentials and built tools
+.local/
+# Development host: the tools you write
+my-tools/
+
+# Swift build products
+.build/
+.swiftpm/
+build/
+
+# Local agent files
+.agent-tmp/
+AGENTS.md
+CLAUDE.md

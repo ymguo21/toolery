@@ -1,0 +1,321 @@
+/*
+ * Colours, typography, surfaces and controls shared by every view that
+ * imports "@toolery/view-kit/styles/base.css" (which imports this file).
+ *
+ * The page sits on the panel's native vibrancy material with a transparent
+ * background, so colours use macOS semantic system colours wherever WebKit
+ * exposes them, paired with translucent grouped cards and crisp 0.5px hairlines.
+ */
+
+:root,
+:root[data-theme="light"] {
+  --tb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC",
+    "Segoe UI", "Microsoft YaHei", sans-serif;
+  --tb-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
+  --tb-size: 13px;
+  --tb-size-small: 11.5px;
+  --tb-size-content: 14px;
+  --tb-leading: 1.45;
+  --tb-leading-content: 1.6;
+
+  /* Light Aqua approximations */
+  --tb-fg: rgba(0, 0, 0, 0.86);
+  --tb-muted: rgba(0, 0, 0, 0.52);
+  --tb-faint: rgba(0, 0, 0, 0.30);
+  --tb-separator: rgba(0, 0, 0, 0.085);
+  --tb-hairline: rgba(0, 0, 0, 0.10);
+  --tb-border: rgba(0, 0, 0, 0.14);
+  --tb-surface: rgba(0, 0, 0, 0.038);
+  --tb-surface-strong: rgba(0, 0, 0, 0.068);
+  --tb-card-bg: rgba(255, 255, 255, 0.62);
+  --tb-card-elevated: rgba(255, 255, 255, 0.82);
+  --tb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.035), inset 0 0.5px 0 rgba(255, 255, 255, 0.75);
+  --tb-popover-bg: rgba(255, 255, 255, 0.96);
+  --tb-field-bg: rgba(255, 255, 255, 0.72);
+  --tb-control-bg: rgba(255, 255, 255, 0.92);
+  --tb-control-pressed: rgba(0, 0, 0, 0.09);
+  --tb-control-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 0.5px 1px rgba(0, 0, 0, 0.10);
+  --tb-kbd-bg: rgba(0, 0, 0, 0.055);
+  --tb-kbd-border: rgba(0, 0, 0, 0.09);
+
+  --tb-accent: #007aff;
+  --tb-accent-soft: rgba(0, 122, 255, 0.12);
+  --tb-accent-fg: #ffffff;
+  --tb-link: #0068da;
+  --tb-red: #c91823;
+  --tb-red-soft: rgba(255, 59, 48, 0.13);
+  --tb-green: #1d8338;
+  --tb-green-soft: rgba(52, 199, 89, 0.15);
+  --tb-amber: #b45309;
+  --tb-amber-soft: rgba(245, 158, 11, 0.15);
+  --tb-orange: #c93400;
+  --tb-danger: var(--tb-red);
+  --tb-danger-bg: rgba(255, 59, 48, 0.09);
+  --tb-warn-bg: rgba(255, 196, 0, 0.16);
+  --tb-warn-fg: #7a4f00;
+
+  --tb-code-bg: rgba(0, 0, 0, 0.042);
+  --tb-code-head: rgba(0, 0, 0, 0.028);
+  --tb-hl-keyword: #ad3da4;
+  --tb-hl-string: #c41a16;
+  --tb-hl-number: #1c00cf;
+  --tb-hl-comment: #707f8c;
+  --tb-hl-title: #326d74;
+  --tb-hl-attr: #836c28;
+  --tb-hl-meta: #643820;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --tb-fg: rgba(255, 255, 255, 0.88);
+  --tb-muted: rgba(255, 255, 255, 0.56);
+  --tb-faint: rgba(255, 255, 255, 0.30);
+  --tb-separator: rgba(255, 255, 255, 0.095);
+  --tb-hairline: rgba(255, 255, 255, 0.11);
+  --tb-border: rgba(255, 255, 255, 0.15);
+  --tb-surface: rgba(255, 255, 255, 0.055);
+  --tb-surface-strong: rgba(255, 255, 255, 0.105);
+  --tb-card-bg: rgba(255, 255, 255, 0.052);
+  --tb-card-elevated: rgba(255, 255, 255, 0.078);
+  --tb-card-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  --tb-popover-bg: rgba(42, 43, 48, 0.96);
+  --tb-field-bg: rgba(0, 0, 0, 0.22);
+  --tb-control-bg: rgba(255, 255, 255, 0.14);
+  --tb-control-pressed: rgba(255, 255, 255, 0.24);
+  --tb-control-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.42), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  --tb-kbd-bg: rgba(255, 255, 255, 0.09);
+  --tb-kbd-border: rgba(255, 255, 255, 0.13);
+
+  --tb-accent: #0a84ff;
+  --tb-accent-soft: rgba(10, 132, 255, 0.22);
+  --tb-accent-fg: #ffffff;
+  --tb-link: #419cff;
+  --tb-red: #ff6961;
+  --tb-red-soft: rgba(255, 69, 58, 0.20);
+  --tb-green: #32d74b;
+  --tb-green-soft: rgba(48, 209, 88, 0.18);
+  --tb-amber: #fbbf24;
+  --tb-amber-soft: rgba(251, 191, 36, 0.18);
+  --tb-orange: #ffb340;
+  --tb-danger-bg: rgba(255, 69, 58, 0.15);
+  --tb-warn-bg: rgba(255, 214, 10, 0.14);
+  --tb-warn-fg: #ffd60a;
+
+  --tb-code-bg: rgba(0, 0, 0, 0.24);
+  --tb-code-head: rgba(255, 255, 255, 0.04);
+  --tb-hl-keyword: #ff7ab2;
+  --tb-hl-string: #ff8170;
+  --tb-hl-number: #d9c97c;
+  --tb-hl-comment: #7f8c98;
+  --tb-hl-title: #78c2b3;
+  --tb-hl-attr: #ffa14f;
+  --tb-hl-meta: #fd8f3f;
+  color-scheme: dark;
+}
+
+/* Before the first snapshot arrives, follow the system appearance. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --tb-fg: rgba(255, 255, 255, 0.88);
+    --tb-muted: rgba(255, 255, 255, 0.56);
+    --tb-faint: rgba(255, 255, 255, 0.30);
+    --tb-separator: rgba(255, 255, 255, 0.095);
+    --tb-hairline: rgba(255, 255, 255, 0.11);
+    --tb-border: rgba(255, 255, 255, 0.15);
+    --tb-surface: rgba(255, 255, 255, 0.055);
+    --tb-surface-strong: rgba(255, 255, 255, 0.105);
+    --tb-card-bg: rgba(255, 255, 255, 0.052);
+    --tb-card-elevated: rgba(255, 255, 255, 0.078);
+    --tb-card-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+    --tb-popover-bg: rgba(42, 43, 48, 0.96);
+    --tb-field-bg: rgba(0, 0, 0, 0.22);
+    --tb-control-bg: rgba(255, 255, 255, 0.14);
+    --tb-code-bg: rgba(0, 0, 0, 0.24);
+    color-scheme: dark;
+  }
+}
+
+/* The user's accent colour, where the engine exposes it (CSS Color 4). */
+@supports (color: AccentColor) {
+  :root,
+  :root[data-theme] {
+    --tb-accent: AccentColor;
+    --tb-accent-fg: AccentColorText;
+  }
+}
+
+/* WebKit on macOS: semantic system colours. */
+@supports (color: -apple-system-label) {
+  :root,
+  :root[data-theme] {
+    --tb-fg: -apple-system-label;
+    --tb-muted: -apple-system-secondary-label;
+    --tb-faint: -apple-system-tertiary-label;
+    --tb-separator: -apple-system-separator;
+  }
+}
+@supports (color: -apple-system-control-accent) {
+  :root,
+  :root[data-theme] {
+    --tb-accent: -apple-system-control-accent;
+    --tb-accent-fg: #ffffff;
+  }
+}
+@supports (color: -apple-system-blue) {
+  :root,
+  :root[data-theme] {
+    --tb-link: -apple-system-blue;
+  }
+}
+
+/* ───────── page ───────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--tb-fg);
+  font-family: var(--tb-font);
+  font-size: var(--tb-size);
+  line-height: var(--tb-leading);
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle macOS-style thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--tb-faint);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tb-muted);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: auto;
+  outline-offset: 0;
+}
+
+/* ───────── controls inside the content ───────── */
+
+.tb-button,
+.tb-cmd {
+  -webkit-appearance: none;
+  appearance: none;
+  font: inherit;
+  font-size: var(--tb-size);
+  font-weight: 500;
+  line-height: 18px;
+  min-height: 24px;
+  padding: 2px 10px;
+  color: var(--tb-fg);
+  background: var(--tb-control-bg);
+  border: 0;
+  border-radius: 6.5px;
+  box-shadow: var(--tb-control-ring);
+  cursor: default;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 110ms ease, filter 110ms ease;
+}
+.tb-button:active:not(:disabled),
+.tb-cmd:active:not(:disabled) {
+  background-image: linear-gradient(var(--tb-control-pressed), var(--tb-control-pressed));
+}
+.tb-button:disabled,
+.tb-cmd:disabled {
+  color: var(--tb-faint);
+  opacity: 0.72;
+}
+.tb-primary:not(:disabled) {
+  background: var(--tb-accent);
+  color: var(--tb-accent-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
+}
+.tb-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+select {
+  font: inherit;
+  font-size: var(--tb-size);
+  color: inherit;
+}
+input[type="checkbox"] {
+  margin: 0;
+}
+
+textarea,
+input[type="text"],
+input[type="number"] {
+  font: inherit;
+  color: var(--tb-fg);
+  background: var(--tb-field-bg);
+  border: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 0.5px var(--tb-border);
+  padding: 6px 9px;
+  box-sizing: border-box;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+textarea::placeholder,
+input::placeholder {
+  color: var(--tb-faint);
+}
+
+.tb-muted {
+  color: var(--tb-muted);
+}
+
+.tb-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tb-muted);
+  font-size: var(--tb-size);
+  padding: 2px 0;
+}
+.tb-spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1.75px solid var(--tb-separator);
+  border-top-color: var(--tb-accent);
+  border-radius: 50%;
+  animation: tb-spin 0.75s linear infinite;
+}
+@keyframes tb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-spinner {
+    animation: none;
+  }
+}

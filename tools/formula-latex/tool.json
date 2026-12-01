@@ -1,0 +1,53 @@
+{
+  "api": 0,
+  "id": "formula-latex",
+  "name": {
+    "en": "Formula to LaTeX",
+    "zh-Hans": "公式转 LaTeX"
+  },
+  "version": "0.1.0",
+  "description": {
+    "en": "Turns a screenshot of a formula into LaTeX source, or renders LaTeX you type or select, with a live preview.",
+    "zh-Hans": "把截图里的公式转成 LaTeX 源码，或直接渲染你输入、选中的 LaTeX，旁边实时显示渲染结果。"
+  },
+  "icon": {
+    "symbol": "function",
+    "color": "purple"
+  },
+  "input": [
+    "image",
+    "text"
+  ],
+  "panel": "screenshot",
+  "steps": [
+    {
+      "id": "recognize",
+      "use": "./steps/recognize.js",
+      "with": {
+        "systemFile": "prompts/system.md",
+        "promptFile": "prompts/user.md",
+        "temperature": 0,
+        "maxTokens": 2048
+      }
+    },
+    {
+      "id": "clean",
+      "use": "./steps/clean-latex.js",
+      "with": {
+        "text": "$steps.recognize.text"
+      }
+    }
+  ],
+  "view": {
+    "use": "./view/index.html",
+    "with": {
+      "latex": "$steps.clean.latex",
+      "image": "$input.image?",
+      "draft": "$steps.recognize.text"
+    }
+  },
+  "actions": [
+    "copy",
+    "close"
+  ]
+}

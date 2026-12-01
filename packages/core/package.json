@@ -1,0 +1,28 @@
+{
+  "name": "@toolery/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The portable core (protocol, runtime, gateway, core steps) bundled as core.js for JavaScriptCore, and the boundary the native host implements",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "verify:jsc": "node scripts/verify-jsc.ts",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/gateway": "*",
+    "@toolery/protocol": "*",
+    "@toolery/runtime": "*",
+    "@toolery/steps-diff": "*",
+    "@toolery/steps-text": "*"
+  },
+  "devDependencies": {
+    "@toolery/cli": "*",
+    "esbuild": "^0.25.0"
+  }
+}

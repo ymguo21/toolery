@@ -1,0 +1,689 @@
+[
+  {
+    "name": "en-subject-verb-single-word",
+    "before": "She go to school every day.",
+    "after": "She goes to school every day.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "go",
+        "new": "goes"
+      }
+    ],
+    "why": "最基本的按词替换：只标出改动的那个词，不扩散到相邻词。"
+  },
+  {
+    "name": "en-adjacent-words-become-one-change",
+    "before": "Their was five apples on the table.",
+    "after": "There were five apples on the table.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "Their was",
+        "new": "There were"
+      }
+    ],
+    "why": "两个被改的词之间只有空格、没有未改动的词，合成一条修改，用户一次接受或拒绝整个短语，避免只接受一半造成新的语法错误。"
+  },
+  {
+    "name": "en-two-changes-separated-by-unchanged-word",
+    "before": "Me and him went to the store.",
+    "after": "He and I went to the store.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "Me",
+        "new": "He"
+      },
+      {
+        "type": "replace",
+        "old": "him",
+        "new": "I"
+      }
+    ],
+    "why": "中间隔着一个未改动的拉丁词（and）时不合并，保持两条独立修改。"
+  },
+  {
+    "name": "en-insert-article",
+    "before": "I bought new car yesterday.",
+    "after": "I bought a new car yesterday.",
+    "expected_changes": [
+      {
+        "type": "insert",
+        "old": "",
+        "new": "a "
+      }
+    ],
+    "why": "纯插入。插入内容带上它后面的空格，前面的公共空格留在原文里，接受后空格数量正确。"
+  },
+  {
+    "name": "en-delete-word",
+    "before": "I have went to the store.",
+    "after": "I went to the store.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "have ",
+        "new": ""
+      }
+    ],
+    "why": "纯删除。删除内容带上它后面的空格，接受后不会留下双空格。"
+  },
+  {
+    "name": "en-two-spelling-fixes",
+    "before": "I recieve your mesage.",
+    "after": "I receive your message.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "recieve",
+        "new": "receive"
+      },
+      {
+        "type": "replace",
+        "old": "mesage",
+        "new": "message"
+      }
+    ],
+    "why": "拼写修正按整词显示，不做词内字符级差异（不显示成 ie→ei）。"
+  },
+  {
+    "name": "en-apostrophe-inside-word",
+    "before": "Its a nice day, isnt it?",
+    "after": "It's a nice day, isn't it?",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "Its",
+        "new": "It's"
+      },
+      {
+        "type": "replace",
+        "old": "isnt",
+        "new": "isn't"
+      }
+    ],
+    "why": "词内撇号属于词的一部分，It's 是一个词元，修改显示为整词替换而不是插入一个撇号。"
+  },
+  {
+    "name": "case-only-proper-nouns",
+    "before": "i think paris is nice.",
+    "after": "I think Paris is nice.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "i",
+        "new": "I"
+      },
+      {
+        "type": "replace",
+        "old": "paris",
+        "new": "Paris"
+      }
+    ],
+    "why": "只改大小写。比较时区分大小写，修改条目的 kind 应为 case，界面可以弱化显示。"
+  },
+  {
+    "name": "case-only-sentence-starts",
+    "before": "hello. how are you?",
+    "after": "Hello. How are you?",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "hello",
+        "new": "Hello"
+      },
+      {
+        "type": "replace",
+        "old": "how",
+        "new": "How"
+      }
+    ],
+    "why": "句首大小写，两处之间隔着句号这个未改动的词元，所以是两条。"
+  },
+  {
+    "name": "punct-only-end-mark",
+    "before": "Where are you going.",
+    "after": "Where are you going?",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": ".",
+        "new": "?"
+      }
+    ],
+    "why": "只改标点。每个标点单独成词元，修改只覆盖那个标点。"
+  },
+  {
+    "name": "punct-insert-comma",
+    "before": "I read it and I have no comments.",
+    "after": "I read it, and I have no comments.",
+    "expected_changes": [
+      {
+        "type": "insert",
+        "old": "",
+        "new": ","
+      }
+    ],
+    "why": "插入逗号时，原来 it 后面的空格在新文本里挪到了逗号后面。去掉公共的空格后缀，只报告插入逗号，不能误报一条空格修改。"
+  },
+  {
+    "name": "punct-remove-space-before-comma",
+    "before": "However , we disagree.",
+    "after": "However, we disagree.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": " ",
+        "new": ""
+      }
+    ],
+    "why": "逗号本身两边都有，是锚点；真正的修改只是删掉逗号前的空格，kind 为 whitespace。"
+  },
+  {
+    "name": "ws-double-space",
+    "before": "This is  a test.",
+    "after": "This is a test.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": " ",
+        "new": ""
+      }
+    ],
+    "why": "只改空白。差异计算时空白不是词元，但相邻锚点之间的原文片段不同，所以仍能被发现并单独成条。"
+  },
+  {
+    "name": "ws-trailing-spaces-before-newline",
+    "before": "First line.   \nSecond line.",
+    "after": "First line.\nSecond line.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "   ",
+        "new": ""
+      }
+    ],
+    "why": "行尾空格被删，换行本身保留：先去公共空白前缀再去公共空白后缀，换行留在原文。"
+  },
+  {
+    "name": "ws-newline-joined-into-space",
+    "before": "This sentence is\nsplit across lines.",
+    "after": "This sentence is split across lines.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "\n",
+        "new": " "
+      }
+    ],
+    "why": "模型常把硬换行合并成空格。必须作为单独一条 whitespace 修改暴露出来，用户可以拒绝以保住原有换行。"
+  },
+  {
+    "name": "ws-tab-to-spaces",
+    "before": "\tindented line has a error.",
+    "after": "    indented line has an error.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "\t",
+        "new": "    "
+      },
+      {
+        "type": "replace",
+        "old": "a",
+        "new": "an"
+      }
+    ],
+    "why": "模型擅自改了缩进。缩进修改和语法修改分开成条，方便只接受语法修改。"
+  },
+  {
+    "name": "multiline-two-paragraphs",
+    "before": "He dont like it.\n\nShe like it.",
+    "after": "He doesn't like it.\n\nShe likes it.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "dont",
+        "new": "doesn't"
+      },
+      {
+        "type": "replace",
+        "old": "like",
+        "new": "likes"
+      }
+    ],
+    "why": "跨多行。空行原样保留，两段里的修改各自成条，位置不会因为换行错位。"
+  },
+  {
+    "name": "multiline-markdown-list",
+    "before": "- buy milk\n- clean teh room\n- call mom",
+    "after": "- buy milk\n- clean the room\n- call Mom",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "teh",
+        "new": "the"
+      },
+      {
+        "type": "replace",
+        "old": "mom",
+        "new": "Mom"
+      }
+    ],
+    "why": "列表符号和换行都是未改动部分，修改只落在词上。"
+  },
+  {
+    "name": "md-bold-preserved",
+    "before": "**Note**: this are important.",
+    "after": "**Note**: this is important.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "are",
+        "new": "is"
+      }
+    ],
+    "why": "星号等 Markdown 标记作为标点词元参与对齐，不会被卷进修改。"
+  },
+  {
+    "name": "url-untouched",
+    "before": "Visit https://example.com/docs for more informations.",
+    "after": "Visit https://example.com/docs for more information.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "informations",
+        "new": "information"
+      }
+    ],
+    "why": "网址被切成许多小词元，但两边完全相同，只报告真正修改的词。"
+  },
+  {
+    "name": "number-with-separator",
+    "before": "It costs 1,000 dollar.",
+    "after": "It costs 1,000 dollars.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "dollar",
+        "new": "dollars"
+      }
+    ],
+    "why": "带千分位的数字作为一个词元，不被逗号拆开。"
+  },
+  {
+    "name": "en-hyphen-and-compound-adjacent",
+    "before": "This is a well known e-mail problem.",
+    "after": "This is a well-known email problem.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "well known e-mail",
+        "new": "well-known email"
+      }
+    ],
+    "why": "带连字符的词是一个词元；两处修改之间没有未改动的词，按规则合成一条。"
+  },
+  {
+    "name": "en-repeated-word",
+    "before": "the the cat sat.",
+    "after": "the cat sat.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "the ",
+        "new": ""
+      }
+    ],
+    "why": "重复词删除。两个 the 都能对齐时，约定保留前一个、删除后一个（先匹配后删除），删除内容带后随空格。"
+  },
+  {
+    "name": "en-insert-at-start",
+    "before": "years ago, we met.",
+    "after": "Two years ago, we met.",
+    "expected_changes": [
+      {
+        "type": "insert",
+        "old": "",
+        "new": "Two "
+      }
+    ],
+    "why": "文首插入，第一个锚点之前的区域也要处理。"
+  },
+  {
+    "name": "en-run-on-sentence-split",
+    "before": "I came home I was tired.",
+    "after": "I came home. I was tired.",
+    "expected_changes": [
+      {
+        "type": "insert",
+        "old": "",
+        "new": "."
+      }
+    ],
+    "why": "补句号拆分长句。空格位置不变，只插入句号。"
+  },
+  {
+    "name": "en-partial-rewrite-keeps-anchors",
+    "before": "The implementation of the new system was completed in a timely manner.",
+    "after": "The new system was implemented on time.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "implementation of the ",
+        "new": ""
+      },
+      {
+        "type": "replace",
+        "old": "completed in a timely manner",
+        "new": "implemented on time"
+      }
+    ],
+    "why": "改写但保留了一串未改动的词（new system was）。间隔有 3 个词元，大于两侧修改较小者的一半，不合并；同句改动占比约 52%，低于整句合并阈值 60%，保留两条。"
+  },
+  {
+    "name": "en-whole-sentence-rewrite",
+    "before": "The meeting got pushed to next week because of the storm.",
+    "after": "Due to the storm, we postponed the meeting by a week.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "The meeting got pushed to next week because of the storm",
+        "new": "Due to the storm, we postponed the meeting by a week"
+      }
+    ],
+    "why": "整句重写：语序全变，逐词对齐只会剩下零散的 the、meeting 等碎片。同一句里有多条修改且改动的词元占新旧两句词元总数的 60% 以上时，合成一条替换（从第一处修改起点到最后一处终点，句号未变所以不在其中）。"
+  },
+  {
+    "name": "en-wordy-rewrite-three-changes",
+    "before": "I would like to take this opportunity to say that I am very happy with the results that were achieved.",
+    "after": "I'm very pleased with the results achieved.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "I would like to take this opportunity to say that I am",
+        "new": "I'm"
+      },
+      {
+        "type": "replace",
+        "old": "happy",
+        "new": "pleased"
+      },
+      {
+        "type": "delete",
+        "old": "that were ",
+        "new": ""
+      }
+    ],
+    "why": "大幅删减但保留 very、with the results、achieved 等成串的未改动词，三条修改都看得懂，不触发整句合并（改动占比低于 60%）。"
+  },
+  {
+    "name": "no-change",
+    "before": "Everything here is already correct.",
+    "after": "Everything here is already correct.",
+    "expected_changes": [],
+    "why": "模型认为无需修改且原样返回时，修改条目为空，界面显示“没有发现问题”。"
+  },
+  {
+    "name": "zh-fullwidth-punctuation",
+    "before": "你好,世界!",
+    "after": "你好，世界！",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": ",",
+        "new": "，"
+      },
+      {
+        "type": "replace",
+        "old": "!",
+        "new": "！"
+      }
+    ],
+    "why": "中文里半角标点改全角，只改标点，各自成条。"
+  },
+  {
+    "name": "zh-typo-single-char",
+    "before": "他们在讨论这个问题的解绝方案。",
+    "after": "他们在讨论这个问题的解决方案。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "绝",
+        "new": "决"
+      }
+    ],
+    "why": "中文按字做差异，错别字只标出那一个字。若用分词器，错字会改变分词结果（解|绝 对 解决），修改范围会随分词器漂移。"
+  },
+  {
+    "name": "zh-delete-redundant-particle",
+    "before": "我昨天去了公园散步了。",
+    "after": "我昨天去公园散步了。",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "了",
+        "new": ""
+      }
+    ],
+    "why": "删一个字。按字比较时结果与分词器无关。"
+  },
+  {
+    "name": "zh-particle-moved",
+    "before": "我昨天去了公园",
+    "after": "我昨天去公园了",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "了",
+        "new": ""
+      },
+      {
+        "type": "insert",
+        "old": "",
+        "new": "了"
+      }
+    ],
+    "why": "字的位置移动表现为一删一插。中间隔着两个未改动的字（公园），大于合并阈值，不合并。"
+  },
+  {
+    "name": "zh-word-choice-merged-across-one-char",
+    "before": "这个方法很有效。",
+    "after": "此方案非常有效。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "这个方法很",
+        "new": "此方案非常"
+      }
+    ],
+    "why": "按字比较会剩下孤零零的“方”字未改动，夹在两处修改之间。未改动的中日文字不超过 2 个且不长于两侧修改时，把两侧修改合成一条。"
+  },
+  {
+    "name": "zh-duplicated-char",
+    "before": "他是我的的朋友。",
+    "after": "他是我的朋友。",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "的",
+        "new": ""
+      }
+    ],
+    "why": "重复字删除，规则同英文重复词。"
+  },
+  {
+    "name": "zh-measure-word",
+    "before": "我买了三个书。",
+    "after": "我买了三本书。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "个",
+        "new": "本"
+      }
+    ],
+    "why": "量词替换，单字替换。"
+  },
+  {
+    "name": "zh-quotes-and-colon",
+    "before": "他说:\"你好\"。",
+    "after": "他说：“你好”。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": ":\"",
+        "new": "：“"
+      },
+      {
+        "type": "replace",
+        "old": "\"",
+        "new": "”"
+      }
+    ],
+    "why": "相邻的两个标点一起被改时合成一条；后面的引号隔着未改动的字，单独成条。"
+  },
+  {
+    "name": "zh-sentence-rewrite",
+    "before": "这件事情我们需要再好好地考虑一下。",
+    "after": "我们需要再斟酌此事。",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "这件事情",
+        "new": ""
+      },
+      {
+        "type": "replace",
+        "old": "好好地考虑一下",
+        "new": "斟酌此事"
+      }
+    ],
+    "why": "中文重写但保留了较长的未改动片段（我们需要再，5 个字）。间隔大于两侧修改较小者的一半，不合并；同句改动占比约 56%，低于 60%，保留两条，用户能看清哪些字被换掉。"
+  },
+  {
+    "name": "zh-rewrite-three-changes",
+    "before": "我觉得这个方案的话可能还是有一些问题的。",
+    "after": "这个方案恐怕仍有问题。",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "我觉得",
+        "new": ""
+      },
+      {
+        "type": "replace",
+        "old": "的话可能还是有一些",
+        "new": "恐怕仍有"
+      },
+      {
+        "type": "delete",
+        "old": "的",
+        "new": ""
+      }
+    ],
+    "why": "按字比较后“有”和“问题”成为锚点；间隔都太长，不合并。句末“的”的删除单独成条，这是按字比较的正常结果。"
+  },
+  {
+    "name": "mixed-zh-en-spacing-and-case",
+    "before": "我用python写了一个api。",
+    "after": "我用 Python 写了一个 API。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "python",
+        "new": " Python "
+      },
+      {
+        "type": "replace",
+        "old": "api",
+        "new": " API"
+      }
+    ],
+    "why": "中英混排：英文按词、中文按字。加空格和改大小写落在同一个区域里，合成一条；两处之间隔着 4 个未改动的汉字，不合并。"
+  },
+  {
+    "name": "mixed-zh-en-punct-and-end",
+    "before": "请把这个 bug 修复一下,谢谢",
+    "after": "请把这个 bug 修复一下，谢谢。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": ",",
+        "new": "，"
+      },
+      {
+        "type": "insert",
+        "old": "",
+        "new": "。"
+      }
+    ],
+    "why": "中文句子里的英文词保持不动，标点替换和句末补句号各自成条。"
+  },
+  {
+    "name": "mixed-en-term-typo-in-zh",
+    "before": "我们的 Javscript 代码有问题。",
+    "after": "我们的 JavaScript 代码有问题。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "Javscript",
+        "new": "JavaScript"
+      }
+    ],
+    "why": "中文里夹的英文词按整词替换。"
+  },
+  {
+    "name": "ja-verb-ending",
+    "before": "私は昨日東京へ行きます。",
+    "after": "私は昨日東京へ行きました。",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "す",
+        "new": "した"
+      }
+    ],
+    "why": "日文假名与汉字一样按字比较，只标出变化的词尾。"
+  },
+  {
+    "name": "ko-spacing-inside-eojeol",
+    "before": "저는 학생 입니다.",
+    "after": "저는 학생입니다.",
+    "expected_changes": [
+      {
+        "type": "replace",
+        "old": "학생 입니다",
+        "new": "학생입니다"
+      }
+    ],
+    "why": "韩文以空格分词，按拉丁文同样的规则处理；去掉空格使两个词元变成一个，显示为整段替换，kind 为 whitespace。"
+  },
+  {
+    "name": "emoji-kept-whole",
+    "before": "Great job 👍 , team",
+    "after": "Great job 👍, team",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": " ",
+        "new": ""
+      }
+    ],
+    "why": "表情符号是一个词元，不能被拆成两个 UTF-16 代理项；位置按 UTF-16 偏移记录时也要跨过完整的代理对。"
+  },
+  {
+    "name": "raw-trailing-newline-dropped",
+    "before": "Hello world.\n",
+    "after": "Hello world.",
+    "expected_changes": [
+      {
+        "type": "delete",
+        "old": "\n",
+        "new": ""
+      }
+    ],
+    "why": "差异层如实报告末尾换行被删。正常流程中输出清理会先把原文的首尾空白补回模型输出，这一条不会出现在界面上；此用例用来确认清理步骤确实在差异之前运行。"
+  }
+]

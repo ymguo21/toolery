@@ -1,0 +1,19 @@
+{
+  "name": "@toolery/tool-grammar-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A Toolery tool: grammar correction with per-change review",
+  "license": "Apache-2.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/protocol": "*",
+    "@toolery/steps-diff": "*"
+  },
+  "devDependencies": {
+    "@toolery/cli": "*"
+  }
+}

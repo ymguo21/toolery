@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Apple macOS Big Sur+ continuous squircle: 824x824 centered in 1024x1024 -->
+    <clipPath id="squircle">
+      <path d="M 148,12 L 364,12 C 462,12 500,50 500,148 L 500,364 C 500,462 462,500 364,500 L 148,500 C 50,500 12,462 12,364 L 12,148 C 12,50 50,12 148,12 Z"/>
+    </clipPath>
+
+    <!-- Cobalt-Indigo-Sky Jewel Gradient (宝石蓝紫) -->
+    <linearGradient id="bg" x1="0.06" y1="0" x2="0.94" y2="1">
+      <stop offset="0%" stop-color="#4338CA"/>
+      <stop offset="52%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <radialGradient id="sheen" cx="24%" cy="16%" r="72%">
+      <stop offset="0%" stop-color="#A5B4FC" stop-opacity="0.42"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="coreAura" cx="50%" cy="50%" r="44%">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.40"/>
+      <stop offset="55%" stop-color="#7DD3FC" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="leftWingU" x1="0" y1="0" x2="1" y2="0.85">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.54"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.84"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+    </linearGradient>
+
+    <linearGradient id="leftWingL" x1="0" y1="1" x2="1" y2="0.15">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.80"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.94"/>
+    </linearGradient>
+
+    <linearGradient id="rightTop" x1="0" y1="0" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+    </linearGradient>
+
+    <linearGradient id="rightBot" x1="0" y1="0.2" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0.92"/>
+    </linearGradient>
+
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="40%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0C4A6E" stop-opacity="0.42"/>
+    </linearGradient>
+
+    <!-- Native macOS squircle elevation shadow -->
+    <filter id="iconElevation" x="-16%" y="-14%" width="132%" height="136%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.30"/>
+    </filter>
+
+    <filter id="drop" x="-22%" y="-22%" width="144%" height="154%">
+      <feDropShadow dx="0" dy="11" stdDeviation="12" flood-color="#1E1B4B" flood-opacity="0.38"/>
+    </filter>
+
+    <filter id="sparkGlow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <g filter="url(#iconElevation)">
+    <g transform="translate(100, 100) scale(1.68852459) translate(-12, -12)">
+      <g clip-path="url(#squircle)">
+        <rect x="12" y="12" width="488" height="488" fill="url(#bg)"/>
+        <rect x="12" y="12" width="488" height="488" fill="url(#sheen)"/>
+        <rect x="12" y="12" width="488" height="488" fill="url(#coreAura)"/>
+
+        <g filter="url(#drop)">
+          <!-- Left Converging Frosted Glass Input Blades -->
+          <path d="M 92,154 C 92,135 111,124 128,134 L 220,189 C 232,196 232,216 218,221 L 116,205 C 102,203 92,191 92,176 Z"
+                fill="url(#leftWingU)" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="2"/>
+          <path d="M 92,358 C 92,377 111,388 128,378 L 220,323 C 232,316 232,296 218,291 L 116,307 C 102,309 92,321 92,336 Z"
+                fill="url(#leftWingL)" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="2"/>
+
+          <!-- Right Faceted Crystal Output Spear -->
+          <path d="M 294,205 C 282,198 284,180 298,176 L 414,235 C 423,240 426,248 426,256 L 369,256 C 369,252 367,248 363,246 Z"
+                fill="url(#rightTop)"/>
+          <path d="M 369,256 L 426,256 C 426,264 423,272 414,277 L 298,336 C 284,332 282,314 294,307 L 363,266 C 367,264 369,260 369,256 Z"
+                fill="url(#rightBot)"/>
+        </g>
+
+        <!-- Jewel-Cut 4-Point AI Star Core -->
+        <path d="M 256,190 C 261,234 278,251 322,256 C 278,261 261,278 256,322 C 251,278 234,261 190,256 C 234,251 251,234 256,190 Z"
+              fill="#FFFFFF" filter="url(#sparkGlow)"/>
+
+        <!-- Inner Squircle Specular Rim (clipped cleanly inside the squircle edge) -->
+        <path d="M 148,12 L 364,12 C 462,12 500,50 500,148 L 500,364 C 500,462 462,500 364,500 L 148,500 C 50,500 12,462 12,364 L 12,148 C 12,50 50,12 148,12 Z"
+              fill="none" stroke="url(#rim)" stroke-width="5"/>
+      </g>
+    </g>
+  </g>
+</svg>

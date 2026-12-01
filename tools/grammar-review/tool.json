@@ -1,0 +1,139 @@
+{
+  "api": 0,
+  "id": "grammar-review",
+  "name": {
+    "en": "Grammar review",
+    "zh-Hans": "语法纠正"
+  },
+  "version": "0.1.0",
+  "description": {
+    "en": "Corrects grammar, spelling and punctuation, then lets you review each change before writing it back.",
+    "zh-Hans": "纠正语法、拼写和标点，逐条审阅每处修改后再写回原文。"
+  },
+  "icon": {
+    "symbol": "text.badge.checkmark",
+    "color": "green"
+  },
+  "input": [
+    "text"
+  ],
+  "params": {
+    "strength": {
+      "type": "enum",
+      "label": {
+        "en": "How much to change",
+        "zh-Hans": "修改力度"
+      },
+      "default": "errors",
+      "options": [
+        {
+          "value": "errors",
+          "label": {
+            "en": "Fix errors only",
+            "zh-Hans": "只改错误"
+          }
+        },
+        {
+          "value": "fluency",
+          "label": {
+            "en": "Fix errors and awkward wording",
+            "zh-Hans": "改错误并润色不通顺的表达"
+          }
+        }
+      ]
+    },
+    "explainLanguage": {
+      "type": "enum",
+      "label": {
+        "en": "Language of explanations",
+        "zh-Hans": "解释使用的语言"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Same as the system",
+            "zh-Hans": "跟随系统"
+          }
+        },
+        {
+          "value": "zh-Hans",
+          "label": "简体中文"
+        },
+        {
+          "value": "en",
+          "label": "English"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "fix",
+      "use": "core/llm",
+      "with": {
+        "systemFile": "prompts/correct.system.md",
+        "promptFile": "prompts/correct.user.md",
+        "vars": {
+          "text": "$input.text",
+          "strength": "$params.strength"
+        }
+      }
+    },
+    {
+      "id": "clean",
+      "use": "core/clean-rewrite",
+      "with": {
+        "original": "$input.text",
+        "text": "$steps.fix.text",
+        "finishReason": "$steps.fix.finishReason"
+      }
+    },
+    {
+      "id": "diff",
+      "use": "core/diff",
+      "with": {
+        "before": "$input.text",
+        "after": "$steps.clean.text"
+      }
+    }
+  ],
+  "view": {
+    "use": "core/diff-review",
+    "with": {
+      "original": "$input.text",
+      "revised": "$steps.fix.text",
+      "diff": "$steps.diff",
+      "params": [
+        "strength"
+      ]
+    }
+  },
+  "on": {
+    "explain": [
+      {
+        "id": "explain",
+        "use": "core/llm",
+        "with": {
+          "systemFile": "prompts/explain.system.md",
+          "promptFile": "prompts/explain.user.md",
+          "vars": {
+            "before": "$event.before",
+            "after": "$event.after",
+            "context": "$event.context",
+            "context_after": "$event.contextAfter",
+            "explain_language": "$params.explainLanguage",
+            "system_language": "$settings.languages.primary"
+          },
+          "maxTokens": 400
+        }
+      }
+    ]
+  },
+  "actions": [
+    "copy",
+    "replace-selection",
+    "close"
+  ]
+}

@@ -1,0 +1,289 @@
+import type { TooleryView, ViewSnapshot } from "@toolery/protocol";
+import {
+  applyTheme,
+  cancelCommand,
+  closeCommand,
+  COPIED_FEEDBACK_MS,
+  copyText,
+  copyWithFeedback,
+  createCommandBar,
+  el,
+  ErrorArea,
+  hostMarkdown,
+  languageName,
+  ReasoningBlock,
+  SHORTCUTS,
+  StatusLine,
+  stringProp,
+  t,
+  type CommandSpec,
+  type ViewOptions,
+} from "@toolery/view-kit";
+import { strings } from "./strings.ts";
+
+const RETRANSLATE = { key: "Enter", mod: true };
+
+/**
+ * The translate view: editable source card on top, Markdown translation card below.
+ *
+ * Props: source, translation, reasoning, sourceLanguage, targetLanguage, kind.
+ *
+ * Top toolbar: target language picker (`params: ["target"]`), cancel while running,
+ * Swap (the translation becomes the source, translated into the old source
+ * language), and Replace original (primary CTA, when input is from a
+ * replaceable selection).
+ * Copy buttons sit cleanly in the top-right corner of both the Source and
+ * Translation cards. Pressing Enter in the source field retranslates immediately
+ * (Shift+Enter inserts a newline).
+ */
+export function startTranslateView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
+  const toolbar = el("div");
+
+  // ── Source card ──
+  const sourceTitle = el("span", { class: "tb-pane-title" });
+  const sourceLang = el("span", { class: "tb-lang tb-pill", attrs: { hidden: "" } });
+  const retranslatePill = el("button", { class: "tb-pill-button tb-retranslate-pill", attrs: { type: "button", hidden: "" } });
+  const copySourceBtn = el("button", { class: "tb-card-btn tb-copy-source", attrs: { type: "button" } });
+  const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "3", spellcheck: "false" } });
+  const sourceHint = el("p", { class: "tb-hint", attrs: { hidden: "" } });
+  const sourcePane = el("section", { class: "tb-card tb-pane tb-source-pane" }, [
+    el("header", { class: "tb-pane-header" }, [
+      el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceLang]),
+      el("div", { class: "tb-pane-header-right" }, [retranslatePill, copySourceBtn]),
+    ]),
+    sourceInput,
+    sourceHint,
+  ]);
+
+  // ── Translation card ──
+  const targetTitle = el("span", { class: "tb-pane-title" });
+  const targetLang = el("span", { class: "tb-lang tb-pill tb-pill-accent", attrs: { hidden: "" } });
+  const copyTranslationBtn = el("button", { class: "tb-card-btn tb-copy-translation", attrs: { type: "button" } });
+  const reasoning = new ReasoningBlock(view);
+  const status = new StatusLine();
+  const content = el("div", { class: "tb-content", attrs: { "aria-live": "polite" } });
+  const errors = new ErrorArea(view, SHORTCUTS.retry);
+  const targetPane = el("section", { class: "tb-card tb-card-elevated tb-pane tb-target-pane" }, [
+    el("header", { class: "tb-pane-header" }, [
+      el("div", { class: "tb-pane-header-left" }, [targetTitle, targetLang]),
+      el("div", { class: "tb-pane-header-right" }, [copyTranslationBtn]),
+    ]),
+    reasoning.element,
+    status.element,
+    content,
+    errors.element,
+  ]);
+
+  const container = el("div", { class: "tb-view tb-translate-view" }, [toolbar, sourcePane, targetPane]);
+  root.replaceChildren(container);
+  const markdown = hostMarkdown(content, view);
+
+  let locale = "en";
+  let translation = "";
+  let lastSourceProp: string | null = null;
+  let dirty = false;
+  let sourceCopyTimer: ReturnType<typeof setTimeout> | null = null;
+  let translationCopyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function flashButton(btn: HTMLButtonElement, kind: "source" | "translation", ok: boolean): void {
+    const prev = kind === "source" ? sourceCopyTimer : translationCopyTimer;
+    if (prev) clearTimeout(prev);
+    btn.textContent = t(locale, ok ? "copied" : "copyFailed");
+    btn.classList.toggle("tb-copied", ok);
+    const timer = setTimeout(() => {
+      btn.textContent = t(locale, "copy");
+      btn.classList.remove("tb-copied");
+      if (kind === "source") sourceCopyTimer = null;
+      else translationCopyTimer = null;
+    }, COPIED_FEEDBACK_MS);
+    if (kind === "source") sourceCopyTimer = timer;
+    else translationCopyTimer = timer;
+  }
+
+  function rerunWithSource(): void {
+    const text = sourceInput.value.trim();
+    if (!text) return;
+    dirty = false;
+    syncDirtyUI();
+    view.rerun({ text });
+  }
+
+  /**
+   * The translation becomes the source and is translated into the language
+   * the source was in: the target option with that language (exact tag, then
+   * the same base language), or "auto" when there is none.
+   */
+  function swap(): void {
+    const snapshot = view.snapshot;
+    const text = translation.trim();
+    if (!snapshot || !text) return;
+    const sourceLanguage = stringProp(snapshot, "sourceLanguage") ?? "";
+    const spec = snapshot.tool.params.target;
+    const values = spec?.type === "enum" ? spec.options.map((option) => option.value) : [];
+    const base = (tag: string) => tag.split("-")[0]!.toLowerCase();
+    const target =
+      values.find((value) => value === sourceLanguage) ??
+      values.find((value) => value !== "auto" && base(value) === base(sourceLanguage)) ??
+      (values.includes("auto") ? "auto" : undefined);
+    sourceInput.value = text;
+    dirty = false;
+    syncDirtyUI();
+    view.rerun(target === undefined ? { text } : { text, params: { target } });
+  }
+
+  function replaceOriginal(): void {
+    if (!translation || !view.snapshot?.tool.actions.includes("replace-selection")) return;
+    view.act("replace-selection", { text: translation }).catch(() => {});
+  }
+
+  const commands = (snapshot: ViewSnapshot): CommandSpec[] => {
+    const loc = snapshot.locale;
+    const running = snapshot.state.status === "running";
+    const list: CommandSpec[] = [
+      {
+        id: "retranslate",
+        label: strings(loc).retranslate,
+        icon: "retry",
+        toolbar: false,
+        enabled: sourceInput.value.trim() !== "",
+        shortcut: RETRANSLATE,
+        group: "source",
+        run: rerunWithSource,
+      },
+      ...cancelCommand(view, snapshot),
+      {
+        id: "swap",
+        label: strings(loc).swap,
+        icon: "swap",
+        enabled: translation.trim() !== "" && !running,
+        group: "source",
+        run: swap,
+      },
+      {
+        id: "copy",
+        label: t(loc, "copy"),
+        icon: "copy",
+        toolbar: false,
+        enabled: translation !== "",
+        shortcut: SHORTCUTS.copy,
+        group: "output",
+        run: () => void copyWithFeedback(view, bar, "copy", translation),
+      },
+    ];
+    // Only a selection has a place to write back to (not the clipboard, typed text or a screenshot).
+    if (snapshot.tool.actions.includes("replace-selection") && snapshot.state.input.source === "selection") {
+      list.push({
+        id: "replace",
+        label: strings(loc).replace,
+        icon: "replace",
+        primary: true,
+        enabled: translation !== "" && !running,
+        shortcut: { key: "Enter", mod: true, shift: true },
+        group: "output",
+        run: replaceOriginal,
+      });
+    }
+    return [
+      ...list,
+      ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
+    ];
+  };
+  const params = (snapshot: ViewSnapshot): string[] => (snapshot.tool.params.target?.type === "enum" ? ["target"] : []);
+  const bar = createCommandBar(view, {
+    container: toolbar,
+    commands,
+    params,
+    optionLabel: (param, value, loc) => (param === "target" && value !== "auto" ? languageName(value, loc) : null),
+    mac: options.mac,
+  });
+
+  function syncDirtyUI(): void {
+    const hasText = sourceInput.value.trim() !== "";
+    const show = dirty && hasText;
+    sourceHint.hidden = !show;
+    sourceHint.textContent = strings(locale).retranslateHint;
+    retranslatePill.hidden = !show;
+    retranslatePill.textContent = strings(locale).enterToRetranslate;
+    copySourceBtn.disabled = !hasText;
+  }
+
+  retranslatePill.addEventListener("click", (event) => {
+    event.preventDefault();
+    rerunWithSource();
+  });
+
+  copySourceBtn.addEventListener("click", (event) => {
+    event.preventDefault();
+    const text = sourceInput.value;
+    if (!text.trim()) return;
+    void copyText(view, view.snapshot, text).then((ok) => flashButton(copySourceBtn, "source", ok));
+  });
+
+  copyTranslationBtn.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (!translation) return;
+    void copyText(view, view.snapshot, translation).then((ok) => flashButton(copyTranslationBtn, "translation", ok));
+  });
+
+  sourceInput.addEventListener("input", () => {
+    dirty = sourceInput.value !== (lastSourceProp ?? "");
+    syncDirtyUI();
+    bar.refresh();
+  });
+
+  sourceInput.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter" && !event.shiftKey && !event.altKey && !event.ctrlKey) {
+      event.preventDefault();
+      rerunWithSource();
+    }
+  });
+
+  const unsubscribe = view.subscribe((snapshot) => {
+    applyTheme(snapshot);
+    locale = snapshot.locale;
+    const { state } = snapshot;
+    const running = state.status === "running";
+    const source = stringProp(snapshot, "source");
+    const sourceLanguage = stringProp(snapshot, "sourceLanguage");
+    const targetLanguage = stringProp(snapshot, "targetLanguage");
+    translation = stringProp(snapshot, "translation") ?? "";
+
+    if (source !== lastSourceProp) {
+      if (!dirty || sourceInput.value === source) {
+        sourceInput.value = source ?? "";
+        dirty = false;
+      }
+      lastSourceProp = source;
+    }
+    sourceTitle.textContent = strings(locale).source;
+    sourceLang.textContent = sourceLanguage ? languageName(sourceLanguage, locale) : "";
+    sourceLang.hidden = !sourceLanguage;
+    targetTitle.textContent = strings(locale).translation;
+    targetLang.textContent = targetLanguage ? languageName(targetLanguage, locale) : "";
+    targetLang.hidden = !targetLanguage;
+
+    if (!sourceCopyTimer) copySourceBtn.textContent = t(locale, "copy");
+    if (!translationCopyTimer) copyTranslationBtn.textContent = t(locale, "copy");
+    copyTranslationBtn.disabled = !translation;
+
+    content.dataset.kind = stringProp(snapshot, "kind") ?? "";
+    syncDirtyUI();
+
+    reasoning.update(stringProp(snapshot, "reasoning"), running && !translation, locale);
+    status.update(running && !translation, locale);
+    markdown.update(translation, { streaming: running, breaks: true });
+    errors.update(snapshot);
+    bar.refresh();
+  });
+  const stopResize = view.autoResize(container);
+
+  return () => {
+    unsubscribe();
+    bar.destroy();
+    stopResize();
+    markdown.destroy();
+    if (sourceCopyTimer) clearTimeout(sourceCopyTimer);
+    if (translationCopyTimer) clearTimeout(translationCopyTimer);
+  };
+}

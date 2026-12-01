@@ -1,0 +1,593 @@
+[
+  {
+    "name": "single-dollar-basic",
+    "input": "Variables $x$ and $y$ are real.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "x"
+      },
+      {
+        "display": false,
+        "tex": "y"
+      }
+    ],
+    "why": "最常见的行内公式写法。"
+  },
+  {
+    "name": "double-dollar-own-line",
+    "input": "Energy:\n\n$$E=mc^2$$\n\nDone.",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "E=mc^2"
+      }
+    ],
+    "why": "$$ 独占一行时按行间公式显示。"
+  },
+  {
+    "name": "double-dollar-multiline",
+    "input": "$$\n\\int_0^1 x\\,dx = \\frac{1}{2}\n$$",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\int_0^1 x\\,dx = \\frac{1}{2}"
+      }
+    ],
+    "why": "$$ 分行包住公式是模型最常见的行间写法；内部的 \\, 不能被当成转义吃掉。"
+  },
+  {
+    "name": "double-dollar-embedded-inline",
+    "input": "The formula $$E=mc^2$$ is famous.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "E=mc^2"
+      }
+    ],
+    "why": "$$ 夹在句子中间时按行内排版（streamdown、cherry-studio 都这样做），避免把一行字劈成三段。"
+  },
+  {
+    "name": "double-dollar-embedded-with-begin",
+    "input": "Identity: $$\\begin{pmatrix}1&0\\\\0&1\\end{pmatrix}$$ done.",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\begin{pmatrix}1&0\\\\0&1\\end{pmatrix}"
+      }
+    ],
+    "why": "夹在句中但含 \\begin 或 \\tag 的 $$ 提升为行间（cherry-studio 的规则），否则 KaTeX 排得很挤或报错。"
+  },
+  {
+    "name": "paren-inline",
+    "input": "Area is \\(\\pi r^2\\) for a circle.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "\\pi r^2"
+      }
+    ],
+    "why": "\\(...\\) 是行内公式。"
+  },
+  {
+    "name": "bracket-display-own-lines",
+    "input": "\\[\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n\\]",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}"
+      }
+    ],
+    "why": "\\[...\\] 独占若干行时是行间公式。"
+  },
+  {
+    "name": "bracket-embedded-in-sentence",
+    "input": "where \\[x=1\\] holds.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "x=1"
+      }
+    ],
+    "why": "\\[...\\] 嵌在句中、单行、不含 \\begin/\\tag 时按行内排。"
+  },
+  {
+    "name": "paren-crosses-single-newline",
+    "input": "\\(a +\nb\\)",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "a +\nb"
+      }
+    ],
+    "why": "\\(...\\) 可以跨一个换行（模型自动折行），只有空行才截断。"
+  },
+  {
+    "name": "paren-stopped-by-blank-line",
+    "input": "\\(a\n\nb\\)",
+    "expected_math_spans": [],
+    "why": "跨空行的 \\( 不配对，按普通文字显示，防止一个漏写的定界符吞掉后面整段。"
+  },
+  {
+    "name": "bare-align-environment",
+    "input": "Solve:\n\n\\begin{align}\nx &= 1 \\\\\ny &= 2\n\\end{align}\n\nThus.",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\begin{align}\nx &= 1 \\\\\ny &= 2\n\\end{align}"
+      }
+    ],
+    "why": "模型常把 align 环境裸写在行首、不加任何定界符；行首的白名单环境整体作为行间公式，tex 保留 \\begin/\\end。"
+  },
+  {
+    "name": "environment-mentioned-in-prose",
+    "input": "Use \\begin{align} when you need several aligned lines.",
+    "expected_math_spans": [],
+    "why": "不在行首的 \\begin 是正文里提到命令，不是公式（cherry-studio 的 demoteEmbeddedEnvironments）。"
+  },
+  {
+    "name": "math-fence",
+    "input": "```math\nE=mc^2\n```",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "E=mc^2"
+      }
+    ],
+    "why": "语言标记为 math 的代码围栏按 GitHub 约定当行间公式。"
+  },
+  {
+    "name": "latex-fence-stays-code",
+    "input": "```latex\n\\frac{a}{b}\n```",
+    "expected_math_spans": [],
+    "why": "latex/tex 围栏是给用户复制的源码，保持代码块（可另给预览按钮），不自动渲染。"
+  },
+  {
+    "name": "markdown-link-label-with-dollar-math",
+    "input": "See [$x^2$](https://example.com/sq) here.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "x^2"
+      }
+    ],
+    "why": "链接文字里的 $...$ 仍然是公式。"
+  },
+  {
+    "name": "currency-two-prices",
+    "input": "The plan costs $5 per month and $10 per year.",
+    "expected_math_spans": [],
+    "why": "两个价格之间的文字不能被当成公式：第二个 $ 左边是空格，不是合法的闭合符。"
+  },
+  {
+    "name": "currency-range-dash",
+    "input": "Prices: $1,000-$2,000 range.",
+    "expected_math_spans": [],
+    "why": "闭合 $ 后面紧跟数字时不是闭合符（Pandoc 的规则），价格区间不会配对。"
+  },
+  {
+    "name": "currency-range-no-spaces",
+    "input": "Tickets $5-$10 each.",
+    "expected_math_spans": [],
+    "why": "同上，紧凑写法的价格区间。"
+  },
+  {
+    "name": "currency-then-formula",
+    "input": "It costs $5, and the formula $x^2$ is simple.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "x^2"
+      }
+    ],
+    "why": "价格开头的 $ 在找闭合符时遇到一个像开头符的 $ 就放弃，后面真正的公式照常识别。"
+  },
+  {
+    "name": "currency-prefixed-by-letters",
+    "input": "US$5 and US$10 are the fees.",
+    "expected_math_spans": [],
+    "why": "$ 紧跟在字母或数字后面不能作开头符。"
+  },
+  {
+    "name": "currency-suffix-style",
+    "input": "between 5$ and 10$ per unit",
+    "expected_math_spans": [],
+    "why": "数字后面的 $ 不能作开头符。"
+  },
+  {
+    "name": "currency-in-table",
+    "input": "| Item | Price |\n|---|---|\n| A | $5 |\n| B | $10 |",
+    "expected_math_spans": [],
+    "why": "单个 $ 不跨行；表格每行一个价格不会配对。"
+  },
+  {
+    "name": "currency-escaped",
+    "input": "Cost is \\$5 and \\$10 today.",
+    "expected_math_spans": [],
+    "why": "\\$ 是转义的美元符号，永远不是定界符。"
+  },
+  {
+    "name": "escaped-dollar-then-formula",
+    "input": "\\$5 and $x$",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "x"
+      }
+    ],
+    "why": "转义的 $ 不影响后面的公式。"
+  },
+  {
+    "name": "number-as-math",
+    "input": "The answer is $20$.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "20"
+      }
+    ],
+    "why": "$20$ 两端都合法，按公式处理（LobeChat 的 escapeCurrencyDollars 也把纯数字公式保护起来）。"
+  },
+  {
+    "name": "digit-leading-formula",
+    "input": "Then $3x+1$ is odd.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "3x+1"
+      }
+    ],
+    "why": "以数字开头的公式只要闭合合法就识别。"
+  },
+  {
+    "name": "dollar-followed-by-space",
+    "input": "Pay $ 5 $ now.",
+    "expected_math_spans": [],
+    "why": "开头 $ 后面是空白时不是开头符。"
+  },
+  {
+    "name": "shell-variables-in-prose",
+    "input": "Set $HOME and $PATH first.",
+    "expected_math_spans": [],
+    "why": "正文里的 shell 变量：第二个 $ 左边是空格，第一个开头被放弃；第二个没有闭合。"
+  },
+  {
+    "name": "bash-pid-double-dollar",
+    "input": "Use $$ in bash for the PID: echo $$",
+    "expected_math_spans": [],
+    "why": "夹在句中的 $$ 要求内侧紧贴非空白字符（本方案的规则），否则 shell 的 $$ 会把整句吞成公式。"
+  },
+  {
+    "name": "single-dollar-not-across-newline",
+    "input": "$a +\nb$",
+    "expected_math_spans": [],
+    "why": "单个 $ 不跨行（比 Pandoc 保守），用一点漏识别换取不吞段落。"
+  },
+  {
+    "name": "cjk-adjacent-inline",
+    "input": "向量$90^\\circ$，非 $0^\\circ$ 和 $180^\\circ$",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "90^\\circ"
+      },
+      {
+        "display": false,
+        "tex": "0^\\circ"
+      },
+      {
+        "display": false,
+        "tex": "180^\\circ"
+      }
+    ],
+    "why": "中文字符紧贴 $ 时仍要识别（LobeChat 文档里的例子；Open WebUI 把 CJK 字符列为允许的邻接字符）。"
+  },
+  {
+    "name": "empty-double-dollar",
+    "input": "$$ $$",
+    "expected_math_spans": [],
+    "why": "空公式不算。"
+  },
+  {
+    "name": "bare-ce-not-detected",
+    "input": "Water is \\ce{H2O}.",
+    "expected_math_spans": [],
+    "why": "不加定界符的 \\ce{} 不自动识别（Open WebUI 会识别，本方案不做，避免误判正文里的反斜杠）。"
+  },
+  {
+    "name": "double-escaped-paren-is-text",
+    "input": "Write \\\\(x\\\\) to get a literal.",
+    "expected_math_spans": [],
+    "why": "\\\\ 先配成一对转义反斜杠，后面的 ( 只是括号；模型把定界符多转义了一层时不猜测。"
+  },
+  {
+    "name": "fenced-code-with-dollars",
+    "input": "```bash\necho $$\nexport A=$1\nprint $x$\n```",
+    "expected_math_spans": [],
+    "why": "代码围栏里的内容一律不识别。"
+  },
+  {
+    "name": "tilde-fence-with-dollars",
+    "input": "~~~\n$x$ and \\(y\\)\n~~~",
+    "expected_math_spans": [],
+    "why": "~~~ 围栏同样不识别。"
+  },
+  {
+    "name": "indented-fence-in-list",
+    "input": "1. Code:\n   ```\n   $x$\n   ```\n2. Then $y$.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "y"
+      }
+    ],
+    "why": "列表里缩进 3 格的围栏也要识别；围栏外的公式照常。"
+  },
+  {
+    "name": "inline-code-with-dollars",
+    "input": "Run `echo $HOME` and `$x$` but $z$ is math.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "z"
+      }
+    ],
+    "why": "行内代码不识别，代码外的公式照常。"
+  },
+  {
+    "name": "double-backtick-code-span",
+    "input": "Use ``a `$x$` b`` then $y$.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "y"
+      }
+    ],
+    "why": "多个反引号开头的代码段只被同样长度的反引号闭合，里面的单个反引号和 $ 都是代码。"
+  },
+  {
+    "name": "link-destination-with-dollars",
+    "input": "[price](https://example.com/?a=$x$&b=$y$)",
+    "expected_math_spans": [],
+    "why": "链接地址里的 $ 不是公式，跳过链接目标。"
+  },
+  {
+    "name": "citation-link-escaped-brackets",
+    "input": "See [\\[1\\]](https://example.com/ref) for details.",
+    "expected_math_spans": [],
+    "why": "链接文字里的 \\[1\\] 是转义的方括号（引用编号），不是行间公式（cherry-studio 的 demoteLinkMath）。"
+  },
+  {
+    "name": "autolink-with-dollar",
+    "input": "<https://example.com/$x$> and $y$",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "y"
+      }
+    ],
+    "why": "尖括号自动链接整体跳过。"
+  },
+  {
+    "name": "nested-paren-inside-bracket",
+    "input": "\\[ \\(x\\) \\]",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "x"
+      }
+    ],
+    "why": "行间公式里多余的 \\( \\) 去掉后再交给 KaTeX（cherry-studio 的 removeNestedDelimiters），否则 KaTeX 报未定义命令。"
+  },
+  {
+    "name": "dollar-inside-text-inside-display",
+    "input": "$$f(x)=x \\text{ if } $x>0$ $$",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "f(x)=x \\text{ if } $x>0$"
+      }
+    ],
+    "why": "$$ 只被 $$ 闭合，内部 \\text{} 里的单个 $ 留给 KaTeX 处理。"
+  },
+  {
+    "name": "escaped-dollar-inside-inline",
+    "input": "Total $\\$5 + x$ here.",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "\\$5 + x"
+      }
+    ],
+    "why": "公式内部的 \\$ 不是闭合符。"
+  },
+  {
+    "name": "dollar-in-paren-math",
+    "input": "\\(\\text{cost } \\$5\\)",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "\\text{cost } \\$5"
+      }
+    ],
+    "why": "\\(...\\) 只被 \\) 闭合，里面的 \\$ 原样交给 KaTeX。"
+  },
+  {
+    "name": "linebreak-spacing-not-delimiter",
+    "input": "$$\n\\begin{aligned}\na &= b \\\\[4pt]\nc &= d\n\\end{aligned}\n$$",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\begin{aligned}\na &= b \\\\[4pt]\nc &= d\n\\end{aligned}"
+      }
+    ],
+    "why": "\\\\[4pt] 是带间距的换行，扫描时反斜杠必须两两配对，不能把其中的 \\[ 当成新的定界符。"
+  },
+  {
+    "name": "environment-inside-double-dollar",
+    "input": "$$\\begin{equation}a=b\\end{equation}$$",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\begin{equation}a=b\\end{equation}"
+      }
+    ],
+    "why": "$$ 里套 equation 环境是一个公式，不能识别成两个。"
+  },
+  {
+    "name": "nested-same-name-environment",
+    "input": "\\begin{aligned}\na &= \\begin{aligned} b \\end{aligned} \\\\\nc &= d\n\\end{aligned}",
+    "expected_math_spans": [
+      {
+        "display": true,
+        "tex": "\\begin{aligned}\na &= \\begin{aligned} b \\end{aligned} \\\\\nc &= d\n\\end{aligned}"
+      }
+    ],
+    "why": "同名环境嵌套时按层数配对，内层的 \\end 不能提前结束外层（cherry-studio 的测试覆盖了这种情况）。"
+  },
+  {
+    "name": "list-items-inline",
+    "input": "- $a$\n- $$b$$\n- \\(c\\)",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "a"
+      },
+      {
+        "display": false,
+        "tex": "b"
+      },
+      {
+        "display": false,
+        "tex": "c"
+      }
+    ],
+    "why": "列表项里的 $$ 前面有列表符号，不算独占一行，按行内排。"
+  },
+  {
+    "name": "stream-unclosed-display-dollar",
+    "mode": "streaming",
+    "input": "Result:\n\n$$\n\\int_0^",
+    "expected_math_spans": [],
+    "expected_pending": {
+      "display": true,
+      "tex": "\\int_0^"
+    },
+    "why": "流式中途的 $$ 没闭合：不交给 KaTeX，显示为待完成公式（灰色源码或占位），避免每来一个字就报一次错。"
+  },
+  {
+    "name": "stream-unclosed-single-dollar",
+    "mode": "streaming",
+    "input": "Let $x^2 + ",
+    "expected_math_spans": [],
+    "expected_pending": null,
+    "why": "单个 $ 与金额无法区分，不当作待完成公式，先按普通文字显示（streamdown 的 inlineKatex 默认关闭也是这个原因）。"
+  },
+  {
+    "name": "stream-unclosed-paren",
+    "mode": "streaming",
+    "input": "Area is \\(\\pi r",
+    "expected_math_spans": [],
+    "expected_pending": {
+      "display": false,
+      "tex": "\\pi r"
+    },
+    "why": "\\( 没有歧义，没闭合时显示为待完成的行内公式。"
+  },
+  {
+    "name": "stream-unclosed-bracket",
+    "mode": "streaming",
+    "input": "Sum:\n\\[\n\\sum_{i=1}^{n}",
+    "expected_math_spans": [],
+    "expected_pending": {
+      "display": true,
+      "tex": "\\sum_{i=1}^{n}"
+    },
+    "why": "\\[ 没闭合时显示为待完成的行间公式。"
+  },
+  {
+    "name": "stream-closed-then-unclosed",
+    "mode": "streaming",
+    "input": "First $a$ then\n\n$$\nb +",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "a"
+      }
+    ],
+    "expected_pending": {
+      "display": true,
+      "tex": "b +"
+    },
+    "why": "已闭合的公式照常渲染并缓存，只有末尾那个是待完成状态。"
+  },
+  {
+    "name": "stream-unclosed-environment",
+    "mode": "streaming",
+    "input": "\\begin{aligned}\na &= b \\\\",
+    "expected_math_spans": [],
+    "expected_pending": {
+      "display": true,
+      "tex": "\\begin{aligned}\na &= b \\\\"
+    },
+    "why": "行首环境还没写到 \\end 时是待完成公式。"
+  },
+  {
+    "name": "final-unclosed-environment-is-text",
+    "input": "\\begin{aligned}\na &= b \\\\",
+    "expected_math_spans": [],
+    "why": "输出结束后环境仍没闭合，按普通文字显示，不强行补全。"
+  },
+  {
+    "name": "stream-unclosed-code-fence",
+    "mode": "streaming",
+    "input": "```python\nprice = $5\nx = $y$",
+    "expected_math_spans": [],
+    "expected_pending": null,
+    "why": "没闭合的代码围栏一直到末尾都是代码，里面的 $y$ 不能闪一下公式。"
+  },
+  {
+    "name": "stream-unclosed-inline-code",
+    "mode": "streaming",
+    "input": "Run `echo $x$",
+    "expected_math_spans": [],
+    "expected_pending": null,
+    "why": "流式时最后一段里没闭合的反引号视为正在写的行内代码，后面的 $x$ 先不识别。"
+  },
+  {
+    "name": "final-unclosed-backtick-is-literal",
+    "input": "Run `echo $x$",
+    "expected_math_spans": [
+      {
+        "display": false,
+        "tex": "x"
+      }
+    ],
+    "why": "输出结束后，没闭合的反引号只是一个字符（CommonMark），后面的内容照常扫描；与上一条对照，说明扫描结果依赖是否仍在流式。"
+  },
+  {
+    "name": "stream-price-at-tail",
+    "mode": "streaming",
+    "input": "Price is $5",
+    "expected_math_spans": [],
+    "expected_pending": null,
+    "why": "末尾的价格不能被补成公式。"
+  },
+  {
+    "name": "stream-half-closing-double-dollar",
+    "mode": "streaming",
+    "input": "$$\nx^2\n$",
+    "expected_math_spans": [],
+    "expected_pending": {
+      "display": true,
+      "tex": "x^2\n$"
+    },
+    "why": "闭合的 $$ 只到了一半（只有一个 $）时仍是待完成；不要像 remend 那样补一个 $ 去渲染，等真正闭合。"
+  },
+  {
+    "name": "final-unclosed-display-dollar-is-text",
+    "input": "Use $$ to start display math",
+    "expected_math_spans": [],
+    "why": "输出结束后仍没闭合的 $$ 按普通文字显示。"
+  }
+]

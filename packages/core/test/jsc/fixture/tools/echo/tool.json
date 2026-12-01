@@ -1,0 +1,9 @@
+{
+  "api": 0,
+  "id": "echo",
+  "name": "Echo",
+  "version": "0.0.1",
+  "input": ["text"],
+  "steps": [{ "id": "echo", "use": "./steps/echo.js", "with": { "text": "$input.text" } }],
+  "view": { "use": "core/markdown", "with": { "markdown": "$steps.echo.text" } }
+}

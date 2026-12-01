@@ -1,0 +1,64 @@
+/*
+ * The default toolbar a view draws when the host has no native toolbar
+ * (development host, other platforms). Imported by base.css. Needs tokens.css.
+ */
+
+.tb-commandbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding-bottom: 10px;
+  border-bottom: 0.5px solid var(--tb-separator);
+}
+
+.tb-cmd-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tb-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tb-cmd-key {
+  font: inherit;
+  font-size: 11px;
+  color: var(--tb-muted);
+  letter-spacing: 0.02em;
+}
+.tb-cmd:disabled .tb-cmd-key {
+  color: var(--tb-faint);
+}
+
+.tb-cmd.tb-primary:not(:disabled) .tb-cmd-key {
+  color: inherit;
+  opacity: 0.78;
+}
+@media (max-width: 560px) {
+  .tb-cmd-key {
+    display: none;
+  }
+}
+
+.tb-param {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tb-muted);
+  font-size: 12px;
+}
+.tb-param-boolean,
+.tb-param select,
+.tb-param input {
+  color: var(--tb-fg);
+}
+.tb-param input[type="number"] {
+  width: 6em;
+}
+.tb-param input[type="text"] {
+  width: 10em;
+}

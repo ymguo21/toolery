@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:views
+      - run: npm test
+      - run: apps/macos/scripts/bundle-resources.sh
+      - run: swift test
+        working-directory: apps/macos
+
+      - name: Resolve release version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Toolery.app (ad-hoc signed, universal)
+        env:
+          TOOLERY_VERSION: ${{ steps.version.outputs.version }}
+          TOOLERY_ARCHS: "arm64 x86_64"
+        run: apps/macos/scripts/build-app.sh release
+
+      - name: Package zip and checksum
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release-assets
+          ZIP="release-assets/Toolery-${VERSION}-macos-universal.zip"
+          ditto -c -k --sequesterRsrc --keepParent apps/macos/build/Toolery.app "$ZIP"
+          (cd release-assets && shasum -a 256 "Toolery-${VERSION}-macos-universal.zip" > "Toolery-${VERSION}-macos-universal.zip.sha256")
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ZIP="release-assets/Toolery-${VERSION}-macos-universal.zip"
+          SHA="release-assets/Toolery-${VERSION}-macos-universal.zip.sha256"
+          NOTES=$'### Installation (macOS 13+, Apple Silicon & Intel)\n\n1. Download and unzip `Toolery-'"${VERSION}"$'-macos-universal.zip`, then move `Toolery.app` to `/Applications`.\n2. This build is **ad-hoc signed** (not notarized with an Apple Developer ID). On first launch, clear the quarantine attribute so macOS lets it open:\n   ```sh\n   xattr -cr /Applications/Toolery.app\n   ```\n3. Grant **Accessibility** and **Screen Recording** in System Settings → Privacy & Security.'
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" "$SHA" --clobber
+          else
+            gh release create "$TAG" "$ZIP" "$SHA" \
+              --title "Toolery ${TAG}" \
+              --notes "$NOTES" \
+              --generate-notes
+          fi

@@ -1,0 +1,30 @@
+{
+  "name": "toolery",
+  "private": true,
+  "description": "Toolery: a macOS menu-bar app that runs AI tools on selected text and screenshots, and the portable core and tool format behind it",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "tools/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "toolery": "node packages/cli/src/main.ts",
+    "dev": "npm run start --workspace @toolery/dev-host --",
+    "build:tools": "node packages/cli/src/main.ts build tools/*/ --out dist/tools",
+    "build:views": "npm run build --workspace @toolery/view-kit",
+    "test": "npm run test --workspaces --if-present -- --passWithNoTests",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "happy-dom": "^18.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

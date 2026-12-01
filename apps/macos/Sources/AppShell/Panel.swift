@@ -1,0 +1,177 @@
+import AppKit
+
+/// The one panel of the app. Non-activating from creation (the style mask
+/// only takes reliable effect then): it becomes the key window, so it gets
+/// the keyboard, while the app the user was in stays the active app.
+final class ShellPanel: NSPanel {
+    /// Gets every key press first; returns true when it handled it.
+    var keyHandler: ((NSEvent) -> Bool)?
+
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.width, height: 200),
+            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        hideWindowButtons()
+    }
+
+    /// The panel has no close, minimise or zoom buttons. AppKit makes them
+    /// again whenever the style mask changes, so call this after each change.
+    func hideWindowButtons() {
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            standardWindowButton(button)?.isHidden = true
+        }
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    // Shortcuts with Command reach the window here before the main menu sees them.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if keyHandler?(event) == true { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, keyHandler?(event) == true { return }
+        super.sendEvent(event)
+    }
+
+    // Escape is the key handler's; without this the panel would beep.
+    override func cancelOperation(_ sender: Any?) {}
+}
+
+/// An empty view that holds keyboard focus when the panel appears. Without
+/// it the web view becomes first responder through the key-view loop and
+/// WebKit puts the caret into the page's first text field on its own.
+final class FocusSink: NSView {
+    override var acceptsFirstResponder: Bool { true }
+}
+
+/// Shows, sizes and hides the panel and swaps its content.
+final class PanelController: NSObject, NSWindowDelegate {
+    let panel = ShellPanel()
+    /// Called when the panel stopped being the key window while shown (the user clicked elsewhere).
+    var onResignKey: () -> Void = {}
+    /// Called with the new size when the user finished resizing the panel by dragging.
+    var onUserResize: (CGSize) -> Void = { _ in }
+
+    private let material = NSVisualEffectView()
+    private let sink = FocusSink(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
+    private var content: NSView?
+    /// Gets keyboard focus whenever the content is set or the panel shown; nil means `sink`.
+    private var focus: NSView?
+    /// Hidden on purpose while a screenshot is taken or text is written back;
+    /// showing it again keeps its place.
+    private var suspended = false
+
+    override init() {
+        super.init()
+        material.material = .popover
+        material.blendingMode = .behindWindow
+        // A non-activating panel's window is rarely "active"; following that would always look inactive.
+        material.state = .active
+        material.frame = NSRect(origin: .zero, size: panel.frame.size)
+        material.addSubview(sink)
+        panel.contentView = material
+        panel.initialFirstResponder = sink
+        panel.delegate = self
+    }
+
+    var isShown: Bool { panel.isVisible }
+
+    /// Puts `view` into the panel at `size`, keeping the panel's top-left
+    /// corner, and gives keyboard focus to `focus`, a view inside it (default:
+    /// none). `resizable`: whether the user can drag the panel's edges.
+    func setContent(_ view: NSView, size: CGSize, resizable: Bool, focus: NSView? = nil) {
+        if resizable {
+            panel.styleMask.insert(.resizable)
+            panel.minSize = PanelGeometry.minResultSize
+        } else {
+            panel.styleMask.remove(.resizable)
+        }
+        panel.hideWindowButtons()
+        if content !== view {
+            content?.removeFromSuperview()
+            view.frame = material.bounds
+            view.autoresizingMask = [.width, .height]
+            material.addSubview(view, positioned: .below, relativeTo: sink)
+            content = view
+        }
+        setSize(size)
+        // A SwiftUI view builds its AppKit views on layout; `focus` must be in the window first.
+        view.layoutSubtreeIfNeeded()
+        self.focus = focus
+        panel.makeFirstResponder(focus ?? sink)
+    }
+
+    func setSize(_ size: CGSize) {
+        guard abs(panel.frame.height - size.height) >= 1 || abs(panel.frame.width - size.width) >= 1 else { return }
+        let visible = (panel.screen ?? Self.mouseScreen)?.visibleFrame ?? panel.frame
+        panel.setFrame(PanelGeometry.resized(panel.frame, to: size, visible: visible), display: true)
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        onUserResize(panel.frame.size)
+    }
+
+    /// The visible frame of the screen the panel is on, or of the mouse's.
+    var visibleFrame: CGRect { (panel.screen ?? Self.mouseScreen)?.visibleFrame ?? .zero }
+
+    /// Shows the panel near the mouse (or where it was, after `suspend`) and
+    /// makes it key without activating the app.
+    func show() {
+        if !suspended, let screen = Self.mouseScreen {
+            panel.setFrameOrigin(PanelGeometry.origin(near: NSEvent.mouseLocation, size: panel.frame.size, visible: screen.visibleFrame))
+        }
+        suspended = false
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        panel.makeFirstResponder(focus ?? sink)
+    }
+
+    /// Hides the panel. No activation: the app the user was in stays in front.
+    func hide() {
+        suspended = false
+        panel.orderOut(nil)
+    }
+
+    /// Hides the panel for a moment; `show` brings it back in the same place.
+    func suspend() {
+        suspended = true
+        panel.orderOut(nil)
+    }
+
+    /// Shows `alert` as a sheet on the panel. The sheet takes the keyboard
+    /// while it is up, which must not close the panel; afterwards the panel
+    /// gets it back.
+    func ask(_ alert: NSAlert, completion: @escaping (NSApplication.ModalResponse) -> Void) {
+        alert.beginSheetModal(for: panel) { [weak self] response in
+            if let self, self.panel.isVisible { self.panel.makeKey() }
+            completion(response)
+        }
+    }
+
+    /// Closes the panel when the keyboard went to another app. A window of
+    /// this app taking it does not count: the alert sheet, or the input-source
+    /// indicator the system shows when the text field gets focus (a window of
+    /// this process, seen on macOS 27). Checked a moment later, once the new
+    /// key window is known.
+    func windowDidResignKey(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.panel.isVisible, !self.suspended, !self.panel.isKeyWindow, NSApp.keyWindow == nil else { return }
+            self.onResignKey()
+        }
+    }
+
+    private static var mouseScreen: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+    }
+}

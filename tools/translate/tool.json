@@ -1,0 +1,172 @@
+{
+  "api": 0,
+  "id": "translate",
+  "name": {
+    "en": "Translate",
+    "zh-Hans": "翻译"
+  },
+  "version": "0.1.0",
+  "description": {
+    "en": "Translates selected text or a screenshot into your language; single words get a short dictionary entry.",
+    "zh-Hans": "把选中的文字或截图翻译成你的语言；单个词给出简短的词典释义。"
+  },
+  "icon": {
+    "symbol": "character.bubble",
+    "color": "blue"
+  },
+  "input": [
+    "text"
+  ],
+  "params": {
+    "primaryLanguage": {
+      "type": "enum",
+      "label": {
+        "en": "First language",
+        "zh-Hans": "第一语言"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Same as the system",
+            "zh-Hans": "跟随系统"
+          }
+        },
+        {
+          "value": "zh-Hans",
+          "label": "简体中文"
+        },
+        {
+          "value": "en",
+          "label": "English"
+        }
+      ]
+    },
+    "secondaryLanguage": {
+      "type": "enum",
+      "label": {
+        "en": "Second language",
+        "zh-Hans": "第二语言"
+      },
+      "default": "en",
+      "options": [
+        {
+          "value": "zh-Hans",
+          "label": "简体中文"
+        },
+        {
+          "value": "en",
+          "label": "English"
+        }
+      ]
+    },
+    "target": {
+      "type": "enum",
+      "label": {
+        "en": "Target language",
+        "zh-Hans": "目标语言"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic",
+            "zh-Hans": "自动"
+          }
+        },
+        {
+          "value": "zh-Hans",
+          "label": "简体中文"
+        },
+        {
+          "value": "en",
+          "label": "English"
+        }
+      ]
+    },
+    "removeLineBreaks": {
+      "type": "boolean",
+      "label": {
+        "en": "Join lines broken by layout",
+        "zh-Hans": "合并排版造成的断行"
+      },
+      "default": true
+    }
+  },
+  "steps": [
+    {
+      "id": "normalize",
+      "use": "core/normalize-text",
+      "with": {
+        "text": "$input.text",
+        "removeLineBreaks": "$params.removeLineBreaks",
+        "stripCommentMarkers": true,
+        "splitIdentifiers": true
+      }
+    },
+    {
+      "id": "detect",
+      "use": "core/detect-language",
+      "with": {
+        "text": "$steps.normalize.text"
+      }
+    },
+    {
+      "id": "target",
+      "use": "core/pick-target-language",
+      "with": {
+        "source": "$steps.detect.language",
+        "target": "$params.target",
+        "primary": "$params.primaryLanguage",
+        "secondary": "$params.secondaryLanguage"
+      }
+    },
+    {
+      "id": "prompt",
+      "use": "./steps/build-prompt.js",
+      "with": {
+        "text": "$steps.normalize.text",
+        "sourceLanguage": "$steps.detect.language",
+        "targetLanguage": "$steps.target.target",
+        "kind": "$steps.detect.kind",
+        "translateSystemFile": "prompts/translate.system.md",
+        "translateUserFile": "prompts/translate.user.md",
+        "dictionarySystemFile": "prompts/dictionary.system.md",
+        "dictionaryUserFile": "prompts/dictionary.user.md",
+        "polishSystemFile": "prompts/polish.system.md",
+        "polishUserFile": "prompts/polish.user.md",
+        "screenshotSystemFile": "prompts/screenshot.system.md",
+        "screenshotUserFile": "prompts/screenshot.user.md"
+      }
+    },
+    {
+      "id": "translate",
+      "use": "core/llm",
+      "with": {
+        "system": "$steps.prompt.system",
+        "prompt": "$steps.prompt.prompt",
+        "vars": "$steps.prompt.vars",
+        "image": "$steps.prompt.image",
+        "temperature": "$steps.prompt.temperature"
+      }
+    }
+  ],
+  "view": {
+    "use": "./view/index.html",
+    "with": {
+      "source": "$steps.normalize.text",
+      "translation": "$steps.translate.text",
+      "reasoning": "$steps.translate.reasoning",
+      "sourceLanguage": "$steps.detect.language",
+      "targetLanguage": "$steps.target.target",
+      "kind": "$steps.detect.kind"
+    }
+  },
+  "actions": [
+    "copy",
+    "replace-selection",
+    "close"
+  ]
+}

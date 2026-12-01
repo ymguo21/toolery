@@ -1,0 +1,157 @@
+import AppContracts
+import AppKit
+import TooleryCore
+import WebKit
+
+/// The page takes the first click even when the panel is not key, so a click
+/// into the result acts at once instead of only focusing the panel.
+final class ViewWebView: WKWebView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// `CoreHost`'s side of one result page. Called on the core queue; everything
+/// that touches the interface hops to the main thread.
+final class WebViewChannel: ViewChannel {
+    weak var owner: ResultController?
+
+    func deliver(_ messageJSON: String) {
+        // Parsed here, off the main thread: the toolbar shows the parameter values of each snapshot.
+        let params = (try? JSONValue.parse(messageJSON))?["snapshot"]?["state"]?["params"]?.objectValue
+        DispatchQueue.main.async { [weak owner] in owner?.deliver(messageJSON, params: params) }
+    }
+
+    func toolbarChanged(_ toolbarJSON: String) {
+        guard let spec = ToolbarSpec.parse(toolbarJSON) else { return }
+        DispatchQueue.main.async { [weak owner] in owner?.toolbarChanged(spec) }
+    }
+
+    func resized(_ height: Double) {
+        DispatchQueue.main.async { [weak owner] in owner?.onHeight(CGFloat(height)) }
+    }
+}
+
+/// One session's result: the native toolbar on top of a transparent web view
+/// that shows the tool's view over the panel's material.
+final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    let session: String
+    let tool: ToolSummary
+    let view = NSView()
+    let channel = WebViewChannel()
+    /// The commands the view declared last, for the shell's shortcut handling.
+    private(set) var commands: [ToolbarCommand] = []
+    var onHeight: (CGFloat) -> Void = { _ in }
+
+    private let core: CoreHost
+    private let toolbar: ToolbarView
+    private let webView: ViewWebView
+    private let fields: [String: ParamField]
+    /// The page's own address; nothing else may load in the panel.
+    private var page: URL?
+
+    init(session: String, tool: ToolSummary, core: CoreHost, schemeHandler: ViewSchemeHandler, networkBlock: WKContentRuleList?, locale: String, onPin: @escaping (Bool) -> Void) {
+        self.session = session
+        self.tool = tool
+        self.core = core
+        let strings = Strings(locale: locale)
+        let toolTitle = localizedText(tool.name, locale: locale) ?? tool.displayName
+        toolbar = ToolbarView(strings: strings, toolTitle: toolTitle, badge: ToolBadge(tool))
+        fields = Dictionary(uniqueKeysWithValues: tool.params.compactMap { name, spec in
+            ParamField.parse(name: name, spec: spec, locale: locale).map { (name, $0) }
+        })
+
+        let configuration = WKWebViewConfiguration()
+        // Nothing of the views is kept on disk.
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.setURLSchemeHandler(schemeHandler, forURLScheme: ViewFiles.scheme)
+        if let networkBlock { configuration.userContentController.add(networkBlock) }
+        webView = ViewWebView(frame: .zero, configuration: configuration)
+        super.init()
+
+        channel.owner = self
+        configuration.userContentController.add(self, name: "toolery")
+        webView.navigationDelegate = self
+        // A transparent page over the panel's material. `drawsBackground` is
+        // not public API on macOS; through key-value coding it is the one
+        // setting that makes the page transparent on a panel.
+        if webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) || webView.responds(to: NSSelectorFromString("setDrawsBackground:")) {
+            webView.setValue(false, forKey: "drawsBackground")
+        }
+
+        let width = PanelGeometry.defaultResultSize.width
+        let height = PanelGeometry.defaultResultSize.height
+        view.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        toolbar.frame = NSRect(x: 0, y: height - PanelGeometry.toolbarHeight, width: width, height: PanelGeometry.toolbarHeight)
+        toolbar.autoresizingMask = [.width, .minYMargin]
+        webView.frame = NSRect(x: 0, y: 0, width: width, height: height - PanelGeometry.toolbarHeight)
+        webView.autoresizingMask = [.width, .height]
+        view.addSubview(webView)
+        view.addSubview(toolbar)
+
+        toolbar.onPin = onPin
+        toolbar.onCommand = { [weak self] id in
+            guard let self else { return }
+            self.core.command(session: self.session, id: id)
+        }
+        toolbar.onParam = { [weak self] name, value in
+            guard let self else { return }
+            do {
+                _ = try self.core.rerun(session: self.session, params: [name: value])
+            } catch {
+                NSLog("Toolery: rerun with \(name) failed: \(error)")
+            }
+        }
+    }
+
+    func load(_ url: URL) {
+        page = url
+        webView.load(URLRequest(url: url))
+    }
+
+    /// Whether keyboard focus is inside the page; the page then handles keys itself.
+    func pageHasFocus(_ responder: NSResponder?) -> Bool {
+        guard let view = responder as? NSView else { return false }
+        return view.isDescendant(of: webView)
+    }
+
+    /// Stops the page and lets go of it. The session itself is closed by the shell.
+    func teardown() {
+        channel.owner = nil
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "toolery")
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        view.removeFromSuperview()
+    }
+
+    // MARK: - Core to page
+
+    fileprivate func deliver(_ json: String, params: [String: JSONValue]?) {
+        // JSON text is a JavaScript expression; "; true" keeps the result a type evaluateJavaScript can return.
+        webView.evaluateJavaScript("window.__tooleryReceive(\(json)); true") { _, error in
+            if let error { NSLog("Toolery: a message did not reach the view: \(error)") }
+        }
+        if let params { toolbar.setValues(params) }
+    }
+
+    fileprivate func toolbarChanged(_ spec: ToolbarSpec) {
+        commands = spec.commands
+        toolbar.update(spec, fields: fields)
+    }
+
+    // MARK: - Page to core
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard JSONSerialization.isValidJSONObject(message.body),
+              let data = try? JSONSerialization.data(withJSONObject: message.body) else { return }
+        core.viewMessage(session: session, json: String(decoding: data, as: UTF8.self))
+    }
+
+    // MARK: - Navigation
+
+    /// Only pages of the view's own origin load; links never navigate the
+    /// panel (a view opens them through "open-url").
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let url = action.request.url
+        let ownOrigin = url?.scheme == ViewFiles.scheme && url?.host != nil && url?.host == page?.host
+        decisionHandler(ownOrigin && action.navigationType != .linkActivated ? .allow : .cancel)
+    }
+}

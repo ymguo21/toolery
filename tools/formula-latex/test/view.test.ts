@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { harness, key, snapshot, tick } from "@toolery/view-kit/testing";
+import { draftLatex, startLatexPreviewView } from "../view/app.ts";
+
+/** A command button of the default toolbar. */
+const cmd = (id: string): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>(`button[data-command="${id}"]`);
+const cmdLabel = (id: string): string | null | undefined => cmd(id)?.querySelector(".tb-cmd-label")?.textContent;
+
+let stop: (() => void) | null = null;
+let root: HTMLElement;
+
+function mount(start: (root: HTMLElement, view: ReturnType<typeof harness>["view"]) => () => void) {
+  root = document.createElement("div");
+  document.body.appendChild(root);
+  const h = harness();
+  stop = start(root, h.view);
+  return h;
+}
+
+afterEach(() => {
+  stop?.();
+  stop = null;
+  root?.remove();
+  vi.useRealTimers();
+});
+
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+describe("the LaTeX preview view", () => {
+  it("shows preview and source, copies from the source card and format menu, and keeps shortcuts", async () => {
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ props: { latex: "\\frac{a}{b}", image: null } }));
+    expect(root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!.value).toBe("\\frac{a}{b}");
+    expect(root.querySelector(".tb-preview .katex-display")).not.toBeNull();
+    expect(root.querySelector(".tb-preview [data-tb-style]")).toBeNull();
+    // Copy buttons are in the source card, not the toolbar.
+    expect(cmd("copy-plain")).toBeNull();
+    root.querySelector<HTMLButtonElement>(".tb-copy-latex")!.click();
+    root.querySelector<HTMLButtonElement>(".tb-split-caret")!.click();
+    root.querySelector<HTMLButtonElement>('[data-copy-form="inline"]')!.click();
+    root.querySelector<HTMLButtonElement>(".tb-split-caret")!.click();
+    root.querySelector<HTMLButtonElement>('[data-copy-form="display"]')!.click();
+    expect(h.actions("copy").map((m) => m.payload.text)).toEqual(["\\frac{a}{b}", "$\\frac{a}{b}$", "$$\n\\frac{a}{b}\n$$"]);
+    key("i", { mod: true, shift: true });
+    expect(h.actions("copy")).toHaveLength(4);
+  });
+
+  it("re-renders immediately on Enter and explains errors without blanking the preview", () => {
+    vi.useFakeTimers();
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ props: { latex: "x^2", image: null }, locale: "zh-Hans" }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "\\frac{1}{";
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(200);
+    const error = root.querySelector<HTMLElement>(".tb-preview-error")!;
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toMatch(/^公式无法渲染：/);
+    const preview = root.querySelector<HTMLElement>(".tb-preview")!;
+    expect(preview.classList.contains("tb-stale")).toBe(true);
+    expect(preview.querySelector(".katex")).not.toBeNull();
+    input.value = "\\sqrt{2}";
+    input.dispatchEvent(new Event("input"));
+    // Enter renders right away without waiting for debounce.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(error.hidden).toBe(true);
+    expect(preview.querySelector("annotation")?.textContent).toBe("\\sqrt{2}");
+    h.push(snapshot({ props: { latex: "y", image: null } }));
+    expect(input.value).toBe("\\sqrt{2}");
+  });
+
+  it("shows an error message even when nothing rendered before", () => {
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ props: { latex: "\\undefinedthing", image: null } }));
+    expect(root.querySelector<HTMLElement>(".tb-preview-error")?.hidden).toBe(false);
+    expect(root.querySelector(".tb-preview .tb-math-error")?.textContent).toBe("\\undefinedthing");
+  });
+
+  it("previews the streaming draft quietly and read-only", () => {
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ status: "running", props: { latex: null, image: null, draft: "```latex\n\\frac{1}{" } }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe("\\frac{1}{");
+    expect(root.querySelector<HTMLElement>(".tb-preview-error")?.hidden).toBe(true);
+    expect(root.querySelector(".tb-preview")?.classList.contains("tb-pending")).toBe(true);
+    h.push(snapshot({ status: "running", props: { latex: null, image: null, draft: "```latex\n\\frac{1}{2}\n```" } }));
+    expect(root.querySelector(".tb-preview .katex")).not.toBeNull();
+    expect(root.querySelector(".tb-preview")?.classList.contains("tb-pending")).toBe(false);
+    h.push(snapshot({ status: "done", props: { latex: "\\frac{1}{2}", image: null, draft: "x" } }));
+    expect(input.readOnly).toBe(false);
+  });
+
+  it("asks the host for the screenshot and toggles it from the toolbar", async () => {
+    const h = mount(startLatexPreviewView);
+    const image = { id: "img-1", mime: "image/png", width: 10, height: 10 };
+    h.push(snapshot({ props: { latex: "x", image } }));
+    const request = h.sent.find((m) => m.type === "image");
+    expect(request).toMatchObject({ type: "image", image, maxEdge: 800 });
+    h.answer("image", { url: PNG });
+    await tick();
+    const block = root.querySelector<HTMLElement>(".tb-source-image")!;
+    expect(block.hidden).toBe(true);
+    expect(block.querySelector("img")?.getAttribute("src")).toBe(PNG);
+    cmd("toggle-image")!.click();
+    expect(block.hidden).toBe(false);
+    cmd("toggle-image")!.click();
+    expect(block.hidden).toBe(true);
+    h.push(snapshot({ props: { latex: "x", image } }));
+    expect(h.sent.filter((m) => m.type === "image")).toHaveLength(1);
+  });
+
+  it("switches layout with the panel width and closes on Escape", () => {
+    vi.stubGlobal("innerWidth", 800);
+    const h = mount(startLatexPreviewView);
+    expect(root.querySelector<HTMLElement>(".tb-latex-view")?.dataset.layout).toBe("wide");
+    vi.stubGlobal("innerWidth", 400);
+    window.dispatchEvent(new Event("resize"));
+    expect(root.querySelector<HTMLElement>(".tb-latex-view")?.dataset.layout).toBe("stacked");
+    vi.unstubAllGlobals();
+    h.push(snapshot({ props: { latex: "x" } }));
+    key("Escape");
+    expect(h.actions("close")).toHaveLength(1);
+  });
+
+  it("extracts a rough draft from streaming output", () => {
+    expect(draftLatex("$$x^2$$")).toBe("x^2");
+    expect(draftLatex("```latex\n\\alpha\n```")).toBe("\\alpha");
+    expect(draftLatex("\\[ a \\]")).toBe("a");
+    expect(draftLatex("```\n\\beta")).toBe("\\beta");
+  });
+});
+
+describe("command declarations", () => {
+  type Declared = { id: string; enabled?: boolean; primary?: boolean; group?: string; icon?: string; shortcut?: object; toolbar?: boolean };
+  const declared = (h: ReturnType<typeof harness>): Declared[] => (h.commands()?.commands ?? []) as Declared[];
+  const ids = (h: ReturnType<typeof harness>): string[] => declared(h).map((c) => c.id);
+  const find = (h: ReturnType<typeof harness>, id: string): Declared | undefined => declared(h).find((c) => c.id === id);
+  const toolbar = (): HTMLElement => root.querySelector<HTMLElement>(".tb-commandbar")!;
+
+  it("keeps copy shortcuts off the toolbar and shows no retry command", () => {
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ status: "running", props: { latex: null, draft: "" } }));
+    expect(ids(h)).toEqual(["cancel", "copy-plain", "copy-inline", "copy-display", "close"]);
+    expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["cancel"]);
+    expect(declared(h).filter((c) => c.enabled === false).map((c) => c.id)).toEqual(["copy-plain", "copy-inline", "copy-display"]);
+    h.push(snapshot({ props: { latex: "x^2" } }));
+    expect(ids(h)).toEqual(["copy-plain", "copy-inline", "copy-display", "close"]);
+    expect(declared(h).filter((c) => c.toolbar !== false)).toEqual([]);
+    expect(find(h, "copy-display")).toMatchObject({ group: "copy", shortcut: { key: "d", mod: true, shift: true } });
+    h.command("copy-display");
+    expect(h.actions("copy")[0]!.payload).toEqual({ text: "$$\nx^2\n$$" });
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+    expect(find(h, "copy-plain")?.enabled).toBe(false);
+  });
+});
