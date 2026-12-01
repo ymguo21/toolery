@@ -1,36 +1,158 @@
+<div align="center">
+
+<img src="apps/macos/Assets/AppIcon.svg" width="112" alt="Toolery icon">
+
 # Toolery
 
-[简体中文](README.zh-CN.md)
+**Build your own AI tools for the Mac. Share them with everyone.**
 
-Toolery is a macOS menu-bar app that runs small AI tools on the text you select or the screenshot you take. Every tool is the same kind of pipeline:
+Toolery is an open platform for small AI tools on macOS.<br>
+Every tool is one pipeline, **input → AI → rendered result**, packed into a folder that anyone can write, install and share.
 
-    input (selected text, a screenshot, or typed text)  →  AI  →  rendered result
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey.svg)](#download)
+[![Release](https://img.shields.io/github/v/release/ymguo21/toolery?include_prereleases)](https://github.com/ymguo21/toolery/releases)
 
-You press a tool's hotkey, or pick the tool from a panel that opens next to the pointer; the result appears in that panel, where you can copy it or write it back over your selection. The AI is yours: you set up one or more providers (any OpenAI-compatible API, Anthropic or Gemini, with your own key) and choose which one each tool uses. Keys stay in the app; tools never see them.
+[简体中文](README.zh-CN.md) · [Build a tool](#build-a-tool-in-five-minutes) · [Share it](#share-it) · [Community tools](docs/community-tools.md) · [Download](#download) · [Docs](#documentation)
 
-A tool is a folder. The smallest one is a `tool.json` file and a prompt; larger ones add steps in TypeScript or JavaScript and a view of their own. Anyone can write a tool and share it.
+</div>
 
-## Bundled tools
+<p align="center"><img src="docs/images/how-it-works.jpg" width="860" alt="Every Toolery tool is a pipeline: input from your Mac, your own AI, and a rendered result next to the pointer. Tools are folders that people write and share."></p>
 
-- **Translate** (`tools/translate`): translates selected text or a screenshot into your language; a single word or short phrase gets a short dictionary entry. You can edit the source and translate again.
-- **Grammar review** (`tools/grammar-review`): corrects grammar, spelling and punctuation, then shows each change inline to accept or reject, with an explanation on request, before writing the result back.
-- **Formula to LaTeX** (`tools/formula-latex`): turns a screenshot of a formula into LaTeX source, or renders LaTeX you select or type, with a live preview.
+Everyone has small jobs they keep pasting into a chatbot: summarize this, polish that, explain this error, turn this table into Markdown, this citation into BibTeX. Each of them deserves to be a tool, one hotkey away, in every app on your Mac.
 
-They are ordinary tools, loaded the same way as tools you install, and the larger examples for tool authors.
+Toolery doesn't try to guess which tools you need. It gives you the machinery to build exactly the ones you want, and a place to share them so others don't have to build them again.
+
+## Every tool is a pipeline
+
+```
+   input            →            AI            →          rendered result
+selected text,           your own provider,            Markdown, math, code,
+a screenshot,            chosen per tool               tracked changes, or a
+or typed text            by the user                   view you design
+```
+
+- **Input.** Text you select in any app, text typed into the panel, or a region you screenshot. A text tool gets screenshots for free: Toolery runs OCR first and can pass the image along too.
+- **AI.** Any OpenAI-compatible API, Anthropic or Gemini, including local models through Ollama. The user picks the provider and model for each tool. A tool never sees an API key.
+- **Rendered result.** Streamed into a panel that opens next to the pointer. The result can be Markdown with math and code, a tracked-changes review, or an HTML view of your own. One click copies it or writes it back over the selection.
+
+Toolery takes care of the rest of the pipeline: hotkeys, reading the selection, screenshots, the panel, streaming, provider adapters and sandboxing. All you bring is the idea.
+
+## A tool is a folder
+
+The smallest tool contains no code at all, only a manifest and two prompts:
+
+```
+summarize/
+├── tool.json        what the tool takes, the steps it runs, how it shows the result
+└── prompts/
+    ├── system.md    what the AI should do
+    └── user.md      where the user's text goes
+```
+
+```json
+{
+  "api": 0,
+  "id": "summarize",
+  "name": "Summarize",
+  "version": "0.1.0",
+  "input": ["text"],
+  "steps": [
+    {
+      "id": "answer",
+      "use": "core/llm",
+      "with": {
+        "systemFile": "prompts/system.md",
+        "promptFile": "prompts/user.md",
+        "vars": { "text": "$input.text" }
+      }
+    }
+  ],
+  "view": { "use": "core/markdown", "with": { "text": "$steps.answer.text" } },
+  "actions": ["copy", "close"]
+}
+```
+
+When you need more, the same folder grows with you:
+
+| Add | What you get | See it in |
+|---|---|---|
+| **Parameters** | Options users set in Settings or right in the panel's toolbar | Translate's target language |
+| **Images** | Screenshots sent straight to a vision model | Formula → LaTeX |
+| **Steps of your own** | TypeScript or JavaScript between, before or after AI calls | Translate's prompt picker |
+| **Events** | Follow-up AI calls triggered from the view | Grammar review's "Explain" |
+| **A view of your own** | Any HTML page, rendered in the panel | Translate, Formula → LaTeX |
+
+## Build a tool in five minutes
+
+You don't need a Mac or an API key to start.
+
+```sh
+git clone https://github.com/ymguo21/toolery.git && cd toolery
+npm install && npm run build:views
+npm run toolery -- new summarize --dir my-tools
+npm run dev
+```
+
+Open <http://127.0.0.1:5317/>, select some text on the page and press **Summarize**. The development host runs the same core the app does and shows every pipeline step, every AI request and a log. Until you add a key, a fake AI answers, so you can work on the tool right away.
+
+When the tool is ready, open Toolery's main window, click **+** under the tool list and choose the folder. It now has a hotkey and works in every app.
+
+→ [Creating tools](docs/creating-tools.md) walks through every level, from a prompt to a custom view.
+
+## Share it
+
+A tool is just a folder, so sharing it is easy:
+
+1. Put the folder in its own repository. Run `toolery check` and, if it has TypeScript, `toolery build`.
+2. Others download it and choose **Install Tool…** in Toolery.
+3. Open a pull request that adds one line to **[Community tools](docs/community-tools.md)** so people can find it.
+
+The community list is empty for now, so your tool could be the first one on it. A few ideas waiting for an author: explain a code snippet, turn a table screenshot into Markdown, reformat a citation as BibTeX, rewrite an email in a different tone, define a term the way a textbook would.
+
+### Safe to install
+
+Other people's tools run with narrow, enforced limits ([full model](SECURITY.md)):
+
+- **No network.** Steps and views can't reach the internet. A tool's only way out is the AI provider *you* chose for it.
+- **No keys.** API keys never enter JavaScript. The app attaches a key only after the request has left JavaScript, and only for the provider's own address.
+- **No files** outside the tool's own folder.
+- **No surprises.** A tool can perform only the actions its manifest declares, and the install dialog lists them.
+
+## The bundled tools are examples
+
+Toolery ships with three tools. They have no special privileges: they load exactly the way your tools do, with the same limits, and each one shows a different way to build a tool.
+
+| Tool | What it does | What it shows you |
+|---|---|---|
+| 🌐 **Translate** | Translates text or a screenshot, with dictionary entries for single words | Chaining core steps, a TypeScript step, a custom view with a toolbar parameter |
+| ✅ **Grammar review** | Fixes grammar, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view and events for follow-up "Explain" calls, all without code |
+| ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX |
+
+You can copy any of them, give the copy a new `id`, and change it however you like.
+
+## Made for the Mac
+
+- **A native menu-bar app** written in Swift. Universal build for Apple Silicon and Intel, macOS 13 and later.
+- **Works in every app** where you can select text, from Safari, Mail and Notes to Preview and your editor. Screenshots cover everything else, with on-device OCR.
+- **A panel next to your pointer** with a native toolbar. Press Esc to close it.
+- **Your AI, your bill, your data.** No account, no subscription, no Toolery server in between. Requests go straight from your Mac to your provider.
 
 ## Download
 
-Prebuilt universal macOS builds (macOS 13+, Apple Silicon and Intel) are attached to [GitHub Releases](https://github.com/ymguo21/toolery/releases), and every push to `main` also uploads a build artifact in [GitHub Actions](https://github.com/ymguo21/toolery/actions).
+Prebuilt universal builds are on [GitHub Releases](https://github.com/ymguo21/toolery/releases). Every push to `main` also uploads a build to [GitHub Actions](https://github.com/ymguo21/toolery/actions).
 
-Prebuilt apps are **ad-hoc signed** (not notarized). After unzipping and moving `Toolery.app` to `/Applications`, clear the quarantine attribute before opening it the first time:
+The prebuilt app is **ad-hoc signed**, not notarized. After moving `Toolery.app` to `/Applications`, clear the quarantine attribute before the first launch:
 
 ```sh
 xattr -cr /Applications/Toolery.app
 ```
 
-## Build and run from source
+On first launch, Toolery opens its main window so you can add an AI provider, turn tools on and set their hotkeys. It needs two permissions in System Settings → Privacy & Security: **Accessibility**, to read the selection and write results back, and **Screen Recording**, for screenshots.
 
-You need macOS 13 or later, Xcode 16 or later, and Node.js 22.18 or later.
+## Build from source
+
+You need macOS 13+, Xcode 16+ and Node.js 22.18+.
 
 ```sh
 git clone https://github.com/ymguo21/toolery.git
@@ -42,50 +164,33 @@ cd apps/macos
 open build/Toolery.app
 ```
 
-Toolery appears in the menu bar. As long as no AI provider is set up, it opens its main window at start; there you add a provider, enable tools and set their hotkeys. It needs two permissions, granted in System Settings → Privacy & Security: Accessibility, to read the selected text and write results back, and Screen Recording, for screenshots.
+`build-app.sh` signs the app ad hoc, so macOS asks for the permissions again after every rebuild. To keep them, sign with an identity from your keychain: `TOOLERY_CODESIGN_IDENTITY="<identity name>" ./scripts/build-app.sh`. [apps/macos/README.md](apps/macos/README.md) covers the app's internals, its tests and the `toolery-run` command line tool.
 
-`build-app.sh` signs the app ad hoc, so macOS asks for the permissions again after every rebuild. To keep them, sign with an identity from your keychain: `TOOLERY_CODESIGN_IDENTITY="<identity name>" ./scripts/build-app.sh`. [apps/macos/README.md](apps/macos/README.md) covers the app's internals, tests and the `toolery-run` command line tool.
-
-Without a Mac, or while writing a tool, the development host runs the same core in Node with a browser page standing in for the app:
-
-```sh
-npm run build:views
-npm run dev
-```
-
-Then open <http://127.0.0.1:5317/>.
-
-## Make your first tool
-
-```sh
-npm run toolery -- new summarize --dir my-tools
-```
-
-This creates `my-tools/summarize/` with a `tool.json` that sends the text to the AI and shows the answer as Markdown, and two prompt files to edit. Start the development host (`npm run dev`), select some text on its page and press **Summarize**; without an API key a fake AI answers, so you can try the tool right away. To use it in the app, open the main window (**Settings…** in the menu bar menu), click **+** under the list on the Tools page (**Install Tool…**) and choose the folder.
-
-[Creating tools](docs/creating-tools.md) continues from here: parameters, screenshots, steps of your own, events, review views, building and sharing.
-
-## Repository
+## How it's built
 
 | Path | Contents |
 |---|---|
-| `packages/` | The core: the contracts (`protocol`), the pipeline runtime (`runtime`), the AI provider adapters (`gateway`), the core steps (`steps-text`, `steps-diff`), the view libraries and core views (`view-bridge`, `view-kit`), the script the app runs (`core`) and the `toolery` command (`cli`). |
-| `tools/` | The three bundled tools. |
-| `apps/macos/` | The macOS app (Swift). |
-| `apps/dev-host/` | The development host. |
+| `packages/` | The core: contracts (`protocol`), pipeline runtime (`runtime`), AI provider adapters (`gateway`), core steps (`steps-text`, `steps-diff`), view libraries and core views (`view-bridge`, `view-kit`), the script the app runs (`core`) and the `toolery` command (`cli`). |
+| `tools/` | The three bundled example tools. |
+| `apps/macos/` | The macOS app, in Swift. |
+| `apps/dev-host/` | The development host: the same core in Node, with a browser page standing in for the app. |
 | `docs/` | Documentation. |
+
+[Architecture](docs/architecture.md) follows a run from the hotkey to the rendered result.
 
 ## Status
 
-The tool format is at api version 0: it may change in incompatible ways before 1.0, and tools will need updating when it does. The app runs on macOS only.
+Toolery is young, and that's a good time to shape it. The tool format is at API version 0 and may change in incompatible ways before 1.0. Tools will need updating when it does. The app runs on macOS only.
+
+New tools, feedback, bug reports and pull requests are all welcome. See [Contributing](CONTRIBUTING.md).
 
 ## Documentation
 
 - [Creating tools](docs/creating-tools.md): the guide for tool authors
 - [Tool reference](docs/tool-reference.md): the manifest, references, core steps and views, the step API
 - [Views](docs/views.md): writing a tool's own view
-- [Architecture](docs/architecture.md): how the core and the app fit together
 - [Community tools](docs/community-tools.md): tools by other authors, and how to list yours
+- [Architecture](docs/architecture.md): how the core and the app fit together
 - [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License

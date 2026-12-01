@@ -1,36 +1,158 @@
+<div align="center">
+
+<img src="apps/macos/Assets/AppIcon.svg" width="112" alt="Toolery 图标">
+
 # Toolery
 
-[English](README.md)
+**为 Mac 打造你自己的 AI 工具，再分享给所有人。**
 
-Toolery 是一个常驻 macOS 菜单栏的应用，用 AI 小工具处理你选中的文字或截下的图。每个工具都是同一种流水线：
+Toolery 是一个开放的 macOS AI 小工具平台。<br>
+每个工具都是一条流水线：**输入 → AI → 渲染好的结果**。它装在一个文件夹里，任何人都能写、能装、能分享。
 
-    输入（选中的文字、截图或手动输入的文字）  →  AI  →  渲染好的结果
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey.svg)](#下载使用)
+[![Release](https://img.shields.io/github/v/release/ymguo21/toolery?include_prereleases)](https://github.com/ymguo21/toolery/releases)
 
-按下某个工具的快捷键，或者在鼠标旁弹出的面板里挑一个工具，结果就显示在这个面板里，可以复制，也可以直接替换掉原来选中的文字。AI 由你自己提供：你可以配置一个或多个服务商（任何兼容 OpenAI 接口的服务、Anthropic 或 Gemini，用你自己的 API Key），再给每个工具指定用哪一个。Key 只保存在应用里，工具接触不到。
+[English](README.md) · [写一个工具](#五分钟写一个工具) · [分享出去](#分享出去) · [社区工具](docs/community-tools.md) · [下载](#下载使用) · [文档](#文档)
 
-一个工具就是一个文件夹。最简单的工具只有一个 `tool.json` 和一份提示词；复杂一些的可以加上用 TypeScript 或 JavaScript 写的步骤，以及自己的界面。任何人都可以写工具，并分享给别人。
+</div>
 
-## 自带的工具
+<p align="center"><img src="docs/images/how-it-works.jpg" width="860" alt="每个 Toolery 工具都是一条流水线：来自 Mac 的输入、你自己的 AI、出现在鼠标旁的渲染结果。工具就是文件夹，由大家编写和分享。"></p>
 
-- **翻译**（`tools/translate`）：把选中的文字或截图翻译成你的语言；单个词或短语给出简短的词典释义。可以修改原文后重新翻译。
-- **语法纠正**（`tools/grammar-review`）：纠正语法、拼写和标点，把每处修改标在原文里，逐条接受或拒绝，需要时可以让 AI 解释原因，最后写回原文。
-- **公式转 LaTeX**（`tools/formula-latex`）：把公式截图转成 LaTeX 源码，也可以直接渲染你选中或输入的 LaTeX，旁边实时预览。
+每个人手头都有几件总要粘进聊天框的小事：总结一下、润色一下、解释这个报错、把表格转成 Markdown、把参考文献转成 BibTeX……它们都值得变成一个工具，在 Mac 的任何应用里，一个快捷键就能调出来。
 
-它们和你自己安装的工具没有区别，加载方式完全相同，同时也是写工具时可以参考的完整示例。
+Toolery 不去猜你需要哪些工具。它给你一套造工具的机器，让你造出正好想要的那几个；再给你一个分享的地方，让别人不必重复造一遍。
+
+## 每个工具都是一条流水线
+
+```
+   输入              →             AI              →            渲染好的结果
+选中的文字、               你自己的服务商，                 Markdown、公式、代码、
+截图、                     由用户给每个工具                 修订模式的逐条审阅，
+或手动输入的文字           单独指定                         或你自己设计的界面
+```
+
+- **输入。** 任何应用里选中的文字、在面板里输入的文字，或者框选的一块截图。文字工具天然支持截图：Toolery 会先做 OCR，也可以把图片一并交给模型。
+- **AI。** 任何兼容 OpenAI 接口的服务、Anthropic 或 Gemini，也可以通过 Ollama 用本地模型。每个工具用哪个服务商、哪个模型，由用户决定。工具永远接触不到 API Key。
+- **渲染好的结果。** 结果实时流式显示在鼠标旁弹出的面板里，可以是带公式和代码的 Markdown、修订模式的逐条审阅，也可以是你自己写的 HTML 界面。点一下就能复制，或者直接替换掉选中的原文。
+
+流水线里的其他部分都由 Toolery 负责：快捷键、读取选区、截图、面板、流式输出、各家服务商的适配，以及沙盒隔离。你只需要带来想法。
+
+## 一个工具就是一个文件夹
+
+最简单的工具一行代码都不用写，只需要一个清单文件加两份提示词：
+
+```
+summarize/
+├── tool.json        工具接收什么输入、跑哪些步骤、怎么显示结果
+└── prompts/
+    ├── system.md    告诉 AI 要做什么
+    └── user.md      用户的文字放在这里
+```
+
+```json
+{
+  "api": 0,
+  "id": "summarize",
+  "name": "Summarize",
+  "version": "0.1.0",
+  "input": ["text"],
+  "steps": [
+    {
+      "id": "answer",
+      "use": "core/llm",
+      "with": {
+        "systemFile": "prompts/system.md",
+        "promptFile": "prompts/user.md",
+        "vars": { "text": "$input.text" }
+      }
+    }
+  ],
+  "view": { "use": "core/markdown", "with": { "text": "$steps.answer.text" } },
+  "actions": ["copy", "close"]
+}
+```
+
+需要更多能力时，同一个文件夹可以继续扩展：
+
+| 加上 | 你能得到 | 参考 |
+|---|---|---|
+| **参数** | 用户在设置里或面板工具栏上直接调整的选项 | 翻译的目标语言 |
+| **图片** | 把截图直接交给视觉模型 | 公式转 LaTeX |
+| **自己的步骤** | 在调用 AI 之前、之间或之后运行的 TypeScript / JavaScript | 翻译的提示词选择 |
+| **事件** | 从界面里触发后续的 AI 调用 | 语法纠正的“解释” |
+| **自己的界面** | 任意 HTML 页面，显示在面板里 | 翻译、公式转 LaTeX |
+
+## 五分钟写一个工具
+
+不需要 Mac，也不需要 API Key，就能开始。
+
+```sh
+git clone https://github.com/ymguo21/toolery.git && cd toolery
+npm install && npm run build:views
+npm run toolery -- new summarize --dir my-tools
+npm run dev
+```
+
+打开 <http://127.0.0.1:5317/>，在页面上选中一段文字，点 **Summarize**。开发宿主运行的是和应用相同的核心，每个流水线步骤、每一次 AI 请求和日志都看得见。没配置 Key 时，会由一个假的 AI 来回答，所以可以立刻开始调试。
+
+调好之后，打开 Toolery 主窗口，点工具列表下方的 **+**，选这个文件夹。它就有了自己的快捷键，在所有应用里都能用。
+
+→ [Creating tools](docs/creating-tools.md)（英文）会一级一级带你从一份提示词做到自定义界面。
+
+## 分享出去
+
+工具就是一个文件夹，分享起来很简单：
+
+1. 把文件夹放进它自己的仓库。运行 `toolery check`；如果用了 TypeScript，再运行 `toolery build`。
+2. 别人下载后，在 Toolery 里点“安装工具…”即可。
+3. 提一个 Pull Request，在 **[社区工具列表](docs/community-tools.md)** 里加一行，让更多人找到它。
+
+社区列表目前还是空的，你的工具可能就是第一个。这些点子还在等人来写：解释一段代码、把表格截图转成 Markdown、把参考文献整理成 BibTeX、换一种语气重写邮件、用教科书的方式解释一个术语。
+
+### 放心安装别人的工具
+
+别人写的工具运行时，受到严格且强制执行的限制（[完整的安全模型](SECURITY.md)）：
+
+- **没有网络。** 步骤和界面都连不上互联网，唯一的出口是*你*给它选的那个 AI 服务商。
+- **碰不到 Key。** API Key 从不进入 JavaScript。请求离开 JavaScript 之后，应用才附上 Key，而且只发往该服务商自己的地址。
+- **读不到别的文件**，只能读工具自己的文件夹。
+- **不会越权。** 工具只能执行清单里声明过的操作，安装时会全部列给你看。
+
+## 自带的工具只是示例
+
+Toolery 自带三个工具。它们没有任何特权：加载方式和你的工具完全相同，限制也一样，而且各自演示了一种不同的做法。
+
+| 工具 | 能做什么 | 能学到什么 |
+|---|---|---|
+| 🌐 **翻译** | 翻译文字或截图，单个词给出词典释义 | 串联核心步骤、TypeScript 步骤、带工具栏参数的自定义界面 |
+| ✅ **语法纠正** | 纠正语法，再像修订模式一样逐条接受或拒绝 | `core/diff-review` 界面，以及用事件触发“解释”，全程不写代码 |
+| ∑ **公式转 LaTeX** | 把公式截图转成 LaTeX，并实时预览 | 图片输入、视觉模型、用 KaTeX 渲染的自定义界面 |
+
+任何一个都可以复制一份，换个 `id`，然后随意改成你想要的样子。
+
+## 为 Mac 而生
+
+- **原生菜单栏应用**，用 Swift 编写。通用二进制，同时支持 Apple Silicon 与 Intel，macOS 13 及以上可用。
+- **在任何应用里都能用**：Safari、邮件、备忘录、预览、你的编辑器……只要能选中文字就行。选不中的就截图，OCR 在本机完成。
+- **鼠标旁的面板**，配原生工具栏，按 Esc 关闭。
+- **你的 AI、你的账单、你的数据。** 不用注册账号，没有订阅，中间也没有 Toolery 的服务器。请求直接从你的 Mac 发到你的服务商。
 
 ## 下载使用
 
-预编译的通用 macOS 安装包（macOS 13+，同时支持 Apple Silicon 与 Intel）可在 [GitHub Releases](https://github.com/ymguo21/toolery/releases) 下载；每次推送到 `main` 也会在 [GitHub Actions](https://github.com/ymguo21/toolery/actions) 自动构建并上传产物。
+预编译的通用安装包可在 [GitHub Releases](https://github.com/ymguo21/toolery/releases) 下载；每次推送到 `main` 也会在 [GitHub Actions](https://github.com/ymguo21/toolery/actions) 自动构建并上传。
 
-预编译版本使用**临时签名（ad-hoc）**，未经过 Apple 公证。解压并将 `Toolery.app` 移入 `/Applications` 后，首次打开前请先清除隔离属性：
+预编译版本使用**临时签名（ad-hoc）**，未经过 Apple 公证。将 `Toolery.app` 移入 `/Applications` 后，首次打开前请先清除隔离属性：
 
 ```sh
 xattr -cr /Applications/Toolery.app
 ```
 
-## 从源码构建和运行
+首次启动时，Toolery 会打开主窗口，在那里添加 AI 服务商、启用工具、设置快捷键。应用需要在“系统设置 → 隐私与安全性”里授予两项权限：**辅助功能**，用来读取选中的文字并写回结果；**屏幕录制**（较新的系统里叫“录屏与系统录音”），用来截图。
 
-需要 macOS 13 或更高版本、Xcode 16 或更高版本，以及 Node.js 22.18 或更高版本。
+## 从源码构建
+
+需要 macOS 13+、Xcode 16+ 和 Node.js 22.18+。
 
 ```sh
 git clone https://github.com/ymguo21/toolery.git
@@ -42,42 +164,25 @@ cd apps/macos
 open build/Toolery.app
 ```
 
-Toolery 会出现在菜单栏里。还没有配置任何 AI 服务商时，它启动后会打开主窗口，在那里添加服务商、启用工具、设置快捷键。应用需要两项权限，在“系统设置 → 隐私与安全性”里授予：“辅助功能”用来读取选中的文字并写回结果，“屏幕录制”（较新的系统里叫“录屏与系统录音”）用来截图。
+`build-app.sh` 默认做临时签名，所以每次重新构建后 macOS 都会要求重新授权。想保留授权，就用钥匙串里的签名身份：`TOOLERY_CODESIGN_IDENTITY="<身份名称>" ./scripts/build-app.sh`。应用内部结构、测试和命令行工具 `toolery-run` 见 [apps/macos/README.md](apps/macos/README.md)。
 
-`build-app.sh` 默认做临时签名（ad hoc），所以每次重新构建后 macOS 都会要求重新授权。想保留授权，就用钥匙串里的某个签名身份：`TOOLERY_CODESIGN_IDENTITY="<身份名称>" ./scripts/build-app.sh`。应用内部的结构、测试和命令行工具 `toolery-run` 见 [apps/macos/README.md](apps/macos/README.md)。
-
-没有 Mac，或者正在写工具时，可以用开发宿主：它在 Node 里运行同一套核心，用一个浏览器页面代替应用：
-
-```sh
-npm run build:views
-npm run dev
-```
-
-然后打开 <http://127.0.0.1:5317/>。
-
-## 写第一个工具
-
-```sh
-npm run toolery -- new summarize --dir my-tools
-```
-
-这会生成 `my-tools/summarize/`：一个 `tool.json`，把文字交给 AI 并把回答按 Markdown 显示出来，外加两份等你修改的提示词。启动开发宿主（`npm run dev`），在页面上选中一段文字，再点 **Summarize**。没有 API Key 时会由一个假的 AI 来回答，所以马上就能试。要在应用里使用，打开主窗口（菜单栏菜单里的“设置…”），在“工具”页点列表下方的 **+**（“安装工具…”），选这个文件夹即可。
-
-接下来的内容见[《Creating tools》](docs/creating-tools.md)（英文）：参数、截图、自己写步骤、事件、逐条审阅的界面、构建和分享。
-
-## 仓库结构
+## 项目结构
 
 | 路径 | 内容 |
 |---|---|
 | `packages/` | 核心：各方之间的约定（`protocol`）、流水线运行器（`runtime`）、AI 服务商适配（`gateway`）、核心步骤（`steps-text`、`steps-diff`）、界面用的库和核心视图（`view-bridge`、`view-kit`）、应用实际运行的脚本（`core`），以及命令行工具 `toolery`（`cli`）。 |
-| `tools/` | 三个自带的工具。 |
+| `tools/` | 三个自带的示例工具。 |
 | `apps/macos/` | macOS 应用（Swift）。 |
-| `apps/dev-host/` | 开发宿主。 |
+| `apps/dev-host/` | 开发宿主：在 Node 里运行同一套核心，用浏览器页面代替应用。 |
 | `docs/` | 文档。 |
+
+[Architecture](docs/architecture.md) 完整走了一遍从按下快捷键到显示结果的过程。
 
 ## 状态
 
-工具格式目前是 api 版本 0：在 1.0 之前可能会有不兼容的修改，到时工具需要跟着更新。应用只支持 macOS。
+Toolery 还很年轻，正是参与塑造它的好时候。工具格式目前是 API 版本 0，在 1.0 之前可能会有不兼容的修改，到时工具需要跟着更新。应用目前只支持 macOS。
+
+欢迎贡献新工具、反馈、报告 bug 和提交 Pull Request，参见 [Contributing](CONTRIBUTING.md)。
 
 ## 文档
 
@@ -86,8 +191,8 @@ npm run toolery -- new summarize --dir my-tools
 - [Creating tools](docs/creating-tools.md)：写工具的指南
 - [Tool reference](docs/tool-reference.md)：清单字段、引用、核心步骤和视图、步骤接口
 - [Views](docs/views.md)：给工具写自己的界面
-- [Architecture](docs/architecture.md)：核心和应用是怎么组织起来的
 - [Community tools](docs/community-tools.md)：其他作者写的工具，以及怎样把你的工具加进列表
+- [Architecture](docs/architecture.md)：核心和应用是怎么组织起来的
 - [Contributing](CONTRIBUTING.md)、[Security](SECURITY.md)、[Code of conduct](CODE_OF_CONDUCT.md)
 
 ## 许可证
