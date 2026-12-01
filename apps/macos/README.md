@@ -128,7 +128,9 @@ in the page or another text field; Escape still closes the panel, and shortcuts 
 Command are ignored while typing in the field, as in any text field. The first follow-up
 of a panel pins it, as the pin button does, so that clicking into another app keeps the
 conversation; closing the panel unpins it as before. The page shows the result: a new
-version (`revise`) or the questions and answers (`thread`, `core/markdown`).
+version (`revise`) or the questions and answers (`thread`, in `core/markdown` and
+`core/diff-review`). All three bundled tools have the bar: Translate and Formula to LaTeX
+revise their result, Grammar review answers questions about its changes.
 
 ## How the Swift side maps to the boundary
 

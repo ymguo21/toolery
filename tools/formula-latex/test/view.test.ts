@@ -124,6 +124,48 @@ describe("the LaTeX preview view", () => {
     expect(h.actions("close")).toHaveLength(1);
   });
 
+  it("shows a revise turn's new version as a first run, also over a manual edit", () => {
+    const h = mount(startLatexPreviewView);
+    const followUp = { mode: "revise" as const, placeholder: null, available: true, turns: [], pending: null };
+    const pending = { instruction: "the subscript is n", status: "running" as const };
+    h.push(snapshot({ props: { latex: "x_m", image: null, draft: "x_m" }, followUp }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "x_m + edited";
+    input.dispatchEvent(new Event("input"));
+
+    // The turn starts: a new run, the steps from recognize on run again.
+    h.push(snapshot({ runId: "run-2", status: "running", props: { latex: null, image: null, draft: null }, followUp: { ...followUp, pending } }));
+    expect(root.querySelector<HTMLElement>(".tb-status")?.hidden).toBe(false);
+    expect(input.readOnly).toBe(true);
+    h.push(snapshot({ runId: "run-2", status: "running", props: { latex: null, image: null, draft: "x_" }, followUp: { ...followUp, pending } }));
+    expect(input.value).toBe("x_");
+    // An unfinished draft leaves the previous version in the preview, dimmed, without an error.
+    expect(root.querySelector(".tb-preview")?.classList.contains("tb-stale")).toBe(true);
+    expect(root.querySelector<HTMLElement>(".tb-preview-error")?.hidden).toBe(true);
+    const turns = [{ instruction: "the subscript is n", output: { text: "x_n" } }];
+    h.push(snapshot({ runId: "run-2", props: { latex: "x_n", image: null, draft: "x_n" }, followUp: { ...followUp, turns } }));
+    expect(input.value).toBe("x_n");
+    expect(input.readOnly).toBe(false);
+    expect(root.querySelector(".tb-preview .katex")).not.toBeNull();
+
+    // A turn that comes back with what the field showed before still replaces an edit.
+    input.value = "x_n edited again";
+    input.dispatchEvent(new Event("input"));
+    h.push(snapshot({ runId: "run-3", status: "running", props: { latex: null, image: null, draft: null }, followUp: { ...followUp, turns, pending } }));
+    h.push(snapshot({ runId: "run-3", props: { latex: "x_n", image: null, draft: "x_n" }, followUp: { ...followUp, turns } }));
+    expect(input.value).toBe("x_n");
+  });
+
+  it("keeps a manual edit across a new run that is not a revise turn", () => {
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ props: { latex: "x", image: null } }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "y";
+    input.dispatchEvent(new Event("input"));
+    h.push(snapshot({ runId: "run-2", props: { latex: "z", image: null } }));
+    expect(input.value).toBe("y");
+  });
+
   it("extracts a rough draft from streaming output", () => {
     expect(draftLatex("$$x^2$$")).toBe("x^2");
     expect(draftLatex("```latex\n\\alpha\n```")).toBe("\\alpha");

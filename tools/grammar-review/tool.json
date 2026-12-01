@@ -135,5 +135,13 @@
     "copy",
     "replace-selection",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "fix",
+    "mode": "thread",
+    "placeholder": {
+      "en": "Ask about the changes, e.g. “why was this comma removed?”",
+      "zh-Hans": "就修改提问，例如“这里为什么要改？”"
+    }
+  }
 }

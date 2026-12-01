@@ -79,7 +79,7 @@ When you need more, the same folder grows with you:
 |---|---|---|
 | **Parameters** | Options users set in Settings or right in the panel's toolbar | Translate's target language |
 | **Images** | Screenshots sent straight to a vision model | Formula → LaTeX |
-| **Follow-up** | Changes or questions typed below the result, without leaving the panel | Translate's revisions ("more formal") |
+| **Follow-up** | Changes or questions typed below the result, without leaving the panel | Translate's revisions ("more formal"), Formula → LaTeX's changes ("align at the equals signs"), Grammar review's questions about its changes |
 | **Steps of your own** | TypeScript or JavaScript between, before or after AI calls | Translate's prompt picker |
 | **Events** | Follow-up AI calls triggered from the view | Grammar review's "Explain" |
 | **A view of your own** | Any HTML page, rendered in the panel | Translate, Formula → LaTeX |
@@ -127,8 +127,8 @@ Toolery ships with three tools. They have no special privileges: they load exact
 | Tool | What it does | What it shows you |
 |---|---|---|
 | 🌐 **Translate** | Translates text or a screenshot, with dictionary entries for single words | Chaining core steps, a TypeScript step, a custom view with a toolbar parameter |
-| ✅ **Grammar review** | Fixes grammar, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view and events for follow-up "Explain" calls, all without code |
-| ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX |
+| ✅ **Grammar review** | Fixes grammar, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view, events for "Explain" calls, and follow-up questions, all without code |
+| ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX, a step of its own that takes follow-ups |
 
 You can copy any of them, give the copy a new `id`, and change it however you like.
 

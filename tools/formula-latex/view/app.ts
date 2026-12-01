@@ -85,6 +85,8 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   let locale = "en";
   let dirty = false;
   let lastLatexProp: string | null = null;
+  /** The run the view shows; a new one is a rerun or a follow-up turn. */
+  let lastRunId: string | null = null;
   let lastGood = "";
   let timer: ReturnType<typeof setTimeout> | null = null;
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -315,6 +317,15 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     const running = snapshot.state.status === "running";
     const latex = stringProp(snapshot, "latex");
     const draft = stringProp(snapshot, "draft");
+    if (snapshot.state.runId !== lastRunId) {
+      // A revise follow-up asks for a new version: it replaces the source, also one the user edited.
+      const revising = snapshot.followUp?.mode === "revise" && snapshot.followUp.pending?.status === "running";
+      if (lastRunId !== null && revising) {
+        dirty = false;
+        lastLatexProp = null;
+      }
+      lastRunId = snapshot.state.runId;
+    }
 
     imageTitle.textContent = strings(locale).sourceImage;
     sourceTitle.textContent = strings(locale).latexSource;

@@ -244,7 +244,23 @@ interface StepFollowUp {
 }
 ```
 
-In `revise` mode the output of a turn must have the shape the later steps and the view expect, as the step's first output does. A custom step decides itself what to do with an instruction; [`core/llm`](#corellm) handles both modes.
+In `revise` mode the output of a turn must have the shape the later steps and the view expect, as the step's first output does. [`core/llm`](#corellm) handles both modes. A step of your own decides itself what to do with an instruction; for an AI step in `revise` mode, `reviseRequest(context.followUp)` from `@toolery/protocol` builds the request `core/llm` sends (described there), so your step only adds the messages around it:
+
+```ts
+import { defineStep, reviseRequest } from "@toolery/protocol";
+
+// in run(input, context): the first run's messages, then, on a follow-up…
+if (context.followUp) {
+  messages.push(
+    { role: "assistant", content: String(context.followUp.previous.text) },
+    { role: "user", content: reviseRequest(context.followUp) },
+  );
+}
+```
+
+`tools/formula-latex/steps/recognize.ts` is a complete example: it sends the screenshot again, or the LaTeX the user gave, then the current version and the request, and fails with `step_failed` when there is no version to revise.
+
+The bundled tools use both modes: Translate revises its translation, Formula to LaTeX revises its LaTeX (in its own step), and Grammar review answers questions about its changes in a thread.
 
 What views and hosts see (`snapshot.followUp`, present whenever the tool declares `followUp`):
 
@@ -289,7 +305,7 @@ Output: `{ text: string, reasoning: string | null, finishReason: "stop" | "lengt
 
 **On a follow-up** (when it is the tool's `followUp.step`), `core/llm` builds the system prompt and the first user message as for an ordinary run (same files, vars and image), then:
 
-- `revise`: three messages, whatever the number of turns: the prompt, the current version (`previous.text`) as the assistant's reply, and one user message that asks for a revision. That message starts with a fixed paragraph (`REVISE_FRAME` in [`llm.ts`](../packages/runtime/src/llm.ts)) asking for the complete revised result in the same format, without commentary; then, when there are earlier turns, "Earlier requests, which still apply:" with their instructions numbered; then "Request: " and the instruction. Intermediate versions are not sent: models do worse when requirements are spread over many turns. `temperature`, `maxTokens` and `responseFormat` stay as declared.
+- `revise`: three messages, whatever the number of turns: the prompt, the current version (`previous.text`) as the assistant's reply, and one user message that asks for a revision. That message is `reviseRequest(context.followUp)` from `@toolery/protocol` ([`tool.ts`](../packages/protocol/src/tool.ts)): a fixed paragraph (`REVISE_FRAME`) asking for the complete revised result in the same format, without commentary; then, when there are earlier turns, their instructions numbered oldest first under a line saying that they still apply, that where they conflict the later one wins, and that the new request wins over all of them; then "Request: " and the instruction. Intermediate versions are not sent: models do worse when requirements are spread over many turns. `temperature`, `maxTokens` and `responseFormat` stay as declared.
 - `thread`: the prompt, the result (`previous.text`) as the assistant's reply, then each earlier question and answer, then the question. The system prompt is the tool's own (if any), a blank line, and a fixed note (`THREAD_NOTE`) saying that the user asks follow-up questions about the result and that the result's formatting rules do not apply to answers. `maxTokens` and `responseFormat` are not sent, as they were chosen for the result; `temperature` stays.
 
 A `previous` or earlier answer without a non-empty `text` fails the step with `step_failed`.
@@ -407,6 +423,8 @@ Commands:
 | `close` | Esc | no | when `close` is allowed |
 
 Actions it uses: `replace-selection`, `copy`, `close`. Undecided changes count as accepted for replace and copy. Changes that delete a line break start out rejected.
+
+With a `thread` follow-up it shows the conversation below the review, as `core/markdown` does. A question starts no run, so the decisions, the current change and open explanations stay as they are while it is answered; `explain` keeps working beside it.
 
 ## The step API
 

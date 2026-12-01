@@ -1,7 +1,8 @@
 /**
  * The `core/diff-review` view: inline proofreading diff with an editable
  * document card and a collapsible accordion change list so every change's
- * accepted / rejected / pending state is immediately visible.
+ * accepted / rejected / pending state is immediately visible. Questions the
+ * user asks about the changes (a "thread" follow-up) follow below the review.
  */
 
 import {
@@ -15,6 +16,7 @@ import {
 import { changeContext, previewRewrite, type DiffResult, type ReviewChange } from "@toolery/steps-diff";
 import { createCommandBar, IS_MAC, type CommandSpec } from "../../src/commands.ts";
 import { setHtml } from "../../src/dom.ts";
+import { FollowUpThread } from "../../src/follow-up.ts";
 import { stringListProp } from "../../src/page.ts";
 import { applyTheme } from "../../src/theme.ts";
 import { ReviewSession } from "./session.ts";
@@ -96,7 +98,10 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   const container = el("div", { class: "dr", role: "application" });
   const toolbar = el("div");
   const body = el("div", { class: "dr-body" });
-  container.append(toolbar, body);
+  // Questions about the changes (a "thread" follow-up), below the review. Outside
+  // `body`, which every render rebuilds: a streaming answer keeps its place.
+  const thread = new FollowUpThread(view);
+  container.append(toolbar, body, thread.element);
   root.append(container);
 
   // ── data from the snapshot ──
@@ -859,9 +864,20 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   const params = (current: ViewSnapshot): string[] => stringListProp(current, "params");
   const bar = createCommandBar(view, { container: toolbar, commands, params, mac });
 
+  /** The snapshot the review was last drawn from, without `followUp`. */
+  let drawnKey = "";
   const unsubscribe = view.subscribe((next) => {
     snapshot = next;
-    render();
+    // A question and its streaming answer change only `followUp`: the review
+    // (decisions, current change, an explanation, an edit in progress) is not
+    // redrawn for them.
+    const { followUp: _followUp, ...rest } = next;
+    const key = JSON.stringify(rest);
+    if (key !== drawnKey) {
+      drawnKey = key;
+      render();
+    }
+    thread.update(next);
   });
   const stopResize = view.autoResize(container);
 
@@ -870,6 +886,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       unsubscribe();
       stopResize();
       bar.destroy();
+      thread.destroy();
       if (copyTimer) clearTimeout(copyTimer);
       container.remove();
     },

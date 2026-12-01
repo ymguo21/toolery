@@ -59,7 +59,7 @@ function messageText(message: AiMessage | undefined): string {
 
 const PROOFREAD = /<proofread_source>([\s\S]*?)<\/proofread_source>/;
 
-/** What `core/llm` asks for on a revise follow-up (see `REVISE_FRAME` in the runtime). */
+/** What `core/llm` asks for on a revise follow-up (`reviseRequest` in the protocol package; Formula to LaTeX adds a note after the first paragraph). */
 const REVISE = /^Revise your previous reply as requested below\.[\s\S]*\nRequest: ([\s\S]*)$/;
 
 /** The fake's version of a revised reply: the previous one, with the request noted below it. */

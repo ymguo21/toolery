@@ -25,6 +25,13 @@ describe("toolery build", () => {
     expect(files).toEqual(expect.arrayContaining(["index.html", "main.js", "style.css", "THIRD_PARTY_LICENSES.txt"]));
   });
 
+  it("takes reviseRequest from the host's protocol package instead of bundling a copy", () => {
+    const step = readFileSync(join(report.outDir, "steps", "recognize.js"), "utf8");
+    expect(step).toMatch(/require\("@toolery\/protocol"\)/);
+    expect(step).toContain("reviseRequest");
+    expect(step).not.toContain("Revise your previous reply");
+  });
+
   it("keeps Markdown out of the view: it renders formulas only", () => {
     expect(Object.keys(report.view!.packages)).toContain("katex");
     expect(Object.keys(report.view!.packages)).not.toContain("markdown-it");

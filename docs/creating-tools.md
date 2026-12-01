@@ -146,7 +146,7 @@ Until an AI provider with a key is set up, a **fake AI** answers every request w
 When the answer is complete, the panel shows an input field below it (in the development host, under the panel's frame). Whatever the user types there goes back to the step named in `followUp`, here `answer`, and `core/llm` sends it together with the original prompt and the answer. There are two modes:
 
 - `"thread"`, as in the template: the user asks about the answer ("why?", "give an example"). The answer stays as it is; questions and answers collect below it, and `core/markdown` shows them as a conversation.
-- `"revise"`: the user asks for a change ("shorter", "more formal"). The step runs again with the request, its new output replaces the old one, and every later step runs again, so the view shows the new version as it showed the first. The translate tool in `tools/translate` works this way.
+- `"revise"`: the user asks for a change ("shorter", "more formal"). The step runs again with the request, its new output replaces the old one, and every later step runs again, so the view shows the new version as it showed the first. The translate tool in `tools/translate` works this way, and so does `tools/formula-latex`, through a step of its own ([A step that takes follow-ups](#a-step-that-takes-follow-ups)). `tools/grammar-review` uses `"thread"`: the user asks about the changes below the review.
 
 `"placeholder"` sets the hint in the input field, for example `"placeholder": { "en": "Ask about the summary", "zh-Hans": "就摘要提问" }`. Turns are kept while the panel is open; changing the text or a parameter starts over. The [tool reference](tool-reference.md#follow-up) describes both modes in full, including what a step of your own sees as `context.followUp`.
 
@@ -380,9 +380,28 @@ A step gets its input (the resolved `with`) and a `context`:
 - `context.readText(path)`: a text file from the tool's own folder;
 - `context.input`, `context.params`, `context.settings`: the pipeline input, the parameter values, the user's languages and interface language;
 - `context.progress(partial)`: show a partial result while the step runs;
-- `context.cancel`, `context.host.log`, `context.host.now`.
+- `context.cancel`, `context.host.log`, `context.host.now`;
+- `context.followUp`, only when the step is the tool's `followUp.step` and runs for a follow-up: the user's instruction, the step's previous output and the earlier turns.
 
 That is all. Steps have no network, no file access outside the tool folder, no timers and no API keys; they run in JavaScriptCore with the ECMAScript 2022 standard library. The [step API](tool-reference.md#the-step-api) describes each member. To fail with a particular error, throw `TooleryError` with one of the [error codes](tool-reference.md#errors); the view shows a localized message for the code.
+
+### A step that takes follow-ups
+
+A step of your own named in `followUp` handles the instruction itself. For an AI step in `"revise"` mode, send the first run's messages, then the current version as the AI's reply, then `reviseRequest(context.followUp)` from `@toolery/protocol`: the same request `core/llm` sends, with the earlier instructions in order and the latest one winning.
+
+```ts
+import { defineStep, reviseRequest } from "@toolery/protocol";
+
+// in run(input, context), after building `messages` as for the first run:
+if (context.followUp) {
+  messages.push(
+    { role: "assistant", content: String(context.followUp.previous.text) },
+    { role: "user", content: reviseRequest(context.followUp) },
+  );
+}
+```
+
+`tools/formula-latex/steps/recognize.ts` does this, so the user can change the recognised formula by asking: "the subscript is n, not m", but also "align at the equals signs" or "use \frac". It adds a short note of its own after the request's opening paragraph, because its system prompt says to reproduce what is written and change nothing.
 
 ### Testing a step
 

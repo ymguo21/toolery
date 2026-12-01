@@ -143,6 +143,13 @@ describe("grammar-review manifest", () => {
     expect(params.explainLanguage?.default).toBe("auto");
   });
 
+  it("lets the user ask about the changes in a thread on the fix step", () => {
+    expect(manifest.followUp).toMatchObject({ step: "fix", mode: "thread" });
+    expect(manifest.steps.find((step) => step.id === "fix")?.use).toBe("core/llm");
+    const placeholder = manifest.followUp?.placeholder;
+    expect(typeof placeholder === "object" && Object.keys(placeholder).sort()).toEqual(["en", "zh-Hans"]);
+  });
+
   it("uses the diff-review view and the allowed actions", () => {
     expect(manifest.view.use).toBe("core/diff-review");
     expect(Object.keys(manifest.view.with ?? {}).sort()).toEqual(["diff", "original", "params", "revised"]);

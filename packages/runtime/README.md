@@ -31,7 +31,7 @@ const final = await run.current.done;   // `current` follows reruns started by t
 - `resolveTool(loadedTool) → ResolvedTool`, `validateManifest`, `checkRelativePath`, `paramValueProblem`, `providerFor(settings, toolId)`, and the patterns `ID_PATTERN`, `NAME_PATTERN`, `RESERVED_STEP_IDS`, `KNOWN_ACTIONS`, `ICON_COLORS`.
 - `resolveRefs`, `resolveWith`, `classifyString` (references), `resolveParams`, `localize`, `Throttle`.
 - `parseViewMessage(raw, { declaredParams? })`, `parseToolbar`, and the limits `MAX_COMMANDS` (40), `MAX_COMMAND_ID_LENGTH` (64), `MAX_LABEL_LENGTH` (80), `MAX_NAME_LENGTH` (40, icon and group names), `MAX_SHORTCUT_KEY_LENGTH` (24), `MAX_TOOLBAR_PARAMS` (16).
-- `llmStep`, `steps` (`{ "core/llm": llmStep }`), `fillTemplate`, `reviseRequest` and the constants `REVISE_FRAME` and `THREAD_NOTE` (what `core/llm` sends on a follow-up), and the types `LlmStepInput`, `LlmStepOutput`.
+- `llmStep`, `steps` (`{ "core/llm": llmStep }`), `fillTemplate`, `reviseRequest` and `REVISE_FRAME` (re-exported from `@toolery/protocol`, where a tool's own step can reach them) and `THREAD_NOTE` (what `core/llm` sends on a follow-up), and the types `LlmStepInput`, `LlmStepOutput`.
 
 The manifest, references, parameters and `core/llm` are documented for tool authors in [docs/tool-reference.md](../../docs/tool-reference.md).
 

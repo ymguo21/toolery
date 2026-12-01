@@ -213,6 +213,36 @@ export interface StepFollowUp {
   turns: FollowUpTurn[];
 }
 
+/**
+ * The opening of the request a `revise` follow-up sends to the AI (see
+ * `reviseRequest`). The whole request goes into one message whatever the
+ * number of turns: models do worse when requirements are spread over many
+ * turns, and tend to build on their own earlier attempts.
+ */
+export const REVISE_FRAME =
+  "Revise your previous reply as requested below. Change only what the request calls for and keep everything else as it is. " +
+  "Reply with the complete revised result, in exactly the same format as your previous reply, with no explanation or commentary.";
+
+/**
+ * The last user message of a `revise` follow-up, after the original prompt
+ * and the current version (`previous.text`) as the assistant's reply:
+ * `REVISE_FRAME`, the earlier instructions oldest first (the later one wins
+ * where they conflict), then "Request: " and the instruction. `core/llm`
+ * sends this; a step of a tool's own can send it too.
+ */
+export function reviseRequest(followUp: Pick<StepFollowUp, "instruction" | "turns">): string {
+  const parts = [REVISE_FRAME];
+  if (followUp.turns.length > 0) {
+    const earlier = followUp.turns.map((turn, index) => `${index + 1}. ${turn.instruction}`).join("\n");
+    parts.push(
+      "Earlier requests, oldest first. They still apply, but where requests conflict the later one wins, " +
+        `and the new request below wins over all of them:\n${earlier}`,
+    );
+  }
+  parts.push(`Request: ${followUp.instruction}`);
+  return parts.join("\n\n");
+}
+
 export interface StepDefinition<I extends JsonObject = JsonObject, O extends JsonObject = JsonObject> {
   /** For error messages and logs. */
   name: string;

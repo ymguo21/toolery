@@ -728,7 +728,7 @@
   scenario(
     "follow-up",
     () => {
-      const ctx = { revise: "panel-r", thread: "panel-t", bodies: [] };
+      const ctx = { revise: "panel-r", thread: "panel-t", formula: "panel-f", echo: "panel-e", bodies: [], formulaTurns: 0 };
       const ask = {
         folder: "user/tools/ask",
         file: "ask/tool.json",
@@ -749,6 +749,12 @@
           ctx.bodies.push(body);
           const last = body.messages[body.messages.length - 1];
           const text = typeof last.content === "string" ? last.content : JSON.stringify(last.content);
+          // The formula tool's own step: its first reply, then its revisions.
+          if (request.providerId === "replay-vision") {
+            if (text.endsWith("Request: the subscript is n, not m")) return { chunks: openAiStream(["x_n", " - 1"], 4) };
+            if (text.endsWith("Request: it is a plus")) return { chunks: openAiStream(["x_n + 1"], 4) };
+            return { chunks: openAiStream(["x_m - 1"], 4) };
+          }
           if (text.endsWith("Request: more formal")) return { chunks: openAiStream(["您好", "，", "各位。"], 5) };
           if (text === "Why so short?") return { chunks: openAiStream(["Because ", "you ", "asked."], 6), gapMs: 20 };
           if (text.startsWith("Q: ")) return { chunks: openAiStream(["Forty-two."], 6) };
@@ -762,6 +768,15 @@
               ctx.accepted = JSON.parse(host.api.followUp(sessionId, "  more formal "));
             }, "revise");
           }
+          if (sessionId === ctx.formula && state.status === "done" && ctx.formulaTurns < 2) {
+            const instruction = ctx.formulaTurns === 0 ? "the subscript is n, not m" : "it is a plus";
+            ctx.formulaTurns += 1;
+            schedule(0, () => host.api.followUp(sessionId, instruction), "formula revise");
+          }
+          if (sessionId === ctx.echo && !ctx.echoed) {
+            ctx.echoed = true;
+            schedule(0, () => (ctx.none = JSON.parse(host.api.followUp(sessionId, "more formal"))), "echo follow-up");
+          }
           if (sessionId === ctx.thread && !ctx.asked) {
             ctx.asked = true;
             fromView(host.api, sessionId, { type: "follow-up", instruction: "Why so short?" });
@@ -769,15 +784,17 @@
         },
       });
       ctx.host = host;
-      ctx.load = JSON.parse(host.api.loadTools(JSON.stringify({ tools: bundledSources().concat([ask]) })));
+      const echo = { folder: "user/tools/echo", file: "echo/tool.json", text: FIXTURE.files["user/tools/echo"]["tool.json"] };
+      ctx.load = JSON.parse(host.api.loadTools(JSON.stringify({ tools: bundledSources().concat([ask, echo]) })));
       const input = { kind: "text", text: "Hello everyone.", source: "selection" };
       host.api.start(JSON.stringify({ sessionId: ctx.revise, toolId: "translate", input, view: {} }));
       host.api.start(JSON.stringify({ sessionId: ctx.thread, toolId: "ask", input: { kind: "text", text: "The answer?", source: "typed" }, view: {} }));
-      host.api.start(JSON.stringify({ sessionId: "panel-g", toolId: "grammar-review", input, view: {} }));
+      host.api.start(JSON.stringify({ sessionId: ctx.echo, toolId: "echo", input, view: {} }));
+      host.api.start(
+        JSON.stringify({ sessionId: ctx.formula, toolId: "formula-latex", input: { kind: "image", image: { id: "img-f", mime: "image/png", width: 64, height: 32 }, source: "screenshot" } }),
+      );
       ctx.early = JSON.parse(host.api.followUp(ctx.revise, "more formal"));
-      ctx.none = JSON.parse(host.api.followUp("panel-g", "more formal"));
       ctx.unknown = JSON.parse(host.api.followUp("nope", "more formal"));
-      host.api.close("panel-g");
       fromView(host.api, ctx.revise, { type: "ready" });
       fromView(host.api, ctx.thread, { type: "ready" });
       return ctx;
@@ -788,10 +805,15 @@
       const translate = summary("translate").followUp;
       equal(translate && [translate.step, translate.mode], ["translate", "revise"], "ToolSummary.followUp of translate");
       check(translate && /^Ask for a change/.test(translate.placeholder), "its placeholder is in the interface language", JSON.stringify(translate));
-      equal(summary("grammar-review").followUp, null, "ToolSummary.followUp is null for a tool without one");
+      equal(summary("echo").followUp, null, "ToolSummary.followUp is null for a tool without one");
+      const grammar = summary("grammar-review").followUp;
+      equal(grammar && [grammar.step, grammar.mode], ["fix", "thread"], "ToolSummary.followUp of grammar-review");
+      const formula = summary("formula-latex").followUp;
+      equal(formula && [formula.step, formula.mode], ["recognize", "revise"], "ToolSummary.followUp of formula-latex");
       equal(summary("ask").followUp, { step: "answer", mode: "thread", placeholder: "Ask about it" }, "ToolSummary.followUp of a thread tool");
       equal([ctx.early.ok, ctx.early.error && ctx.early.error.code], [false, "bad_request"], "a follow-up before the run is done is refused");
-      equal([ctx.none.ok, ctx.none.error && ctx.none.error.code], [false, "bad_request"], "a follow-up for a tool without followUp is refused");
+      equal([ctx.none && ctx.none.ok, ctx.none && ctx.none.error && ctx.none.error.code], [false, "bad_request"], "a follow-up for a tool without followUp is refused");
+      check(ctx.none && /declares no followUp/.test(ctx.none.error.message), "because the tool declares none", JSON.stringify(ctx.none));
       equal([ctx.unknown.ok, ctx.unknown.error && ctx.unknown.error.code], [false, "bad_request"], "a follow-up for an unknown session is refused");
       equal([ctx.empty.ok, ctx.empty.error && ctx.empty.error.code], [false, "bad_request"], "an empty follow-up is refused");
       equal(ctx.accepted, { ok: true }, "followUp answers {ok:true}");
@@ -813,6 +835,23 @@
       const snaps = snapshotsOf(rec, ctx.revise);
       equal(snaps[snaps.length - 1].followUp.turns.length, 1, "the last snapshot carries the turn");
       equal(snaps[snaps.length - 1].state.runId, turn.runId, "and shows the turn's run");
+
+      // revise in a tool's own step script, with reviseRequest from require("@toolery/protocol")
+      const formulaEnds = rec.ended[ctx.formula] || [];
+      equal(formulaEnds.map((s) => [s.status, s.steps.clean.output && s.steps.clean.output.latex]), [["done", "x_m - 1"], ["done", "x_n - 1"], ["done", "x_n + 1"]], "the formula and its two revisions");
+      const formulaBodies = ctx.bodies.filter((b) => b.model === "vision-model");
+      equal(formulaBodies.map((b) => b.messages.map((m) => m.role)), [["system", "user"], ["system", "user", "assistant", "user"], ["system", "user", "assistant", "user"]], "formula requests: the first, then prompt, version, request");
+      const second = formulaBodies[2] && formulaBodies[2].messages;
+      equal(second && second[1], formulaBodies[0].messages[1], "a revision sends the same first message, image included");
+      equal(second && second[2].content, "x_n - 1", "the version being revised");
+      const lastRequest = second ? second[3].content : "";
+      check(lastRequest.startsWith("Revise your previous reply as requested below."), "the step sent the protocol's revise frame", lastRequest);
+      check(lastRequest.includes("\n\nThe request may change the formula itself"), "and its own note that the requested change wins", lastRequest);
+      check(
+        lastRequest.endsWith("Earlier requests, oldest first. They still apply, but where requests conflict the later one wins, and the new request below wins over all of them:\n1. the subscript is n, not m\n\nRequest: it is a plus"),
+        "with the earlier request, and which one wins",
+        lastRequest,
+      );
 
       // thread
       const threadEnds = rec.ended[ctx.thread] || [];
@@ -837,6 +876,8 @@
       check(!rec.logs.some((l) => l.level === "error"), "no error logs", JSON.stringify(rec.logs.filter((l) => l.level === "error")));
       api.close(ctx.revise);
       api.close(ctx.thread);
+      api.close(ctx.formula);
+      api.close(ctx.echo);
     },
   );
 

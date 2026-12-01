@@ -5,8 +5,10 @@
  */
 
 import {
+  REVISE_FRAME,
   TooleryError,
   defineStep,
+  reviseRequest,
   type AiContentPart,
   type AiFinishReason,
   type AiMessage,
@@ -140,15 +142,8 @@ async function text(source: { text: string } | { file: string }, context: StepCo
   return "text" in source ? source.text : context.readText(source.file);
 }
 
-/**
- * The opening of the last user message of a revise follow-up. The whole
- * request goes into one message whatever the number of turns: models do
- * worse when requirements are spread over many turns, and tend to build on
- * their own earlier attempts.
- */
-export const REVISE_FRAME =
-  "Revise your previous reply as requested below. Change only what the request calls for and keep everything else as it is. " +
-  "Reply with the complete revised result, in exactly the same format as your previous reply, with no explanation or commentary.";
+/** The revise request lives in the protocol package, so a tool's own step can send it too. */
+export { REVISE_FRAME, reviseRequest };
 
 /** Added to the system prompt of a thread follow-up, after a blank line. */
 export const THREAD_NOTE =
@@ -163,16 +158,6 @@ function replyText(output: JsonObject, what: string): string {
     throw invalid(`a follow-up needs the text of ${what}, but its "text" is ${typeof value === "string" ? "empty" : describeType(value)}`);
   }
   return value;
-}
-
-/** The last user message of a revise follow-up. */
-export function reviseRequest(followUp: Pick<StepFollowUp, "instruction" | "turns">): string {
-  const parts = [REVISE_FRAME];
-  if (followUp.turns.length > 0) {
-    parts.push(`Earlier requests, which still apply:\n${followUp.turns.map((turn, index) => `${index + 1}. ${turn.instruction}`).join("\n")}`);
-  }
-  parts.push(`Request: ${followUp.instruction}`);
-  return parts.join("\n\n");
 }
 
 /**

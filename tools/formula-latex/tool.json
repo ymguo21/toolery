@@ -49,5 +49,13 @@
   "actions": [
     "copy",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "recognize",
+    "mode": "revise",
+    "placeholder": {
+      "en": "Describe a change, e.g. “the subscript is n, not m” or “align at the equals signs”",
+      "zh-Hans": "描述要怎么改，例如“下标是 n 不是 m”或“在等号处对齐”"
+    }
+  }
 }

@@ -75,7 +75,10 @@ final class FollowUpTests: XCTestCase {
         XCTAssertEqual(translate.followUp?.step, "translate")
         XCTAssertEqual(translate.followUp?.mode, "revise")
         XCTAssertNotNil(translate.followUp?.placeholder)
-        XCTAssertNil(t.tools.tools.first { $0.id == "grammar-review" }?.followUp)
+        let grammar = try XCTUnwrap(t.tools.tools.first { $0.id == "grammar-review" }?.followUp)
+        XCTAssertEqual([grammar.step, grammar.mode], ["fix", "thread"])
+        let formula = try XCTUnwrap(t.tools.tools.first { $0.id == "formula-latex" }?.followUp)
+        XCTAssertEqual([formula.step, formula.mode], ["recognize", "revise"])
 
         let view = RecordingViewChannel()
         let session = "panel-revise"
@@ -111,13 +114,6 @@ final class FollowUpTests: XCTestCase {
         XCTAssertTrue(states.contains { $0.pending?.isRunning == true && $0.pending?.instruction == "more formal" })
         XCTAssertEqual(states.last, FollowUpState(mode: "revise", placeholder: translate.followUp?.placeholder, available: true, turnCount: 1))
 
-        // A tool without follow-up refuses.
-        let other = "panel-grammar"
-        _ = try t.host.start(StartRequest(sessionId: other, toolId: "grammar-review", input: .text("x", source: .selection), view: .init(nativeToolbar: true)), view: RecordingViewChannel())
-        XCTAssertThrowsError(try t.host.followUp(session: other, instruction: "shorter")) {
-            XCTAssertEqual(($0 as? ErrorInfo)?.code, "bad_request")
-        }
-        t.host.close(session: other)
         t.host.close(session: session)
     }
 
@@ -127,6 +123,8 @@ final class FollowUpTests: XCTestCase {
         try write(
             #"{"api":0,"id":"ask","name":"Ask","version":"1","input":["text"],"steps":[{"id":"answer","use":"core/llm","with":{"prompt":"$input.text","maxTokens":64}}],"view":{"use":"core/markdown","with":{"text":"$steps.answer.text"}},"followUp":{"step":"answer","mode":"thread","placeholder":"Ask about it"}}"#,
             to: user.appendingPathComponent("ask/tool.json"))
+        // A tool without follow-up, to be refused.
+        try write(manifest("plain"), to: user.appendingPathComponent("plain/tool.json"))
         var requests = 0
         StubURLProtocol.reset { _ in
             requests += 1
@@ -156,5 +154,15 @@ final class FollowUpTests: XCTestCase {
         XCTAssertEqual(body["messages"]?.arrayValue?.compactMap { $0["role"]?.stringValue }, ["system", "user", "assistant", "user"])
         XCTAssertNil(body["max_tokens"], "maxTokens is for the result, not for answers")
         t.host.close(session: session)
+
+        // A tool without follow-up refuses one, also after its run ended.
+        XCTAssertNil(t.tools.tools.first { $0.id == "plain" }?.followUp)
+        let plain = "panel-plain"
+        _ = try t.host.start(StartRequest(sessionId: plain, toolId: "plain", input: .text("x", source: .selection), view: .init(nativeToolbar: true)), view: RecordingViewChannel())
+        XCTAssertEqual(t.events.waitForEnd(plain)?["status"], "done")
+        XCTAssertThrowsError(try t.host.followUp(session: plain, instruction: "Why?")) {
+            XCTAssertEqual(($0 as? ErrorInfo)?.code, "bad_request")
+        }
+        t.host.close(session: plain)
     }
 }

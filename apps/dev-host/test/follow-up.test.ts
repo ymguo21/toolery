@@ -114,9 +114,13 @@ describe("the follow-up routes of the server", () => {
   const post = (path: string, body: unknown) => fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
   it("lists the follow-up of each tool, takes a follow-up, reports its state, and refuses an empty one or one for a tool without", async () => {
+    // A tool of the user's without follow-up.
+    t.write("tools/plain/tool.json", { api: 0, id: "plain", name: "Plain", version: "1", input: ["text"], steps: [], view: { use: "core/markdown" } });
     const { tools } = (await (await fetch(`${base}api/tools`)).json()) as { tools: { id: string; followUp: unknown }[] };
     expect(tools.find((tool) => tool.id === "translate")?.followUp).toMatchObject({ step: "translate", mode: "revise", placeholder: { en: expect.any(String) } });
-    expect(tools.find((tool) => tool.id === "grammar-review")?.followUp).toBeNull();
+    expect(tools.find((tool) => tool.id === "formula-latex")?.followUp).toMatchObject({ step: "recognize", mode: "revise" });
+    expect(tools.find((tool) => tool.id === "grammar-review")?.followUp).toMatchObject({ step: "fix", mode: "thread" });
+    expect(tools.find((tool) => tool.id === "plain")?.followUp).toBeNull();
 
     const run = (await (await post("api/run", { toolId: "translate", input: { kind: "text", text: "Good morning." } })).json()) as { panelId: string; runId: string };
     await post(`api/panels/${run.panelId}/message`, { message: { type: "ready" } });
@@ -136,8 +140,8 @@ describe("the follow-up routes of the server", () => {
     expect(((await empty.json()) as { error: { code: string } }).error.code).toBe("bad_request");
     expect((await post(`api/panels/${run.panelId}/follow-up`, {})).status).toBe(400);
 
-    const grammar = (await (await post("api/run", { toolId: "grammar-review", input: { kind: "text", text: "I dont know." } })).json()) as { panelId: string };
-    const refused = await post(`api/panels/${grammar.panelId}/follow-up`, { instruction: "shorter" });
+    const plain = (await (await post("api/run", { toolId: "plain", input: { kind: "text", text: "Hello." } })).json()) as { panelId: string };
+    const refused = await post(`api/panels/${plain.panelId}/follow-up`, { instruction: "shorter" });
     expect(refused.status).toBe(400);
     expect(((await refused.json()) as { error: { message: string } }).error.message).toMatch(/declares no followUp/);
   });

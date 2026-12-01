@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  REVISE_FRAME as PROTOCOL_REVISE_FRAME,
   TooleryError,
   createCancelSource,
+  reviseRequest as protocolReviseRequest,
   type FollowUpState,
   type JsonObject,
   type StepContext,
   type StepDefinition,
   type ToolManifest,
 } from "@toolery/protocol";
-import { REVISE_FRAME, THREAD_NOTE, createRuntime, llmStep, parseViewMessage, validateManifest, type CoreStepTable, type Run } from "../src/index.ts";
+import { REVISE_FRAME, THREAD_NOTE, createRuntime, llmStep, reviseRequest, parseViewMessage, validateManifest, type CoreStepTable, type Run } from "../src/index.ts";
 import { ControlledStep, FakeAi, RecordingView, createFakeHost, flush, manifest, resolved, textInput } from "./helpers.ts";
 
 // ───────────── manifest and message ─────────────
@@ -544,11 +546,23 @@ describe("core/llm on a follow-up", () => {
     expect(ai.requests[1]!.messages).toEqual([
       prompt,
       { role: "assistant", content: "Hey." },
-      { role: "user", content: `${REVISE_FRAME}\n\nEarlier requests, which still apply:\n1. shorter\n2. informal\n\nRequest: add a name` },
+      {
+        role: "user",
+        content:
+          `${REVISE_FRAME}\n\n` +
+          "Earlier requests, oldest first. They still apply, but where requests conflict the later one wins, and the new request below wins over all of them:\n" +
+          "1. shorter\n2. informal\n\nRequest: add a name",
+      },
     ]);
     expect(REVISE_FRAME).toBe(
       "Revise your previous reply as requested below. Change only what the request calls for and keep everything else as it is. Reply with the complete revised result, in exactly the same format as your previous reply, with no explanation or commentary.",
     );
+  });
+
+  it("takes the revise request from the protocol package, where a tool's own step can reach it", () => {
+    expect(reviseRequest).toBe(protocolReviseRequest);
+    expect(REVISE_FRAME).toBe(PROTOCOL_REVISE_FRAME);
+    expect(reviseRequest({ instruction: "shorter", turns: [] })).toBe(`${REVISE_FRAME}\n\nRequest: shorter`);
   });
 
   it("thread: the whole conversation, the note after the tool's system prompt, without maxTokens and responseFormat", async () => {

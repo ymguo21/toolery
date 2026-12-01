@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type {
   ActionName,
   ErrorInfo,
+  FollowUpState,
   JsonObject,
   PipelineState,
   RuntimeToViewMessage,
@@ -12,6 +13,7 @@ import type {
 import { connect, type ViewTransport } from "@toolery/view-bridge";
 import { computeDiff, type DiffResult } from "@toolery/steps-diff";
 import { renderMarkdown } from "../../src/markdown.ts";
+import { tick } from "../../src/testing.ts";
 import { mountDiffReview, type MountedReview } from "../../views/diff-review/app.ts";
 
 class FakeTransport implements ViewTransport {
@@ -686,5 +688,86 @@ describe("a revise follow-up", () => {
     click("accept");
     transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, REVISED)) });
     expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
+  });
+});
+
+describe("a thread follow-up", () => {
+  const followUp = (change: Partial<FollowUpState> = {}): FollowUpState => ({
+    mode: "thread",
+    placeholder: "Ask about the changes",
+    available: true,
+    turns: [],
+    pending: null,
+    ...change,
+  });
+  const push = (state: FollowUpState): void =>
+    transport.push({ type: "snapshot", snapshot: { ...snapshot(reviewOf(ORIGINAL, REVISED)), followUp: state } });
+  const questions = (): string[] => [...root.querySelectorAll(".tb-thread-question")].map((n) => n.textContent ?? "");
+
+  it("answers below the review and leaves decisions, the current change and an explanation as they are", async () => {
+    mount(reviewOf(ORIGINAL, REVISED), (text) => `<p class="md">${text.replace(/</g, "&lt;")}</p>`);
+    click("accept");
+    click("reject");
+    key("e");
+    const explain = transport.of("emit")[0]!;
+    transport.push({ type: "result", requestId: explain.requestId, ok: true, value: { text: "[optional]\nA better word." } });
+    await flush();
+    const before = { states: states(), current: currentId(), explanation: root.querySelector(".dr-explain-body")?.textContent };
+    expect(before).toEqual({ states: ["accepted", "rejected", "pending", "pending"], current: "c2", explanation: "A better word." });
+    const card = root.querySelector(".dr-doc-card");
+    const kept = (): void => {
+      expect({ states: states(), current: currentId(), explanation: root.querySelector(".dr-explain-body")?.textContent }).toEqual(before);
+      // Not redrawn at all: the same elements, so a selection or an edit in them survives.
+      expect(root.querySelector(".dr-doc-card")).toBe(card);
+    };
+
+    push(followUp());
+    kept();
+    expect(root.querySelector<HTMLElement>(".tb-thread")?.hidden).toBe(true);
+
+    push(followUp({ pending: { instruction: "Why was “were” chosen?", status: "running" } }));
+    kept();
+    const thread = root.querySelector<HTMLElement>(".tb-thread")!;
+    expect(thread.hidden).toBe(false);
+    expect(thread.previousElementSibling?.classList.contains("dr-body")).toBe(true);
+    expect(questions()).toEqual(["Why was “were” chosen?"]);
+    expect(thread.textContent).toContain("Answering…");
+
+    push(followUp({ pending: { instruction: "Why was “were” chosen?", status: "running", output: { text: "The subject is **plural**" } } }));
+    await tick(40);
+    kept();
+    expect(thread.querySelector(".tb-thread-answer strong")?.textContent).toBe("plural");
+    const answer = thread.querySelector(".tb-thread-answer");
+
+    const turns = [{ instruction: "Why was “were” chosen?", output: { text: "The subject is **plural**." } }];
+    push(followUp({ turns }));
+    await tick(40);
+    kept();
+    expect(thread.querySelector(".tb-thread-answer"), "the streamed answer became the turn, not a new element").toBe(answer);
+
+    push(followUp({ turns, pending: { instruction: "And the comma?", status: "error", error: { code: "network", message: "offline" } } }));
+    kept();
+    expect(questions()).toEqual(["Why was “were” chosen?", "And the comma?"]);
+    expect(thread.querySelector(".tb-thread-error")?.textContent).toBe("Could not reach the AI service. Check the network connection.");
+
+    // The view's own explanations keep working beside the conversation.
+    key("J", { shiftKey: true });
+    expect(currentId()).toBe("c3");
+    key("e");
+    expect(transport.of("emit")).toHaveLength(2);
+    expect(transport.of("emit")[1]!.payload).toMatchObject({ changeId: "c3" });
+    expect(questions()).toHaveLength(2);
+  });
+
+  it("shows the conversation in Chinese and follows the theme with the review", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    transport.push({
+      type: "snapshot",
+      snapshot: { ...snapshot({ ...reviewOf(ORIGINAL, REVISED), theme: "dark", locale: "zh-Hans" }), followUp: followUp({ pending: { instruction: "为什么？", status: "running" } }) },
+    });
+    expect(root.querySelector(".dr")?.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(root.querySelector(".tb-thread")?.getAttribute("aria-label")).toBe("追问");
+    expect(root.querySelector(".tb-thread")?.textContent).toContain("正在回答…");
   });
 });
