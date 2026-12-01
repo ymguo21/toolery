@@ -56,10 +56,10 @@ describe("newTool", () => {
     expect(checkTool(tool)).toEqual([]);
   });
 
-  it("lets the user ask follow-up questions about the answer", () => {
+  it("lets the user ask about the answer or change it", () => {
     const tool = newTool("asker", dir);
     const manifest = validateManifest(JSON.parse(readFileSync(join(tool, "tool.json"), "utf8")));
-    expect(manifest.followUp).toEqual({ step: "answer", mode: "thread" });
+    expect(manifest.followUp).toEqual({ step: "answer" });
     expect(manifest.steps.map((step) => step.id)).toContain("answer");
     expect(readFileSync(join(tool, "README.md"), "utf8")).toContain("followUp");
   });

@@ -84,8 +84,8 @@ export function resolveTool(loaded: LoadedTool): ResolvedTool {
   if (manifest.description !== undefined) resolved.description = cloneJson(manifest.description);
   if (manifest.icon !== undefined) resolved.icon = { ...manifest.icon };
   if (manifest.followUp !== undefined) {
-    const { step, mode, placeholder } = manifest.followUp;
-    resolved.followUp = { step, mode, ...(placeholder !== undefined ? { placeholder: cloneJson(placeholder) } : {}) };
+    const { step, placeholder } = manifest.followUp;
+    resolved.followUp = { step, ...(placeholder !== undefined ? { placeholder: cloneJson(placeholder) } : {}) };
   }
   return resolved;
 }

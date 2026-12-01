@@ -1,50 +1,94 @@
-/** The conversation of a "thread" follow-up, drawn below a view's result. */
+/**
+ * The follow-up conversation of a panel, drawn below a view's result. No
+ * Markdown here: a view that renders Markdown passes `renderAnswer`
+ * (`markdownAnswers` from `@toolery/view-kit`); without it, answers are plain text.
+ */
 
-import type { FollowUpPending, FollowUpTurn, JsonObject, TooleryView, ViewSnapshot } from "@toolery/protocol";
-import { hostMarkdown } from "./markdown-parts.ts";
+import type { ErrorInfo, FollowUpPending, FollowUpTurn, ViewSnapshot } from "@toolery/protocol";
 import { errorText, t } from "./i18n.ts";
 import { el } from "./ui.ts";
-import type { MarkdownView } from "./view.ts";
 
-/** One question and its answer. */
+/** Draws the text of an answer into the element it was made for. */
+export interface AnswerRenderer {
+  update(text: string, streaming: boolean): void;
+  destroy(): void;
+}
+
+export interface FollowUpThreadOptions {
+  /** Makes the renderer of one answer. Default: plain text with its line breaks. */
+  renderAnswer?: (element: HTMLElement) => AnswerRenderer;
+}
+
+function plainAnswers(element: HTMLElement): AnswerRenderer {
+  element.classList.add("tb-thread-plain");
+  return {
+    update: (text) => {
+      element.textContent = text;
+    },
+    destroy: () => {},
+  };
+}
+
+/** What one item shows: a completed message, or the pending one. */
+type ItemState =
+  | { turn: FollowUpTurn }
+  | { pending: FollowUpPending };
+
+/** One message: the user's instruction, then the answer, or one line about the revision. */
 class ThreadItem {
   readonly element = el("div", { class: "tb-thread-turn" });
   private readonly question = el("p", { class: "tb-thread-question" });
   private readonly answer = el("div", { class: "tb-card tb-thread-answer", attrs: { hidden: "" } });
   private readonly status = el("div", { class: "tb-status tb-thread-status", attrs: { hidden: "", role: "status" } });
-  private readonly markdown: MarkdownView;
+  private readonly renderer: AnswerRenderer;
   /** What the item was last drawn from. */
-  key = "";
+  private key = "";
 
   constructor(
-    view: TooleryView,
     readonly instruction: string,
+    renderAnswer: (element: HTMLElement) => AnswerRenderer,
   ) {
     const content = el("div", { class: "tb-content" });
     this.answer.append(content);
     this.question.textContent = instruction;
     this.element.append(this.question, this.answer, this.status);
-    this.markdown = hostMarkdown(content, view);
+    this.renderer = renderAnswer(content);
   }
 
-  /** Draws a completed turn, or the pending one (`pending` set). */
-  update(output: JsonObject | undefined, pending: FollowUpPending | null, locale: string): void {
-    const text = typeof output?.text === "string" ? output.text : "";
-    const running = pending?.status === "running";
-    const key = JSON.stringify([text, pending?.status ?? null, pending?.error?.code ?? null, locale]);
+  update(state: ItemState, locale: string): void {
+    const key = JSON.stringify([state, locale]);
     if (key === this.key) return;
     this.key = key;
+    const turn = "turn" in state ? state.turn : null;
+    const pending = "pending" in state ? state.pending : null;
+    const kind = turn ? turn.kind : (pending?.kind ?? null);
+    const running = pending?.status === "running";
+    const text = turn?.kind === "answer" ? turn.text : kind === "answer" ? (pending?.text ?? "") : "";
+    this.element.dataset.kind = kind ?? "pending";
+    this.element.classList.toggle("tb-thread-undone", turn?.kind === "revision" && turn.undone === true);
+
     this.answer.hidden = text === "";
-    if (text !== "") this.markdown.update(text, { streaming: running });
-    this.status.classList.remove("tb-thread-error");
-    if (running && text === "") {
+    if (text !== "") this.renderer.update(text, running);
+
+    this.status.classList.remove("tb-thread-error", "tb-thread-revision");
+    const line = (...parts: (Node | string)[]): void => {
       this.status.hidden = false;
-      this.status.replaceChildren(el("span", { class: "tb-spinner" }), el("span", { text: t(locale, "answering") }));
-    } else if (pending?.status === "error") {
-      const cancelled = pending.error?.code === "cancelled";
-      this.status.hidden = false;
-      this.status.classList.toggle("tb-thread-error", !cancelled);
-      this.status.replaceChildren(el("span", { text: cancelled ? t(locale, "cancelled") : errorText(locale, pending.error?.code ?? "unknown") }));
+      this.status.replaceChildren(...parts);
+    };
+    if (pending?.status === "error") {
+      const error: ErrorInfo | undefined = pending.error;
+      const stopped = error?.code === "cancelled";
+      this.status.classList.toggle("tb-thread-error", !stopped);
+      line(el("span", { text: stopped ? t(locale, "cancelled") : errorText(locale, error?.code ?? "unknown") }));
+    } else if (running && kind === "revision") {
+      line(el("span", { class: "tb-spinner" }), el("span", { text: t(locale, "revising") }));
+    } else if (running && text === "") {
+      line(el("span", { class: "tb-spinner" }), el("span", { text: t(locale, kind === "answer" ? "answering" : "running") }));
+    } else if (turn?.kind === "revision") {
+      this.status.classList.add("tb-thread-revision");
+      const parts: (Node | string)[] = [el("span", { class: "tb-thread-mark", text: t(locale, turn.undone ? "undone" : "resultUpdated") })];
+      if (turn.note) parts.push(el("span", { class: "tb-thread-note", text: turn.note }));
+      line(...parts);
     } else {
       this.status.hidden = true;
       this.status.replaceChildren();
@@ -52,19 +96,20 @@ class ThreadItem {
   }
 
   destroy(): void {
-    this.markdown.destroy();
+    this.renderer.destroy();
     this.element.remove();
   }
 }
 
 /**
- * The questions and answers of a "thread" follow-up (`snapshot.followUp`):
- * each question, each answer as Markdown, the pending one streaming, a
- * failed or stopped one with what happened. Hidden when there is nothing to
- * show or the tool's follow-up is not a thread. The input field belongs to
- * the host, so this draws none.
+ * The follow-up conversation (`snapshot.followUp`): each message the user
+ * sent, with its answer (Markdown when `renderAnswer` renders it), or one
+ * line saying the result was updated (and how, dimmed when undone); the
+ * message in progress as it streams; a failed or stopped one with what
+ * happened. Hidden while there is nothing to show. The input field and the
+ * undo control belong to the host, so this draws neither.
  *
- *     const thread = new FollowUpThread(view);
+ *     const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
  *     container.append(resultCard, thread.element);
  *     view.subscribe((snapshot) => thread.update(snapshot));
  */
@@ -72,13 +117,15 @@ export class FollowUpThread {
   readonly element = el("section", { class: "tb-thread", attrs: { hidden: "" } });
   private items: ThreadItem[] = [];
   private pending: ThreadItem | null = null;
+  private readonly renderAnswer: (element: HTMLElement) => AnswerRenderer;
 
-  constructor(private readonly view: TooleryView) {}
+  constructor(options: FollowUpThreadOptions = {}) {
+    this.renderAnswer = options.renderAnswer ?? plainAnswers;
+  }
 
   update(snapshot: ViewSnapshot): void {
-    const followUp = snapshot.followUp;
-    const turns: FollowUpTurn[] = followUp?.mode === "thread" ? followUp.turns : [];
-    const pending = followUp?.mode === "thread" ? followUp.pending : null;
+    const turns = snapshot.followUp?.turns ?? [];
+    const pending = snapshot.followUp?.pending ?? null;
     const { locale } = snapshot;
     this.element.setAttribute("aria-label", t(locale, "followUps"));
 
@@ -87,29 +134,29 @@ export class FollowUpThread {
       let item = this.items[index];
       if (item?.instruction !== turn.instruction) {
         item?.destroy();
-        // The answer that was streaming becomes this turn, so it is not drawn again.
+        // The message that was in progress becomes this turn, so it is not drawn again.
         if (this.pending && index === this.items.length && this.pending.instruction === turn.instruction) {
           item = this.pending;
           this.pending = null;
         } else {
-          item = new ThreadItem(this.view, turn.instruction);
+          item = new ThreadItem(turn.instruction, this.renderAnswer);
         }
       }
-      item.update(turn.output, null, locale);
+      item.update({ turn }, locale);
       items.push(item);
     });
     for (const stale of this.items.slice(items.length)) if (!items.includes(stale)) stale.destroy();
     this.items = items;
 
-    /** A question that just appeared, to bring into view once it is in the page. */
+    /** A message that just appeared, to bring into view once it is in the page. */
     let appeared: ThreadItem | null = null;
     if (pending) {
       if (this.pending?.instruction !== pending.instruction) {
         this.pending?.destroy();
-        this.pending = new ThreadItem(this.view, pending.instruction);
+        this.pending = new ThreadItem(pending.instruction, this.renderAnswer);
         appeared = this.pending;
       }
-      this.pending.update(pending.output, pending, locale);
+      this.pending.update({ pending }, locale);
     } else {
       this.pending?.destroy();
       this.pending = null;
@@ -119,8 +166,8 @@ export class FollowUpThread {
       if (this.element.children[index] !== item.element) this.element.insertBefore(item.element, this.element.children[index] ?? null);
     });
     this.element.hidden = children.length === 0;
-    // In a panel already at its full height the new question would be below the fold:
-    // show it, so the answer is seen to start. Only when it appears, not on each streamed part.
+    // In a panel already at its full height the new message would be below the fold:
+    // show it, so the reply is seen to start. Only when it appears, not on each streamed part.
     if (appeared && typeof appeared.element.scrollIntoView === "function") appeared.element.scrollIntoView({ block: "nearest" });
   }
 

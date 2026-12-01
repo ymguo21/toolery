@@ -4,7 +4,10 @@
  */
 
 import {
+  REVISED_RESULT_CLOSE,
+  REVISED_RESULT_OPEN,
   TooleryError,
+  UNDONE_PREFIX,
   type AiCallOptions,
   type AiClient,
   type AiFinishReason,
@@ -59,37 +62,66 @@ function messageText(message: AiMessage | undefined): string {
 
 const PROOFREAD = /<proofread_source>([\s\S]*?)<\/proofread_source>/;
 
-/** What `core/llm` asks for on a revise follow-up (`reviseRequest` in the protocol package; Formula to LaTeX adds a note after the first paragraph). */
-const REVISE = /^Revise your previous reply as requested below\.[\s\S]*\nRequest: ([\s\S]*)$/;
-
-/** The fake's version of a revised reply: the previous one, with the request noted below it. */
-export function fakeRevision(previous: string, request: string): string {
-  return `${previous}\n\n[Revised as asked: ${request.trim()}]`;
+/**
+ * The fake's revised result: the current one, with the request noted where
+ * the tool shows it: inside `<result>` tags when the result has them, as
+ * `\text{…}` after the formula for formula-latex (whose clean-up drops prose).
+ */
+export function fakeRevision(current: string, request: string, toolId = ""): string {
+  if (toolId === "formula-latex") {
+    const fence = /```[^\n]*\n([\s\S]*?)\n```/.exec(current);
+    const latex = (fence ? fence[1]! : current).trim().replace(/^\$\$|\$\$$/g, "").trim();
+    return `${latex} \\quad \\text{(revised as asked: ${request.trim().replace(/[\\{}$&#^_%~]/g, "")})}`;
+  }
+  const noted = `[Revised as asked: ${request.trim()}]`;
+  const close = current.lastIndexOf("</result>");
+  return close >= 0 ? `${current.slice(0, close)} ${noted}${current.slice(close)}` : `${current}\n\n${noted}`;
 }
 
-/** The fake's answer to the `n`th follow-up question about a result. */
+/** The note the fake adds after a revision. */
+export const FAKE_REVISION_NOTE = "Changed as asked (development host's fake AI).";
+
+/** The fake's answer to the `n`th follow-up message about a result. */
 export function fakeFollowUpAnswer(question: string, n: number): string {
-  return `A fixed answer from the development host's fake AI to follow-up question ${n}: “${question.trim()}”. A real model would answer it from the result above.`;
+  return `A fixed answer from the development host's fake AI to follow-up message ${n}: “${question.trim()}”. A real model would answer it from the result above.`;
 }
+
+const QUESTION_START = /^(what|why|how|when|where|which|who|whose|is|are|was|were|can|could|does|do|did|should|would|will|什么|为什么|为何|怎么|怎样|如何|哪|谁|是不是|是否|能否)/i;
+
+/** Whether the fake takes a follow-up message for a question: it ends with a question mark or starts with a question word. */
+export function looksLikeQuestion(message: string): boolean {
+  const text = message.trim();
+  return /[?？]$/.test(text) || QUESTION_START.test(text);
+}
+
+const TAGGED = new RegExp(`${REVISED_RESULT_OPEN}\\n([\\s\\S]*?)\\n${REVISED_RESULT_CLOSE}`);
 
 /**
- * A request with earlier turns (a follow-up): the last message is the new
- * request, the one before it the model's previous reply. A revise request
- * gets the previous reply back with the request noted; a question gets a
- * fixed answer that names it.
+ * A follow-up (a request with more than one message, as `answerFollowUp`
+ * sends): a question gets a fixed answer that names it; anything else a
+ * revision of the current result (the result restated in the last message
+ * after an undo, else the latest revised result, else the first reply) with
+ * the request noted, and a short note.
  */
-function followUpAnswer(request: AiRequest): string {
+function followUpReply(toolId: string, request: AiRequest): string {
   const messages = request.messages;
   const last = messageText(messages[messages.length - 1]);
-  const revise = REVISE.exec(last);
-  if (revise) return fakeRevision(messageText(messages[messages.length - 2]), revise[1]!);
-  const questions = messages.filter((message) => message.role === "user").length - 1;
-  return fakeFollowUpAnswer(last, questions);
+  const restated = last.startsWith(UNDONE_PREFIX) ? TAGGED.exec(last) : null;
+  const instruction = restated ? last.slice(last.indexOf(REVISED_RESULT_CLOSE) + REVISED_RESULT_CLOSE.length).trim() : last;
+  if (looksLikeQuestion(instruction)) return fakeFollowUpAnswer(instruction, messages.filter((m) => m.role === "user").length - 1);
+  let current = restated?.[1] ?? messageText(messages[1]);
+  if (!restated) {
+    for (const message of messages.slice(2)) {
+      const revised = message.role === "assistant" ? TAGGED.exec(messageText(message)) : null;
+      if (revised) current = revised[1]!;
+    }
+  }
+  return `${REVISED_RESULT_OPEN}\n${fakeRevision(current, instruction, toolId)}\n${REVISED_RESULT_CLOSE}\n${FAKE_REVISION_NOTE}`;
 }
 
 /** The scripted answer for one request of one tool. */
 export function fakeAnswer(toolId: string, request: AiRequest): string {
-  if (request.messages.length > 1) return followUpAnswer(request);
+  if (request.messages.length > 1) return followUpReply(toolId, request);
   const prompt = messageText(request.messages[request.messages.length - 1]);
   switch (toolId) {
     case "translate":

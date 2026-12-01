@@ -138,10 +138,9 @@
   ],
   "followUp": {
     "step": "fix",
-    "mode": "thread",
     "placeholder": {
-      "en": "Ask about the changes, e.g. “why was this comma removed?”",
-      "zh-Hans": "就修改提问，例如“这里为什么要改？”"
+      "en": "Ask about a change, or ask for another, e.g. “use ‘whereas’ here”",
+      "zh-Hans": "就修改提问，或提出调整，例如“这里用 whereas 更好”"
     }
   }
 }

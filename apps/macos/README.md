@@ -117,20 +117,23 @@ Symbol and color, `wand.and.stars` on orange when the tool has no `icon`, and
 
 A tool whose manifest has `followUp` (`ToolSummary.followUp`) gets an input bar at the
 bottom of its result panel, below the page (`FollowUpBar` in `Sources/AppShell`); other
-tools look as before. The field is disabled until a run of the panel has ended `done`
-(`followUpChanged` reports `available`), and shows the tool's placeholder or one for
-the mode ("Ask a follow-up…" for `thread`, "Describe a change…" for `revise`). Return sends
-the trimmed text with `CoreHost.followUp`; the field is cleared when the core accepts it
-and keeps the text (the refusal is logged) when it does not. Nothing is sent while an
-input method is composing. The button at the right end sends, or stops the running turn
-(`CoreHost.cancel`) while one runs. Tab moves the keyboard into the field when it is not
-in the page or another text field; Escape still closes the panel, and shortcuts without
-Command are ignored while typing in the field, as in any text field. The first follow-up
-of a panel pins it, as the pin button does, so that clicking into another app keeps the
-conversation; closing the panel unpins it as before. The page shows the result: a new
-version (`revise`) or the questions and answers (`thread`, in `core/markdown` and
-`core/diff-review`). All three bundled tools have the bar: Translate and Formula to LaTeX
-revise their result, Grammar review answers questions about its changes.
+tools look as before. The user types a question or asks for a change; the tool decides
+which, per message. The field is disabled until a run of the panel has ended `done`
+(`followUpChanged` reports `available`), and shows the tool's placeholder or the app's
+("Ask, or describe a change…"). Return sends the trimmed text with `CoreHost.followUp`;
+the field is cleared when the core accepts it and keeps the text (the refusal is logged)
+when it does not. Nothing is sent while an input method is composing. The button at the
+right end sends, or stops the running message (`CoreHost.cancel`) while one runs. Left of
+it, an undo button (`arrow.uturn.backward`) shows while `undoable` is above 0 and calls
+`CoreHost.followUpUndo`; it is disabled while a message runs, and has no keyboard
+shortcut (⌘Z belongs to the text field and to the review's own undo). Tab moves the
+keyboard into the field when it is not in the page or another text field; Escape still
+closes the panel, and shortcuts without Command are ignored while typing in the field, as
+in any text field. The first follow-up of a panel pins it, as the pin button does, so that
+clicking into another app keeps the conversation; closing the panel unpins it as before.
+The page shows the result and the conversation: answers below it, and a new version (a
+revision, or an earlier one after undo) in place of the old. All three bundled tools have
+the bar.
 
 ## How the Swift side maps to the boundary
 
@@ -152,7 +155,7 @@ reads; everything else stays `JSONValue`.
 | `providerChecked` | the completion of `CoreHost.checkProvider` |
 | `evaluateScript` | `JSContext.current().evaluateScript`, so step errors carry `toolery-step://<folder>/<path>:<line>` |
 | `loadTools` | `CoreHost.loadTools`, `CoreHost.tryTools` (validate one more without keeping it); `ToolLibrary` drives both |
-| `start`, `cancel`, `close`, `rerun`, `command`, `followUp`, `viewMessage`, `setNativeToolbar`, `setAppearance`, `sessionState` | methods of the same names on `CoreHost` (`state(session:)` for `sessionState`) |
+| `start`, `cancel`, `close`, `rerun`, `command`, `followUp`, `followUpUndo`, `viewMessage`, `setNativeToolbar`, `setAppearance`, `sessionState` | methods of the same names on `CoreHost` (`state(session:)` for `sessionState`) |
 | `checkProvider` | `CoreHost.checkProvider(_:completion:)` |
 | `dispose` | `CoreHost.shutdown()` |
 

@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { FollowUpState } from "@toolery/protocol";
 import { FollowUpThread } from "../src/follow-up.ts";
+import { markdownAnswers } from "../src/markdown-parts.ts";
 import { harness, snapshot, tick } from "../src/testing.ts";
 import { startMarkdownView } from "../views/markdown/app.ts";
 
-const thread = (change: Partial<FollowUpState> = {}): FollowUpState => ({
-  mode: "thread",
-  placeholder: "Ask about it",
+const conversation = (change: Partial<FollowUpState> = {}): FollowUpState => ({
+  placeholder: "Ask, or describe a change",
   available: true,
   turns: [],
   pending: null,
+  undoable: 0,
   ...change,
 });
 
@@ -22,11 +23,11 @@ afterEach(() => {
   root?.remove();
 });
 
-function mountThread() {
+function mountThread(markdown = true) {
   root = document.createElement("div");
   document.body.appendChild(root);
   const h = harness();
-  const component = new FollowUpThread(h.view);
+  const component = new FollowUpThread(markdown ? { renderAnswer: markdownAnswers(h.view) } : {});
   root.append(component.element);
   stop = () => component.destroy();
   return { h, component, push: (followUp?: FollowUpState, locale = "en") => component.update(snapshot({ followUp, locale })) };
@@ -37,71 +38,95 @@ const answers = (): string[] => [...root.querySelectorAll<HTMLElement>(".tb-thre
 const statuses = (): string[] => [...root.querySelectorAll<HTMLElement>(".tb-thread-status")].map((n) => (n.hidden ? "" : (n.textContent ?? "")));
 
 describe("FollowUpThread", () => {
-  it("is hidden without a thread follow-up, without turns, and for revise", () => {
+  it("is hidden without a follow-up or without messages", () => {
     const { component, push } = mountThread();
     push(undefined);
     expect(component.element.hidden).toBe(true);
-    push(thread());
-    expect(component.element.hidden).toBe(true);
-    push({ ...thread({ turns: [{ instruction: "x", output: { text: "y" } }] }), mode: "revise" });
+    push(conversation());
     expect(component.element.hidden).toBe(true);
     expect(questions()).toEqual([]);
   });
 
-  it("draws each question and each answer as Markdown, in order", () => {
+  it("draws answers as Markdown and revisions as one line, undone ones dimmed, in order", () => {
     const { component, push } = mountThread();
     push(
-      thread({
+      conversation({
         turns: [
-          { instruction: "Why?\nReally?", output: { text: "Because of **grammar**." } },
-          { instruction: "And then?", output: { text: "- one\n- two" } },
+          { kind: "answer", instruction: "Why?\nReally?", text: "Because of **grammar**." },
+          { kind: "revision", instruction: "more formal", note: "Made it formal.", undone: true },
+          { kind: "revision", instruction: "shorter", note: null },
         ],
       }),
     );
     expect(component.element.hidden).toBe(false);
-    expect(component.element.getAttribute("aria-label")).toBe("Follow-up questions");
-    expect(questions()).toEqual(["Why?\nReally?", "And then?"]);
+    expect(component.element.getAttribute("aria-label")).toBe("Follow-up conversation");
+    expect(questions()).toEqual(["Why?\nReally?", "more formal", "shorter"]);
+    expect(answers()).toEqual(["Because of grammar.", "(hidden)", "(hidden)"]);
     expect(root.querySelector(".tb-thread-answer strong")?.textContent).toBe("grammar");
-    expect(root.querySelectorAll(".tb-thread-answer li")).toHaveLength(2);
-    expect(statuses()).toEqual(["", ""]);
+    expect(statuses()).toEqual(["", "UndoneMade it formal.", "Result updated"]);
+    const turns = [...root.querySelectorAll<HTMLElement>(".tb-thread-turn")];
+    expect(turns.map((turn) => [turn.dataset.kind, turn.classList.contains("tb-thread-undone")])).toEqual([
+      ["answer", false],
+      ["revision", true],
+      ["revision", false],
+    ]);
   });
 
-  it("streams the pending answer, then keeps the same element as a completed turn", async () => {
+  it("shows the pending message before its kind is known, then as an answer streaming, and keeps the element when it completes", async () => {
     const { push } = mountThread();
-    push(thread({ pending: { instruction: "Why?", status: "running" } }));
+    push(conversation({ pending: { instruction: "Why?", status: "running", kind: null } }));
     expect(questions()).toEqual(["Why?"]);
     expect(answers()).toEqual(["(hidden)"]);
-    expect(statuses()).toEqual(["Answering…"]);
+    expect(statuses()).toEqual(["Working…"]);
     expect(root.querySelector(".tb-thread-status .tb-spinner")).not.toBeNull();
-    push(thread({ pending: { instruction: "Why?", status: "running", output: { text: "Because **gram" } } }));
+    push(conversation({ pending: { instruction: "Why?", status: "running", kind: "answer", text: "Because **gram" } }));
     await tick(40);
     expect(statuses()).toEqual([""]);
     expect(root.querySelector(".tb-thread-answer strong")?.textContent).toBe("gram");
     const element = root.querySelector(".tb-thread-turn");
-    push(thread({ turns: [{ instruction: "Why?", output: { text: "Because **grammar**." } }] }));
+    push(conversation({ turns: [{ kind: "answer", instruction: "Why?", text: "Because **grammar**." }] }));
     await tick(40);
     expect(root.querySelector(".tb-thread-turn")).toBe(element);
     expect(root.querySelectorAll(".tb-thread-turn")).toHaveLength(1);
     expect(answers()).toEqual(["Because grammar."]);
   });
 
-  it("shows why an answer failed or that it was stopped, in the interface language", () => {
+  it("shows a revision in progress as Revising…, then as Result updated with its note", () => {
     const { push } = mountThread();
-    const turns = [{ instruction: "Q1", output: { text: "A1" } }];
-    push(thread({ turns, pending: { instruction: "Q2", status: "error", error: { code: "network", message: "offline" }, output: { text: "Par" } } }));
+    push(conversation({ pending: { instruction: "shorter", status: "running", kind: "revision" } }), "zh-Hans");
+    expect(statuses()).toEqual(["正在修改…"]);
+    expect(answers()).toEqual(["(hidden)"]);
+    push(conversation({ turns: [{ kind: "revision", instruction: "shorter", note: "短了一些。" }] }), "zh-Hans");
+    expect(statuses()).toEqual(["结果已更新短了一些。"]);
+    expect(root.querySelector(".tb-thread-note")?.textContent).toBe("短了一些。");
+  });
+
+  it("shows why a message failed or that it was stopped, in the interface language", () => {
+    const { push } = mountThread();
+    const turns = [{ kind: "answer" as const, instruction: "Q1", text: "A1" }];
+    push(conversation({ turns, pending: { instruction: "Q2", status: "error", kind: "answer", text: "Par", error: { code: "network", message: "offline" } } }));
     expect(questions()).toEqual(["Q1", "Q2"]);
     expect(answers()).toEqual(["A1", "Par"]);
     expect(statuses()).toEqual(["", "Could not reach the AI service. Check the network connection."]);
     expect(root.querySelector(".tb-thread-error")).not.toBeNull();
-    push(thread({ turns, pending: { instruction: "Q2", status: "error", error: { code: "cancelled", message: "Cancelled" } } }), "zh-Hans");
+    push(conversation({ turns, pending: { instruction: "Q2", status: "error", kind: "revision", error: { code: "cancelled", message: "Cancelled" } } }), "zh-Hans");
     expect(statuses()).toEqual(["", "已停止。"]);
     expect(root.querySelector(".tb-thread-error")).toBeNull();
-    push(thread({ turns, pending: { instruction: "Q3", status: "running" } }), "zh-Hans");
+    push(conversation({ turns, pending: { instruction: "Q3", status: "running", kind: "answer" } }), "zh-Hans");
     expect(questions()).toEqual(["Q1", "Q3"]);
     expect(statuses()).toEqual(["", "正在回答…"]);
   });
 
-  it("scrolls a new question into view when it appears, not on every streamed part", () => {
+  it("draws answers as plain text without a Markdown renderer", () => {
+    const { push } = mountThread(false);
+    push(conversation({ turns: [{ kind: "answer", instruction: "Why?", text: "Line **one**\nline two" }] }));
+    const answer = root.querySelector<HTMLElement>(".tb-thread-answer .tb-content")!;
+    expect(answer.textContent).toBe("Line **one**\nline two");
+    expect(answer.classList.contains("tb-thread-plain")).toBe(true);
+    expect(answer.querySelector("strong")).toBeNull();
+  });
+
+  it("scrolls a new message into view when it appears, not on every streamed part", () => {
     const scrolled: Element[] = [];
     const original = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
@@ -109,16 +134,17 @@ describe("FollowUpThread", () => {
     };
     try {
       const { push } = mountThread();
-      push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }] }));
+      const turns = [{ kind: "answer" as const, instruction: "Q1", text: "A1" }];
+      push(conversation({ turns }));
       expect(scrolled).toHaveLength(0);
-      push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }], pending: { instruction: "Q2", status: "running" } }));
+      push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: null } }));
       expect(scrolled).toHaveLength(1);
       expect(scrolled[0]?.querySelector(".tb-thread-question")?.textContent).toBe("Q2");
-      push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }], pending: { instruction: "Q2", status: "running", output: { text: "Par" } } }));
-      push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }], pending: { instruction: "Q2", status: "running", output: { text: "Partial" } } }));
-      push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }, { instruction: "Q2", output: { text: "Done" } }] }));
+      push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: "answer", text: "Par" } }));
+      push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: "answer", text: "Partial" } }));
+      push(conversation({ turns: [...turns, { kind: "answer", instruction: "Q2", text: "Done" }] }));
       expect(scrolled).toHaveLength(1);
-      push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }, { instruction: "Q2", output: { text: "Done" } }], pending: { instruction: "Q3", status: "running" } }));
+      push(conversation({ turns: [...turns, { kind: "answer", instruction: "Q2", text: "Done" }], pending: { instruction: "Q3", status: "running", kind: null } }));
       expect(scrolled).toHaveLength(2);
     } finally {
       HTMLElement.prototype.scrollIntoView = original;
@@ -127,8 +153,8 @@ describe("FollowUpThread", () => {
 
   it("empties when the conversation is cleared", () => {
     const { component, push } = mountThread();
-    push(thread({ turns: [{ instruction: "Q1", output: { text: "A1" } }], pending: { instruction: "Q2", status: "running" } }));
-    push(thread());
+    push(conversation({ turns: [{ kind: "answer", instruction: "Q1", text: "A1" }], pending: { instruction: "Q2", status: "running", kind: null } }));
+    push(conversation());
     expect(component.element.hidden).toBe(true);
     expect(component.element.children).toHaveLength(0);
   });
@@ -145,7 +171,7 @@ describe("core/markdown with a follow-up", () => {
 
   it("keeps the result on top and the conversation below it; copy still copies the result", () => {
     const h = mountMarkdown();
-    h.push(snapshot({ props: { text: "The **result**." }, followUp: thread({ turns: [{ instruction: "Why?", output: { text: "Because." } }] }) }));
+    h.push(snapshot({ props: { text: "The **result**." }, followUp: conversation({ turns: [{ kind: "answer", instruction: "Why?", text: "Because." }] }) }));
     const view = root.querySelector(".tb-markdown-view")!;
     const children = [...view.children];
     const card = root.querySelector(".tb-markdown-card")!;
@@ -158,18 +184,23 @@ describe("core/markdown with a follow-up", () => {
     expect(h.actions("copy")[0]!.payload).toEqual({ text: "The **result**." });
   });
 
-  it("in revise mode draws only the new version, which arrives as a new run", async () => {
+  it("shows a revision as a new run with the new text, and an undo as the old run with the old text", async () => {
     const h = mountMarkdown();
-    const revise = { ...thread(), mode: "revise" as const };
-    h.push(snapshot({ props: { text: "Version one." }, followUp: revise }));
-    h.push(snapshot({ runId: "run-2", status: "running", props: { text: null }, followUp: { ...revise, pending: { instruction: "shorter", status: "running" } } }));
+    h.push(snapshot({ props: { text: "Version one." }, followUp: conversation() }));
+    const pending = { instruction: "shorter", status: "running" as const, kind: "revision" as const };
+    h.push(snapshot({ runId: "run-2", status: "running", props: { text: null }, followUp: conversation({ pending }) }));
     expect(root.querySelector<HTMLElement>(".tb-status")?.hidden).toBe(false);
-    h.push(snapshot({ runId: "run-2", props: { text: "V1." }, followUp: { ...revise, turns: [{ instruction: "shorter", output: { text: "V1." } }] } }));
+    expect(root.querySelector(".tb-thread")?.textContent).toContain("Revising…");
+    const turns = [{ kind: "revision" as const, instruction: "shorter", note: null }];
+    h.push(snapshot({ runId: "run-2", props: { text: "V1." }, followUp: conversation({ turns, undoable: 1 }) }));
     await tick(40);
-    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("V1.");
-    expect(root.querySelector<HTMLElement>(".tb-thread")?.hidden).toBe(true);
+    expect(root.querySelector(".tb-markdown-card .tb-content")?.textContent?.trim()).toBe("V1.");
     h.command("copy");
     expect(h.actions("copy")[0]!.payload).toEqual({ text: "V1." });
+    h.push(snapshot({ runId: "run-1", props: { text: "Version one." }, followUp: conversation({ turns: [{ ...turns[0]!, undone: true }] }) }));
+    await tick(40);
+    expect(root.querySelector(".tb-markdown-card .tb-content")?.textContent?.trim()).toBe("Version one.");
+    expect(root.querySelector(".tb-thread-undone")).not.toBeNull();
   });
 });
 

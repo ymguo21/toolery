@@ -8,39 +8,23 @@
  * rendered: it is passed on as it is, without an AI call. An image is sent to
  * the AI with the prompts, and the reply streams to the view as it grows.
  *
- * A follow-up ("revise" in the manifest) changes the formula as the user
- * asks: a misread symbol, but also "align at the equals signs" or "rename x
- * to t", for a screenshot or for LaTeX the user gave. It sends the same first
- * message (the image and the prompt, or the user's LaTeX), the current
- * version as the AI's reply, and `reviseRequest` from the protocol package,
- * the request `core/llm` sends for its own revise turns, with `EDIT_NOTE`
- * after its opening paragraph.
+ * A follow-up (a question about the formula, or a change to make to it: a
+ * misread symbol, but also "align at the equals signs" or "rename x to t")
+ * goes to `answerFollowUp` from the protocol package with the request of the
+ * first run, as `core/llm` does, and `EDIT_NOTE`. It works the same for a
+ * screenshot and for LaTeX the user gave.
  */
 
-import {
-  defineStep,
-  REVISE_FRAME,
-  reviseRequest,
-  TooleryError,
-  type AiContentPart,
-  type AiMessage,
-  type JsonObject,
-  type StepFollowUp,
-} from "@toolery/protocol";
+import { answerFollowUp, defineStep, TooleryError, type AiContentPart, type AiRequest, type JsonObject } from "@toolery/protocol";
 
 /**
- * The system prompt says to reproduce what is written and change nothing;
- * a follow-up asks for exactly such changes, so this tells the model that
- * the request wins. Only on follow-ups: the first run is unchanged.
+ * Added to the follow-up note. The system prompt says to reproduce what is
+ * written and change nothing; a requested change is exactly such a change,
+ * so this says the request wins. Only on follow-ups: the first run is unchanged.
  */
 export const EDIT_NOTE =
-  "The request may change the formula itself (its notation, layout, symbols or content): carry it out even where the instructions above say to reproduce what is written. " +
-  "The output rules above still apply: LaTeX only, as KaTeX supports it.";
-
-/** The last user message of a follow-up: `reviseRequest` with `EDIT_NOTE` after its opening paragraph. */
-export function editRequest(followUp: Pick<StepFollowUp, "instruction" | "turns">): string {
-  return `${REVISE_FRAME}\n\n${EDIT_NOTE}${reviseRequest(followUp).slice(REVISE_FRAME.length)}`;
-}
+  "A requested change may alter the formula itself (its notation, layout, symbols or content): make it inside the tags even where the instructions above say to reproduce what is written. " +
+  "The other rules for the LaTeX still apply: LaTeX only, as KaTeX supports it.";
 
 function stringInput(input: JsonObject, key: string): string {
   const value = input[key];
@@ -55,24 +39,19 @@ function numberInput(input: JsonObject, key: string): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-export default defineStep({
+export default defineStep<JsonObject, JsonObject>({
   name: "formula-latex/recognize",
-  async run(input, context) {
+  async run(input, context): Promise<JsonObject> {
     const source = context.input;
     const followUp = context.followUp;
     if (source.kind === "text" && !followUp) return { text: source.text, reasoning: null, finishReason: "stop" };
 
-    // The version a follow-up revises; checked before anything is read or sent.
-    const previous = followUp?.previous.text;
-    if (followUp && (typeof previous !== "string" || previous.trim() === "")) {
-      throw new TooleryError({ code: "step_failed", message: "recognize: a follow-up needs the text of the previous result, but it has none" });
-    }
     const [system, prompt] = await Promise.all([
       context.readText(stringInput(input, "systemFile")),
       source.kind === "image" ? context.readText(stringInput(input, "promptFile")) : Promise.resolve(""),
     ]);
     context.cancel.throwIfCancelled();
-    // The first message as in the first run: the image with the prompt, or the LaTeX the user gave.
+    // The first message: the image with the prompt, or (on a follow-up about text input) the LaTeX the user gave.
     const first: string | AiContentPart[] =
       source.kind === "text"
         ? source.text
@@ -80,26 +59,24 @@ export default defineStep({
             { type: "image", image: source.image },
             { type: "text", text: prompt },
           ];
-    const messages: AiMessage[] = [{ role: "user", content: first }];
-    if (followUp) messages.push({ role: "assistant", content: previous as string }, { role: "user", content: editRequest(followUp) });
+    const request: AiRequest = {
+      system,
+      messages: [{ role: "user", content: first }],
+      temperature: numberInput(input, "temperature"),
+      maxTokens: numberInput(input, "maxTokens"),
+    };
+    if (followUp) return { ...(await answerFollowUp(context, request, { note: EDIT_NOTE })) };
+
     let text = "";
     let reasoning = "";
-    const result = await context.host.ai.complete(
-      {
-        system,
-        messages,
-        temperature: numberInput(input, "temperature"),
-        maxTokens: numberInput(input, "maxTokens"),
+    const result = await context.host.ai.complete(request, {
+      cancel: context.cancel,
+      onEvent: (event) => {
+        if (event.type === "text") text += event.delta;
+        else reasoning += event.delta;
+        context.progress({ text, reasoning: reasoning === "" ? null : reasoning, finishReason: null });
       },
-      {
-        cancel: context.cancel,
-        onEvent: (event) => {
-          if (event.type === "text") text += event.delta;
-          else reasoning += event.delta;
-          context.progress({ text, reasoning: reasoning === "" ? null : reasoning, finishReason: null });
-        },
-      },
-    );
+    });
     return { text: result.text, reasoning: result.reasoning ? result.reasoning : null, finishReason: result.finishReason };
   },
 });

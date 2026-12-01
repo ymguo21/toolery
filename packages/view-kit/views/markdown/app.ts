@@ -1,6 +1,6 @@
 import type { TooleryView, ViewSnapshot } from "@toolery/protocol";
 import { FollowUpThread } from "../../src/follow-up.ts";
-import { hostMarkdown, ReasoningBlock } from "../../src/markdown-parts.ts";
+import { hostMarkdown, markdownAnswers, ReasoningBlock } from "../../src/markdown-parts.ts";
 import {
   applyTheme,
   cancelCommand,
@@ -23,9 +23,9 @@ import {
  * core/markdown: the generic result view. Shows `props.text` inside a
  * translucent macOS card, `props.reasoning` as a collapsible disclosure card,
  * a status line while running, and errors with retry. `props.params` names
- * the tool's parameters to offer as toolbar controls. A "thread" follow-up
- * conversation follows below the result; a "revise" one needs nothing here,
- * since each version arrives as `props.text`.
+ * the tool's parameters to offer as toolbar controls. The follow-up
+ * conversation follows below the result; a new version from a revision or
+ * an undo arrives as `props.text` like any result.
  */
 export function startMarkdownView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
   const toolbar = el("div");
@@ -34,7 +34,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
   const content = el("div", { class: "tb-content" });
   const errors = new ErrorArea(view, SHORTCUTS.retry);
   const card = el("section", { class: "tb-card tb-card-elevated tb-markdown-card" }, [status.element, content, errors.element]);
-  const thread = new FollowUpThread(view);
+  const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
   const container = el("div", { class: "tb-view tb-markdown-view" }, [toolbar, reasoning.element, card, thread.element]);
   root.replaceChildren(container);
   const markdown = hostMarkdown(content, view);

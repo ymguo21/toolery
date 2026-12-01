@@ -28,6 +28,7 @@ export {
 export { applyTheme } from "./theme.ts";
 export { t, pickStrings, errorText, localize, languageName, type MessageKey } from "./i18n.ts";
 export { COPIED_FEEDBACK_MS } from "./constants.ts";
+export { FollowUpThread, type AnswerRenderer, type FollowUpThreadOptions } from "./follow-up.ts";
 
 /** The shortcuts views use for their usual commands. */
 export const SHORTCUTS = {

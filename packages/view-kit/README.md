@@ -12,8 +12,8 @@ A tool's own view imports this package and `@toolery/view-bridge` as libraries, 
 
 | Import | Contents |
 |---|---|
-| `@toolery/view-kit` | Everything: Markdown, math and code rendering, `FollowUpThread` (the conversation of a `thread` follow-up), plus all of `/page`. |
-| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: elements, copy and close through the host, the command bar, theme, strings, status line, error area, the usual commands. |
+| `@toolery/view-kit` | Everything: Markdown, math and code rendering, `markdownAnswers` (follow-up answers as Markdown for `FollowUpThread`), plus all of `/page`. |
+| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: elements, copy and close through the host, the command bar, theme, strings, status line, error area, the usual commands, and `FollowUpThread` (the follow-up conversation; answers as plain text unless given a renderer). |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick`: drive a view in tests (needs a DOM such as happy-dom). |
 | `@toolery/view-kit/styles/base.css` | Tokens, controls, cards, Markdown and KaTeX styles; `styles/tokens.css` and `styles/commandbar.css` on their own. |

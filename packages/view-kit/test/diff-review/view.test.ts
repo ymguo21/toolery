@@ -660,49 +660,54 @@ describe("commands", () => {
   });
 });
 
-describe("a revise follow-up", () => {
-  /** A snapshot of another run of the same panel, as a revise turn makes. */
-  const ofRun = (runId: string, options: SnapshotOptions): ViewSnapshot => {
-    const value = snapshot(options);
-    return { ...value, state: { ...value.state, runId } };
-  };
-
-  it("drops the decisions about the old version and reviews the new one", () => {
-    mount(reviewOf(ORIGINAL, REVISED));
-    click("accept");
-    click("reject");
-    expect(states()).toEqual(["accepted", "rejected", "pending", "pending"]);
-    // The turn starts: the steps after the revised one have no output yet.
-    transport.push({ type: "snapshot", snapshot: ofRun("run-2", { original: ORIGINAL, revised: "<result>There were", diff: null, status: "running" }) });
-    expect(root.querySelectorAll(".dr-chg")).toHaveLength(0);
-    expect(root.textContent).toContain("Checking the text…");
-    const revisedAgain = "There were five apples. She goes to school. I received your message.";
-    transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, revisedAgain)) });
-    expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
-    expect([...root.querySelectorAll(".dr-chg ins")].map((n) => n.textContent)).toContain("received");
-    expect(currentId()).toBe("c0");
-  });
-
-  it("reviews a new version that equals the old one afresh, since it is a new run", () => {
-    mount(reviewOf(ORIGINAL, REVISED));
-    click("accept");
-    transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, REVISED)) });
-    expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
-  });
-});
-
-describe("a thread follow-up", () => {
-  const followUp = (change: Partial<FollowUpState> = {}): FollowUpState => ({
-    mode: "thread",
-    placeholder: "Ask about the changes",
+describe("follow-ups", () => {
+  const conversation = (change: Partial<FollowUpState> = {}): FollowUpState => ({
+    placeholder: "Ask about a change, or ask for another",
     available: true,
     turns: [],
     pending: null,
+    undoable: 0,
     ...change,
   });
-  const push = (state: FollowUpState): void =>
-    transport.push({ type: "snapshot", snapshot: { ...snapshot(reviewOf(ORIGINAL, REVISED)), followUp: state } });
+  /** A snapshot of run `runId` of the same panel, with the follow-up state. */
+  const ofRun = (runId: string, options: SnapshotOptions, followUp: FollowUpState): ViewSnapshot => {
+    const value = snapshot(options);
+    return { ...value, state: { ...value.state, runId }, followUp };
+  };
   const questions = (): string[] => [...root.querySelectorAll(".tb-thread-question")].map((n) => n.textContent ?? "");
+  const REVISED_AGAIN = "There were five apples. She went to school. I receive your message.";
+
+  it("carries decisions over a revision to the changes that stayed the same; altered changes are undecided", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept");
+    click("reject");
+    click("accept");
+    expect(states()).toEqual(["accepted", "rejected", "accepted", "pending"]);
+    // The revision starts: a new run, its diff not made yet.
+    const pending = { instruction: "use 'went' there", status: "running" as const, kind: "revision" as const };
+    transport.push({ type: "snapshot", snapshot: ofRun("run-2", { original: ORIGINAL, revised: "<result>There were", diff: null, status: "running" }, conversation({ pending })) });
+    expect(root.querySelectorAll(".dr-chg")).toHaveLength(0);
+    expect(root.textContent).toContain("Checking the text…");
+    transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, REVISED_AGAIN), conversation({ turns: [{ kind: "revision", instruction: pending.instruction, note: null }], undoable: 1 })) });
+    expect(root.querySelectorAll(".dr-chg")).toHaveLength(4);
+    expect(root.textContent).toContain("went");
+    expect(states()).toEqual(["accepted", "pending", "accepted", "pending"]);
+    expect(currentId()).toBe("c3");
+    expect(root.querySelector(".tb-thread")?.textContent).toContain("Result updated");
+  });
+
+  it("carries the decisions back on undo, and reviews a different text afresh", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    click("accept");
+    transport.push({ type: "snapshot", snapshot: ofRun("run-2", reviewOf(ORIGINAL, REVISED_AGAIN), conversation({ undoable: 1 })) });
+    expect(states()).toEqual(["accepted", "pending", "pending", "pending"]);
+    click("reject");
+    transport.push({ type: "snapshot", snapshot: ofRun("run-1", reviewOf(ORIGINAL, REVISED), conversation()) });
+    expect(states()).toEqual(["accepted", "pending", "pending", "pending"]);
+    // A rerun with other text: nothing to carry.
+    transport.push({ type: "snapshot", snapshot: ofRun("run-3", reviewOf("Their was one.", "There was one."), conversation()) });
+    expect(states()).toEqual(["pending"]);
+  });
 
   it("answers below the review and leaves decisions, the current change and an explanation as they are", async () => {
     mount(reviewOf(ORIGINAL, REVISED), (text) => `<p class="md">${text.replace(/</g, "&lt;")}</p>`);
@@ -720,32 +725,33 @@ describe("a thread follow-up", () => {
       // Not redrawn at all: the same elements, so a selection or an edit in them survives.
       expect(root.querySelector(".dr-doc-card")).toBe(card);
     };
+    const push = (followUp: FollowUpState): void => transport.push({ type: "snapshot", snapshot: { ...snapshot(reviewOf(ORIGINAL, REVISED)), followUp } });
 
-    push(followUp());
+    push(conversation());
     kept();
     expect(root.querySelector<HTMLElement>(".tb-thread")?.hidden).toBe(true);
 
-    push(followUp({ pending: { instruction: "Why was “were” chosen?", status: "running" } }));
+    push(conversation({ pending: { instruction: "Why was “were” chosen?", status: "running", kind: null } }));
     kept();
     const thread = root.querySelector<HTMLElement>(".tb-thread")!;
     expect(thread.hidden).toBe(false);
     expect(thread.previousElementSibling?.classList.contains("dr-body")).toBe(true);
     expect(questions()).toEqual(["Why was “were” chosen?"]);
-    expect(thread.textContent).toContain("Answering…");
+    expect(thread.textContent).toContain("Working…");
 
-    push(followUp({ pending: { instruction: "Why was “were” chosen?", status: "running", output: { text: "The subject is **plural**" } } }));
+    push(conversation({ pending: { instruction: "Why was “were” chosen?", status: "running", kind: "answer", text: "The subject is **plural**" } }));
     await tick(40);
     kept();
     expect(thread.querySelector(".tb-thread-answer strong")?.textContent).toBe("plural");
     const answer = thread.querySelector(".tb-thread-answer");
 
-    const turns = [{ instruction: "Why was “were” chosen?", output: { text: "The subject is **plural**." } }];
-    push(followUp({ turns }));
+    const turns = [{ kind: "answer" as const, instruction: "Why was “were” chosen?", text: "The subject is **plural**." }];
+    push(conversation({ turns }));
     await tick(40);
     kept();
     expect(thread.querySelector(".tb-thread-answer"), "the streamed answer became the turn, not a new element").toBe(answer);
 
-    push(followUp({ turns, pending: { instruction: "And the comma?", status: "error", error: { code: "network", message: "offline" } } }));
+    push(conversation({ turns, pending: { instruction: "And the comma?", status: "error", kind: null, error: { code: "network", message: "offline" } } }));
     kept();
     expect(questions()).toEqual(["Why was “were” chosen?", "And the comma?"]);
     expect(thread.querySelector(".tb-thread-error")?.textContent).toBe("Could not reach the AI service. Check the network connection.");
@@ -763,7 +769,7 @@ describe("a thread follow-up", () => {
     mount(reviewOf(ORIGINAL, REVISED));
     transport.push({
       type: "snapshot",
-      snapshot: { ...snapshot({ ...reviewOf(ORIGINAL, REVISED), theme: "dark", locale: "zh-Hans" }), followUp: followUp({ pending: { instruction: "为什么？", status: "running" } }) },
+      snapshot: { ...snapshot({ ...reviewOf(ORIGINAL, REVISED), theme: "dark", locale: "zh-Hans" }), followUp: conversation({ pending: { instruction: "为什么？", status: "running", kind: "answer" } }) },
     });
     expect(root.querySelector(".dr")?.getAttribute("data-theme")).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");

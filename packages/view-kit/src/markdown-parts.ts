@@ -1,6 +1,7 @@
 /** Markdown pieces of a view page: Markdown wired to the host, and the reasoning block. */
 
 import type { TooleryView } from "@toolery/protocol";
+import type { AnswerRenderer } from "./follow-up.ts";
 import { createMarkdownView, type MarkdownView } from "./view.ts";
 import { copyText, el, openUrl } from "./ui.ts";
 import { t } from "./i18n.ts";
@@ -13,6 +14,14 @@ export function hostMarkdown(element: HTMLElement, view: TooleryView): MarkdownV
     onCopyCode: (code) => void copyText(view, view.snapshot, code),
     copyCodeLabel: () => t(view.snapshot?.locale ?? "en", "copyCode"),
   });
+}
+
+/** Follow-up answers as Markdown through the host, for `new FollowUpThread({ renderAnswer: markdownAnswers(view) })`. */
+export function markdownAnswers(view: TooleryView): (element: HTMLElement) => AnswerRenderer {
+  return (element) => {
+    const markdown = hostMarkdown(element, view);
+    return { update: (text, streaming) => markdown.update(text, { streaming }), destroy: () => markdown.destroy() };
+  };
 }
 
 /** Collapsed-by-default block for the model's reasoning. Hidden when there is none. */

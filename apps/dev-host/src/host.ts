@@ -365,9 +365,9 @@ export class DevHost {
       },
       followUpChanged: (followUp, context) => {
         const pending = followUp.pending
-          ? `; "${followUp.pending.instruction}" ${followUp.pending.status === "running" ? "running" : `failed (${followUp.pending.error?.code ?? "unknown"})`}`
+          ? `; "${followUp.pending.instruction}" ${followUp.pending.kind ?? "(kind not known yet)"} ${followUp.pending.status === "running" ? "running" : `failed (${followUp.pending.error?.code ?? "unknown"})`}`
           : "";
-        this.log("info", `Follow-up of ${context.toolId}: ${followUp.available ? "available" : "not available"}, ${followUp.turns.length} turn(s)${pending}`);
+        this.log("info", `Follow-up of ${context.toolId}: ${followUp.available ? "available" : "not available"}, ${followUp.turns.length} turn(s), ${followUp.undoable} undoable${pending}`);
         this.emit({ type: "follow-up", followUp, ...context });
       },
       reportError: (error, context) => {

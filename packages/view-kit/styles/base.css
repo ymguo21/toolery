@@ -278,7 +278,7 @@
   font-size: 13px;
 }
 
-/* Follow-up conversation (thread mode): questions as bubbles, answers as cards */
+/* Follow-up conversation: messages as bubbles, answers as cards, revisions as one line */
 .tb-thread {
   display: flex;
   flex-direction: column;
@@ -307,6 +307,36 @@
 }
 .tb-thread-status.tb-thread-error {
   color: var(--tb-danger);
+}
+/* A revision: one compact line under the request, on the right like it. */
+.tb-thread-status.tb-thread-revision {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  max-width: 85%;
+  font-size: var(--tb-size-small);
+  color: var(--tb-muted);
+}
+.tb-thread-mark {
+  font-weight: 500;
+}
+.tb-thread-mark::before {
+  content: "✓ ";
+  color: var(--tb-accent);
+}
+.tb-thread-undone .tb-thread-question,
+.tb-thread-undone .tb-thread-status {
+  opacity: 0.55;
+}
+.tb-thread-undone .tb-thread-mark::before {
+  content: "↶ ";
+  color: var(--tb-muted);
+}
+.tb-thread-plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ───────── Markdown ───────── */

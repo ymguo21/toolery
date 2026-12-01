@@ -69,7 +69,7 @@ export interface SnapshotOptions {
   theme?: "light" | "dark";
   locale?: string;
   nativeToolbar?: boolean;
-  /** Default "run-1". A revise follow-up or a rerun shows up as a new run id. */
+  /** Default "run-1". A revision, an undo or a rerun shows up as another run id. */
   runId?: string;
   followUp?: FollowUpState;
 }

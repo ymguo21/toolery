@@ -9,7 +9,7 @@
  */
 
 import type { ErrorInfo, ImageRef, Json, JsonObject, PipelineInput } from "./core.ts";
-import type { ActionName, FollowUpMode, FollowUpTurn, ParamSpec, PipelineState } from "./tool.ts";
+import type { ActionName, ParamSpec, PipelineState } from "./tool.ts";
 
 export type Theme = "light" | "dark";
 
@@ -43,30 +43,39 @@ export interface ViewSnapshot {
 
 /**
  * The follow-up conversation of a panel. It lives as long as the panel and
- * is cleared by any `rerun` that starts over. The input field belongs to the
- * host; a view only shows what it needs of this (a thread conversation, for example).
+ * is cleared by a `rerun` that starts over. The input field (and the undo
+ * control) belong to the host; a view shows the conversation, and shows the
+ * current version of the result from its props as usual.
  */
 export interface FollowUpState {
-  mode: FollowUpMode;
   /** The manifest's placeholder in the interface language, or null. */
   placeholder: string | null;
-  /** True when a follow-up would be accepted now: the panel has a run that ended "done" to build on. */
+  /** True when a follow-up would be accepted now: the panel has a result that ended "done" to build on. */
   available: boolean;
-  /** Completed turns, oldest first. */
+  /** Completed messages, oldest first. Without the revisions' outputs: the current version is in `props`. */
   turns: FollowUpTurn[];
   /**
-   * The turn in progress, or the last one that failed or was cancelled
+   * The message in progress, or the last one that failed or was stopped
    * (status "error", with the error; code "cancelled" when it was stopped); else null.
-   * revise: no `output` here (it is in `state`, partial while running).
-   * thread: `output` is the partial answer while running.
    */
   pending: FollowUpPending | null;
+  /** How many revisions can be undone now, 0 to 5 (one more while a failed or stopped revision is shown). */
+  undoable: number;
 }
+
+/** One completed follow-up message. */
+export type FollowUpTurn =
+  | { kind: "answer"; instruction: string; text: string }
+  /** The result was replaced; `note` says how. `undone` once the user went back past this version. */
+  | { kind: "revision"; instruction: string; note: string | null; undone?: boolean };
 
 export interface FollowUpPending {
   instruction: string;
   status: "running" | "error";
-  output?: JsonObject;
+  /** null until the step has said which it is. */
+  kind: "answer" | "revision" | null;
+  /** The partial answer. A revision's partial output is in `state`, as the follow-up step's output. */
+  text?: string;
   error?: ErrorInfo;
 }
 

@@ -107,6 +107,14 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
                 guard let self else { return }
                 self.core.cancel(session: self.session)
             }
+            followUpBar.onUndo = { [weak self] in
+                guard let self else { return }
+                do {
+                    try self.core.followUpUndo(session: self.session)
+                } catch {
+                    NSLog("Toolery: undo refused: \(error)")
+                }
+            }
         }
 
         toolbar.onPin = onPin

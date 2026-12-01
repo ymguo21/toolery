@@ -1,6 +1,6 @@
 # translate
 
-Translates selected text or a screenshot into your language. A single word or short phrase gets a short dictionary entry instead of a plain translation. You can edit the source and translate again, swap source and translation, ask for a change to the translation by typing below it ("more formal", "keep the term in English"), and write the translation back over the selection.
+Translates selected text or a screenshot into your language. A single word or short phrase gets a short dictionary entry instead of a plain translation. You can edit the source and translate again, swap source and translation, ask about the translation or for a change to it by typing below it ("what does this term mean?", "more formal", "keep the term in English") and undo a change, and write the translation back over the selection.
 
 As an example it shows: core text steps chained by references, a TypeScript step that makes the decision a manifest cannot (which prompt to use), a text tool that still sends the screenshot to the AI, and a view of its own with a parameter in the toolbar.
 
@@ -14,7 +14,7 @@ As an example it shows: core text steps chained by references, a TypeScript step
 
 The view (`./view/index.html`, source in `view/`) gets `source`, `translation`, `reasoning`, `sourceLanguage`, `targetLanguage` and `kind`: an editable source card above a Markdown translation card, with the `target` parameter as a toolbar control. Enter in the source translates the edited text again (⇧↩ inserts a line break). Commands: Swap, Replace original (primary, only for selected text), Copy, Cancel, Close. Actions: `copy`, `replace-selection`, `close`.
 
-`"followUp": { "step": "translate", "mode": "revise" }` lets the user ask for changes once a translation is complete. Each request runs `translate` again (steps 1 to 4 keep their outputs), and `core/llm` sends the same prompt, the current translation and the request; the view shows the new translation as it shows any.
+`"followUp": { "step": "translate" }` lets the user keep working on a complete translation by typing below it. `core/llm` sends the same prompt, the translation and the conversation so far, and the model decides per message: a question gets an answer below the translation, which stays as it is; a request for a change gets a new translation, a new run in which steps 1 to 4 keep their outputs, shown as the view shows any translation. Changes can be undone, up to 5. The view shows the conversation below the translation card.
 
 ## Prompt modes (`steps/build-prompt.ts`)
 

@@ -2,7 +2,8 @@
  * The `core/diff-review` view: inline proofreading diff with an editable
  * document card and a collapsible accordion change list so every change's
  * accepted / rejected / pending state is immediately visible. Questions the
- * user asks about the changes (a "thread" follow-up) follow below the review.
+ * user sends about the review (follow-ups) follow below it. A new diff for the same
+ * original, from a revision, an undo or a rerun, keeps the decisions already made (`carryReview`).
  */
 
 import {
@@ -17,9 +18,10 @@ import { changeContext, previewRewrite, type DiffResult, type ReviewChange } fro
 import { createCommandBar, IS_MAC, type CommandSpec } from "../../src/commands.ts";
 import { setHtml } from "../../src/dom.ts";
 import { FollowUpThread } from "../../src/follow-up.ts";
+import { markdownAnswers } from "../../src/markdown-parts.ts";
 import { stringListProp } from "../../src/page.ts";
 import { applyTheme } from "../../src/theme.ts";
-import { ReviewSession } from "./session.ts";
+import { carryReview, ReviewSession, type ReviewMemory } from "./session.ts";
 import { format, stringsFor, type Strings } from "./strings.ts";
 
 /** Renders Markdown to sanitised HTML (view-kit's `renderMarkdown`). */
@@ -86,6 +88,10 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   let strings: Strings = stringsFor("en");
   let session: ReviewSession | null = null;
   let sessionKey = "";
+  /** The last review and the original text it was of, kept while a new diff is being made. */
+  let memory: (ReviewMemory & { original: string }) | null = null;
+  /** The original text the current session reviews. */
+  let sessionOriginal = "";
   let status: { kind: "ok" | "error"; text: string } | null = null;
   const explanations = new Map<string, Explanation>();
   let scrollPending = false;
@@ -98,9 +104,9 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   const container = el("div", { class: "dr", role: "application" });
   const toolbar = el("div");
   const body = el("div", { class: "dr-body" });
-  // Questions about the changes (a "thread" follow-up), below the review. Outside
+  // The follow-up conversation, below the review. Outside
   // `body`, which every render rebuilds: a streaming answer keeps its place.
-  const thread = new FollowUpThread(view);
+  const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
   container.append(toolbar, body, thread.element);
   root.append(container);
 
@@ -119,8 +125,9 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   const keyOf = (diff: DiffResult): string =>
     `${snapshot?.state.runId ?? ""}|${diff.changes.map((c) => `${c.beforeStart}:${c.before}\u0000${c.after}`).join("|")}`;
 
-  const syncSession = (diff: DiffResult | null): void => {
+  const syncSession = (diff: DiffResult | null, original: string): void => {
     if (!diff) {
+      if (session) memory = { ...session.memory(), original: sessionOriginal };
       session = null;
       sessionKey = "";
       expandedId = null;
@@ -128,7 +135,15 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     }
     const key = keyOf(diff);
     if (key !== sessionKey) {
+      const previous = session ? { ...session.memory(), original: sessionOriginal } : memory;
       session = new ReviewSession(diff.changes);
+      // A new diff of the same text (a revision, an undo, a rerun): keep what the user decided.
+      if (previous && previous.original === original) {
+        const carried = carryReview(previous, diff.changes);
+        session.adopt(carried.decisions, carried.currentId);
+      }
+      memory = null;
+      sessionOriginal = original;
       sessionKey = key;
       status = null;
       editing = false;
@@ -645,7 +660,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     container.dataset.theme = snapshot.theme;
     container.lang = snapshot.locale.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
     const { original, revised, diff } = props();
-    syncSession(diff);
+    syncSession(diff, original);
     const current = phase();
     const parts: HTMLElement[] = [];
 

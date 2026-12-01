@@ -26,7 +26,6 @@
 import type {
   ActionName,
   ErrorInfo,
-  FollowUpMode,
   FollowUpState,
   HostSettings,
   ImageData,
@@ -153,11 +152,12 @@ export interface NativeHost {
   viewCommandsChanged?(sessionId: string, toolbarJson: string): void;
 
   /**
-   * The follow-up state of the session changed in a way an input field cares
-   * about: availability, a turn starting or ending, the turns being cleared;
-   * not for streamed parts of an answer. `followUpJson` is a `FollowUpState`
-   * (the `followUp` of snapshots). Only for tools that declare `followUp`; the
-   * first call comes during `start`.
+   * The follow-up state of the session changed in a way an input field and
+   * its undo control care about: availability, a message starting, its kind
+   * becoming known, its end, the number of undoable revisions, the
+   * conversation being cleared; not for streamed parts of an answer.
+   * `followUpJson` is a `FollowUpState` (the `followUp` of snapshots). Only
+   * for tools that declare `followUp`; the first call comes during `start`.
    */
   followUpChanged?(sessionId: string, followUpJson: string): void;
 
@@ -251,11 +251,20 @@ export interface CoreApi {
    * The user typed a follow-up instruction in the host's input field.
    * Returns `Result<{}>`: "bad_request" for an unknown session, a tool without
    * `followUp`, a session without a run that ended done since the last rerun,
-   * or an instruction that is empty after trimming. In "revise" mode a new run
-   * starts (its end comes through `runEnded`); in "thread" mode the answer
-   * comes in snapshots and `followUpChanged`.
+   * or an instruction that is empty after trimming. A follow-up still in
+   * flight is stopped. An answer comes in snapshots; a revision shows as a
+   * new run from its first partial on, whose end comes through `runEnded`.
    */
   followUp(sessionId: string, instruction: string): string;
+
+  /**
+   * The user pressed the host's undo control: the previous version of the
+   * result becomes the session's run again (its run id and state; a snapshot
+   * goes out at once; no `runEnded`). Returns `Result<{}>`: "bad_request" for
+   * an unknown session, a tool without `followUp`, a follow-up in flight, or
+   * nothing to go back to (`FollowUpState.undoable` is 0).
+   */
+  followUpUndo(sessionId: string): string;
 
   /**
    * A message from the session's view, as JSON text (`ViewToRuntimeMessage`).
@@ -401,7 +410,7 @@ export interface ToolSummary {
   files: string[];
   icon?: ToolIcon;
   /** The manifest's `followUp` with the placeholder in the interface language, or null when the tool has none. */
-  followUp: { step: string; mode: FollowUpMode; placeholder: string | null } | null;
+  followUp: { step: string; placeholder: string | null } | null;
 }
 
 export interface LoadToolsResult {

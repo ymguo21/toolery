@@ -84,8 +84,7 @@ README.md
     "close"
   ],
   "followUp": {
-    "step": "answer",
-    "mode": "thread"
+    "step": "answer"
   }
 }
 ```
@@ -101,7 +100,7 @@ What each part means:
 - `"steps"` is the pipeline, run from top to bottom. This one has one step, `answer`, which `use`s the core step `core/llm`: it reads the two prompt files, puts the values from `vars` into the `{{…}}` placeholders, sends the result to the AI and streams the answer back. `"$input.text"` is a reference: it stands for the text the tool was given. You never name a model; the user chooses which AI provider each tool uses.
 - `"view"` shows the result. `core/markdown` renders Markdown (with math and code) while it streams. Its `with` passes it the answer, `$steps.answer.text`, and the model's reasoning if it exposes any.
 - `"actions"` lists what the view may ask the app to do; anything else is refused. `core/markdown` uses exactly these three: `copy` (its Copy button), `open-url` (links in the answer, opened after the user agrees) and `close` (Esc). It never replaces the selection, so `replace-selection` would only be an unused permission.
-- `"followUp"` lets the user ask questions about the answer by typing below it; see [Follow-up questions and revisions](#follow-up-questions-and-revisions). Remove it if the tool should not offer that.
+- `"followUp"` lets the user keep working on the answer by typing below it: ask about it, or ask for a change; see [Follow-up questions and changes](#follow-up-questions-and-changes). Remove it if the tool should not offer that.
 
 The prompts are plain text. `prompts/user.md` holds the user's text between markers:
 
@@ -139,16 +138,18 @@ npm run dev
 
 Open <http://127.0.0.1:5317/>. The left column plays the app you work in: select some text in the text box, then press **Summarize** among the tool buttons below it. The middle column is the panel and shows the tool's view. The right column shows the pipeline state of each step, every AI request, and the log. The **Language** menu in the header switches the page and the views between Simplified Chinese and English.
 
-Until an AI provider with a key is set up, a **fake AI** answers every request with the same sentence ("This is a fixed answer from the development host's fake AI."), streamed in small pieces; a follow-up question gets a fixed answer that repeats the question. That is enough to see that the pipeline runs, that the prompts are filled in as you expect (look at **AI requests**), and how the view behaves. The host rebuilds a tool when its files change, before the next run; **Reload tools** refreshes the list after you add or remove a tool.
+Until an AI provider with a key is set up, a **fake AI** answers every request with the same sentence ("This is a fixed answer from the development host's fake AI."), streamed in small pieces. In a follow-up it takes a message that ends with a question mark or starts with a question word for a question and gives a fixed answer that repeats it; anything else for a change, and gives back the current result with the request noted. That is enough to see that the pipeline runs, that the prompts are filled in as you expect (look at **AI requests**), and how the view behaves. The host rebuilds a tool when its files change, before the next run; **Reload tools** refreshes the list after you add or remove a tool.
 
-### Follow-up questions and revisions
+### Follow-up questions and changes
 
-When the answer is complete, the panel shows an input field below it (in the development host, under the panel's frame). Whatever the user types there goes back to the step named in `followUp`, here `answer`, and `core/llm` sends it together with the original prompt and the answer. There are two modes:
+When the answer is complete, the panel shows an input field below it (in the development host, under the panel's frame). Whatever the user types there goes back to the step named in `followUp`, here `answer`, and `core/llm` sends it together with the original prompt, the answer and the conversation so far. The model decides per message:
 
-- `"thread"`, as in the template: the user asks about the answer ("why?", "give an example"). The answer stays as it is; questions and answers collect below it, and `core/markdown` shows them as a conversation.
-- `"revise"`: the user asks for a change ("shorter", "more formal"). The step runs again with the request, its new output replaces the old one, and every later step runs again, so the view shows the new version as it showed the first. The translate tool in `tools/translate` works this way, and so does `tools/formula-latex`, through a step of its own ([A step that takes follow-ups](#a-step-that-takes-follow-ups)). `tools/grammar-review` uses `"thread"`: the user asks about the changes below the review.
+- a question ("why?", "give an example") gets an answer; the result stays as it is, and `core/markdown` shows the conversation below it;
+- a request for a change ("shorter", "more formal") gets a new version of the result: the step's new output replaces the old one and every later step runs again, so the view shows it as it showed the first. An **Undo** control next to the input field goes back, up to 5 versions.
 
-`"placeholder"` sets the hint in the input field, for example `"placeholder": { "en": "Ask about the summary", "zh-Hans": "就摘要提问" }`. Turns are kept while the panel is open; changing the text or a parameter starts over. The [tool reference](tool-reference.md#follow-up) describes both modes in full, including what a step of your own sees as `context.followUp`.
+The three bundled tools work this way: Translate, Grammar review, and Formula to LaTeX, which does it in a step of its own ([A step that takes follow-ups](#a-step-that-takes-follow-ups)).
+
+`"placeholder"` sets the hint in the input field, for example `"placeholder": { "en": "Ask about the summary, or ask for a change", "zh-Hans": "就摘要提问，或提出修改" }`. The conversation is kept while the panel is open; changing the text or a parameter starts over. The [tool reference](tool-reference.md#follow-up) describes it in full, including what a step of your own sees as `context.followUp`.
 
 ### Try it with a real AI provider
 
@@ -381,27 +382,22 @@ A step gets its input (the resolved `with`) and a `context`:
 - `context.input`, `context.params`, `context.settings`: the pipeline input, the parameter values, the user's languages and interface language;
 - `context.progress(partial)`: show a partial result while the step runs;
 - `context.cancel`, `context.host.log`, `context.host.now`;
-- `context.followUp`, only when the step is the tool's `followUp.step` and runs for a follow-up: the user's instruction, the step's previous output and the earlier turns.
+- `context.followUp`, only when the step is the tool's `followUp.step` and runs for a follow-up: the user's message, the step's current and first output, and the conversation so far.
 
 That is all. Steps have no network, no file access outside the tool folder, no timers and no API keys; they run in JavaScriptCore with the ECMAScript 2022 standard library. The [step API](tool-reference.md#the-step-api) describes each member. To fail with a particular error, throw `TooleryError` with one of the [error codes](tool-reference.md#errors); the view shows a localized message for the code.
 
 ### A step that takes follow-ups
 
-A step of your own named in `followUp` handles the instruction itself. For an AI step in `"revise"` mode, send the first run's messages, then the current version as the AI's reply, then `reviseRequest(context.followUp)` from `@toolery/protocol`: the same request `core/llm` sends, with the earlier instructions in order and the latest one winning.
+A step of your own named in `followUp` handles each message itself and returns `{ kind: "answer", text }` or `{ kind: "revision", output, note? }`, where `output` has the shape of its ordinary output. An AI step does not have to build that: `answerFollowUp(context, request)` from `@toolery/protocol` takes the request of an ordinary run and does what `core/llm` does, the request, the model's choice between answer and revision, and the streaming.
 
 ```ts
-import { defineStep, reviseRequest } from "@toolery/protocol";
+import { answerFollowUp, defineStep } from "@toolery/protocol";
 
-// in run(input, context), after building `messages` as for the first run:
-if (context.followUp) {
-  messages.push(
-    { role: "assistant", content: String(context.followUp.previous.text) },
-    { role: "user", content: reviseRequest(context.followUp) },
-  );
-}
+// in run(input, context), with `request` built as for the first run:
+if (context.followUp) return { ...(await answerFollowUp(context, request)) };
 ```
 
-`tools/formula-latex/steps/recognize.ts` does this, so the user can change the recognised formula by asking: "the subscript is n, not m", but also "align at the equals signs" or "use \frac". It adds a short note of its own after the request's opening paragraph, because its system prompt says to reproduce what is written and change nothing.
+`tools/formula-latex/steps/recognize.ts` does this, so the user can ask about the recognised formula or change it: "the subscript is n, not m", but also "align at the equals signs" or "use \frac". It passes a note of its own (`answerFollowUp(context, request, { note })`), because its system prompt says to reproduce what is written and change nothing.
 
 ### Testing a step
 

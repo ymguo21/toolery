@@ -9,8 +9,10 @@ import {
   createCommandBar,
   el,
   ErrorArea,
+  FollowUpThread,
   hostMarkdown,
   languageName,
+  markdownAnswers,
   ReasoningBlock,
   SHORTCUTS,
   StatusLine,
@@ -74,7 +76,9 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     errors.element,
   ]);
 
-  const container = el("div", { class: "tb-view tb-translate-view" }, [toolbar, sourcePane, targetPane]);
+  // The follow-up conversation (questions, and requests that change the translation), below it.
+  const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
+  const container = el("div", { class: "tb-view tb-translate-view" }, [toolbar, sourcePane, targetPane, thread.element]);
   root.replaceChildren(container);
   const markdown = hostMarkdown(content, view);
 
@@ -274,6 +278,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     status.update(running && !translation, locale);
     markdown.update(translation, { streaming: running, breaks: true });
     errors.update(snapshot);
+    thread.update(snapshot);
     bar.refresh();
   });
   const stopResize = view.autoResize(container);
@@ -283,6 +288,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     bar.destroy();
     stopResize();
     markdown.destroy();
+    thread.destroy();
     if (sourceCopyTimer) clearTimeout(sourceCopyTimer);
     if (translationCopyTimer) clearTimeout(translationCopyTimer);
   };

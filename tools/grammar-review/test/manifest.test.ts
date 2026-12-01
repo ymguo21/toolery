@@ -143,8 +143,9 @@ describe("grammar-review manifest", () => {
     expect(params.explainLanguage?.default).toBe("auto");
   });
 
-  it("lets the user ask about the changes in a thread on the fix step", () => {
-    expect(manifest.followUp).toMatchObject({ step: "fix", mode: "thread" });
+  it("lets the user ask about the changes or ask for others, on the fix step", () => {
+    expect(Object.keys(manifest.followUp ?? {}).sort()).toEqual(["placeholder", "step"]);
+    expect(manifest.followUp?.step).toBe("fix");
     expect(manifest.steps.find((step) => step.id === "fix")?.use).toBe("core/llm");
     const placeholder = manifest.followUp?.placeholder;
     expect(typeof placeholder === "object" && Object.keys(placeholder).sort()).toEqual(["en", "zh-Hans"]);

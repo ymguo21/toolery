@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-  REVISE_FRAME,
+  FOLLOW_UP_NOTE,
   TooleryError,
   createCancelSource,
   type AiRequest,
@@ -54,20 +54,9 @@ function setup(input: PipelineInput, followUp?: StepFollowUp, reply = "x_n") {
 
 const screenshot: PipelineInput = { kind: "image", image: IMAGE, source: "screenshot" };
 const typed: PipelineInput = { kind: "text", text: "x_m + 1", source: "selection" };
-const turns = [{ instruction: "the subscript is n, not m", output: { text: "x_n + 1" } }];
-const request = (instruction: string, earlier: string[] = []): string =>
-  [
-    REVISE_FRAME,
-    EDIT_NOTE,
-    ...(earlier.length
-      ? [
-          `Earlier requests, oldest first. They still apply, but where requests conflict the later one wins, and the new request below wins over all of them:\n${earlier
-            .map((text, index) => `${index + 1}. ${text}`)
-            .join("\n")}`,
-        ]
-      : []),
-    `Request: ${instruction}`,
-  ].join("\n\n");
+const output = (text: string): JsonObject => ({ text, reasoning: null, finishReason: "stop" });
+/** The follow-up's system prompt: the tool's, the follow-up note, the step's own note. */
+const FOLLOW_UP_SYSTEM = `${SYSTEM}\n\n${FOLLOW_UP_NOTE}\n\n${EDIT_NOTE}`;
 
 describe("the recognize step", () => {
   it("passes text through without an AI call on a first run", async () => {
@@ -93,53 +82,68 @@ describe("the recognize step", () => {
 
   it("says on a follow-up, and only then, that the requested change wins over 'reproduce what is written'", () => {
     expect(EDIT_NOTE).toBe(
-      "The request may change the formula itself (its notation, layout, symbols or content): carry it out even where the instructions above say to reproduce what is written. The output rules above still apply: LaTeX only, as KaTeX supports it.",
+      "A requested change may alter the formula itself (its notation, layout, symbols or content): make it inside the tags even where the instructions above say to reproduce what is written. The other rules for the LaTeX still apply: LaTeX only, as KaTeX supports it.",
     );
     expect(SYSTEM).toMatch(/Reproduce what is written/);
     expect(SYSTEM).not.toContain(EDIT_NOTE);
   });
 
-  it("changes a screenshot's LaTeX on request: the same first message, the current version, then the request", async () => {
-    const followUp: StepFollowUp = { mode: "revise", instruction: "align at the equals signs", previous: { text: "x_n + 1" }, turns };
-    const { context, requests, partials } = setup(screenshot, followUp, "x_n - 1");
-    expect(await step.run(WITH, context)).toEqual({ text: "x_n - 1", reasoning: null, finishReason: "stop" });
+  it("changes a screenshot's LaTeX on request: the same first message, the conversation, the follow-up note with its own", async () => {
+    const followUp: StepFollowUp = {
+      instruction: "align at the equals signs",
+      current: output("x_n + 1"),
+      original: output("x_m + 1"),
+      turns: [{ kind: "revision", instruction: "the subscript is n, not m", output: output("x_n + 1"), note: "Fixed.", undone: false }],
+    };
+    const { context, requests, partials } = setup(screenshot, followUp, "<revised_result>\n\\begin{aligned}x_n &= 1\\end{aligned}\n</revised_result>\nAligned.");
+    expect(await step.run(WITH, context)).toEqual({
+      kind: "revision",
+      output: { text: "\\begin{aligned}x_n &= 1\\end{aligned}", reasoning: null, finishReason: "stop" },
+      note: "Aligned.",
+    });
     expect(requests).toEqual([
       {
-        system: SYSTEM,
+        system: FOLLOW_UP_SYSTEM,
         messages: [
           { role: "user", content: [{ type: "image", image: IMAGE }, { type: "text", text: PROMPT }] },
-          { role: "assistant", content: "x_n + 1" },
-          { role: "user", content: request("align at the equals signs", ["the subscript is n, not m"]) },
+          { role: "assistant", content: "x_m + 1" },
+          { role: "user", content: "the subscript is n, not m" },
+          { role: "assistant", content: "<revised_result>\nx_n + 1\n</revised_result>\nFixed." },
+          { role: "user", content: "align at the equals signs" },
         ],
         temperature: 0,
-        maxTokens: 2048,
       },
     ]);
-    expect(partials.at(-1)?.text).toBe("x_n - 1");
+    expect(partials.at(-1)).toMatchObject({ kind: "revision", note: "Aligned." });
   });
 
-  it("edits typed LaTeX on request: the user's LaTeX as the first message, without the image prompt", async () => {
-    const followUp: StepFollowUp = { mode: "revise", instruction: "rename x to t", previous: { text: "x_m + 1" }, turns: [] };
-    const { context, requests, reads } = setup(typed, followUp, "t_m + 1");
-    expect(await step.run(WITH, context)).toEqual({ text: "t_m + 1", reasoning: null, finishReason: "stop" });
+  it("answers a question about typed LaTeX: the user's LaTeX as the first message, without the image prompt", async () => {
+    const followUp: StepFollowUp = { instruction: "What is m here?", current: output("x_m + 1"), original: output("x_m + 1"), turns: [] };
+    const { context, requests, reads } = setup(typed, followUp, "An index.");
+    expect(await step.run(WITH, context)).toEqual({ kind: "answer", text: "An index." });
     expect(requests).toEqual([
       {
-        system: SYSTEM,
+        system: FOLLOW_UP_SYSTEM,
         messages: [
           { role: "user", content: "x_m + 1" },
           { role: "assistant", content: "x_m + 1" },
-          { role: "user", content: request("rename x to t") },
+          { role: "user", content: "What is m here?" },
         ],
         temperature: 0,
-        maxTokens: 2048,
       },
     ]);
     expect(reads).toEqual(["prompts/system.md"]);
   });
 
+  it("edits typed LaTeX on request", async () => {
+    const followUp: StepFollowUp = { instruction: "rename x to t", current: output("x_m + 1"), original: output("x_m + 1"), turns: [] };
+    const { context } = setup(typed, followUp, "<revised_result>\nt_m + 1\n</revised_result>");
+    expect(await step.run(WITH, context)).toEqual({ kind: "revision", output: output("t_m + 1"), note: null });
+  });
+
   it("fails with step_failed when the version to revise has no text", async () => {
-    for (const previous of [{}, { text: "  " }, { text: 3 }] as JsonObject[]) {
-      const { context, requests } = setup(screenshot, { mode: "revise", instruction: "x", previous, turns: [] });
+    for (const current of [{}, { text: "  " }, { text: 3 }] as JsonObject[]) {
+      const { context, requests } = setup(screenshot, { instruction: "x", current, original: output("a"), turns: [] });
       const error = await Promise.resolve()
         .then(() => step.run(WITH, context))
         .catch((e: unknown) => e);

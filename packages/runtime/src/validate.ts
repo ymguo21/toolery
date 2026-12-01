@@ -270,13 +270,10 @@ function checkActions(value: unknown, path: string, issues: Issues): void {
 /** `followUp.step` must name a step of the main list; handler steps never run on a finished result. */
 function checkFollowUp(value: unknown, steps: unknown, issues: Issues): void {
   if (!expectObject(value, "followUp", issues)) return;
-  checkKeys(value, "followUp", ["step", "mode", "placeholder"], issues);
+  checkKeys(value, "followUp", ["step", "placeholder"], issues);
   if (expectString(value.step, "followUp.step", issues)) {
     const ids = Array.isArray(steps) ? steps.map((step: unknown) => (isPlainObject(step) ? step.id : undefined)) : [];
     if (!ids.includes(value.step)) issues.add("followUp.step", `"${value.step}" is not the id of a step in "steps"`);
-  }
-  if (value.mode !== "revise" && value.mode !== "thread") {
-    issues.add("followUp.mode", `expected "revise" or "thread", got ${JSON.stringify(value.mode) ?? describeType(value.mode)}`);
   }
   if (value.placeholder !== undefined) checkLocalized(value.placeholder, "followUp.placeholder", issues);
 }

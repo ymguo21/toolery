@@ -171,10 +171,9 @@
   ],
   "followUp": {
     "step": "translate",
-    "mode": "revise",
     "placeholder": {
-      "en": "Ask for a change, e.g. “more formal” or “keep the term in English”",
-      "zh-Hans": "提出修改，例如“更正式一些”或“术语保留英文”"
+      "en": "Ask about the translation, or ask for a change, e.g. “more natural”",
+      "zh-Hans": "就译文提问，或提出修改，例如“更自然一点”"
     }
   }
 }

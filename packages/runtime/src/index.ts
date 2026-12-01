@@ -1,4 +1,4 @@
-export { createRuntime, DEFAULT_SNAPSHOT_INTERVAL_MS } from "./runtime.ts";
+export { createRuntime, DEFAULT_SNAPSHOT_INTERVAL_MS, MAX_UNDO } from "./runtime.ts";
 export type { CoreStepTable, Run, Runtime, RuntimeOptions, StartOptions } from "./runtime.ts";
 export { resolveTool } from "./tool.ts";
 export type { ResolvedTool, ResolvedStep, ResolvedView } from "./tool.ts";
@@ -30,5 +30,5 @@ export {
 } from "./messages.ts";
 export type { ParsedViewMessage, ParseViewMessageOptions } from "./messages.ts";
 export { Throttle } from "./throttle.ts";
-export { llmStep, fillTemplate, reviseRequest, steps, REVISE_FRAME, THREAD_NOTE } from "./llm.ts";
+export { llmStep, fillTemplate, steps } from "./llm.ts";
 export type { LlmStepInput, LlmStepOutput } from "./llm.ts";

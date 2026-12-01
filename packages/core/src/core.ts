@@ -244,7 +244,10 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
     },
     followUpChanged: (followUp) => {
       const session = getSession();
-      if (!session.closed) native.followUpChanged?.(session.id, toJson(localizedFollowUp(session, followUp)));
+      if (session.closed) return;
+      // A revision opens a new run of the session; watch its end. (During `start` there is no run yet.)
+      if (session.root) watch(session);
+      native.followUpChanged?.(session.id, toJson(localizedFollowUp(session, followUp)));
     },
     reportError: (error) => {
       const session = getSession();
@@ -423,7 +426,17 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
         const session = sessions.get(sessionId);
         if (!session) throw new TooleryError({ code: "bad_request", message: `No open session "${sessionId}"` });
         session.root.current.followUp(instruction);
-        watch(session); // a revise turn is a new run
+        return okJson();
+      } catch (error) {
+        return errorJson(error);
+      }
+    },
+
+    followUpUndo: (sessionId) => {
+      try {
+        const session = sessions.get(sessionId);
+        if (!session) throw new TooleryError({ code: "bad_request", message: `No open session "${sessionId}"` });
+        session.root.current.undoFollowUp();
         return okJson();
       } catch (error) {
         return errorJson(error);

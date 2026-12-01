@@ -109,7 +109,7 @@ A snapshot is sent whole on every change:
 | `theme` | `"light"` or `"dark"`. |
 | `locale` | The interface language (`en` or `zh-Hans`). |
 | `nativeToolbar` | True when the host draws the view's commands itself. |
-| `followUp` | Present when the tool declares `followUp`: the mode, whether a follow-up is possible now, the completed turns and the pending one. See [Follow-ups](#follow-ups). |
+| `followUp` | Present when the tool declares `followUp`: whether a follow-up is possible now, the completed messages (answers and revisions), the pending one, and how many revisions can be undone. See [Follow-ups](#follow-ups). |
 
 The bridge finds its host by itself: in the app it talks to the web view's `toolery` message handler and is called back through `window.__tooleryReceive`; in the development host it uses `postMessage` with the parent frame. Tests pass their own transport (see below).
 
@@ -119,7 +119,7 @@ view-kit holds what views share. Import only the subpath you need, so a view tha
 
 | Import | Contents |
 |---|---|
-| `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `FollowUpThread`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
+| `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `FollowUpThread` and `markdownAnswers`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
 | `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`: formulas without Markdown. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick` for tests. |
@@ -135,20 +135,22 @@ Notes on the pieces most views use:
 
 ## Follow-ups
 
-A tool with [`followUp`](tool-reference.md#follow-up) lets the user type an instruction after the result is complete. The input field is the host's, never the view's: the app draws it natively below the page, and the development host below the frame. A view draws no input for it.
+A tool with [`followUp`](tool-reference.md#follow-up) lets the user keep typing after the result is complete: questions, and requests to change the result. The input field and the undo control are the host's, never the view's: the app draws them natively below the page, and the development host below the frame. A view draws neither.
 
-- **`revise`**: each instruction makes a new run, and the new version arrives as an ordinary result: the step outputs and props change and `state.runId` is new. The steps before the follow-up step are `done` from the start, so their props keep their values. A view that keys anything on the run id (as `core/diff-review` keys its decisions) starts over with the new version; most views need nothing. A view that keeps the user's own edits to a result should let the new version replace them: the user asked for it. `tools/formula-latex/view/app.ts` does this when a new run starts with a `revise` turn pending.
-- **`thread`**: the result stays as it is and the answers arrive in `snapshot.followUp`: `turns` (completed questions and answers) and `pending` (the question being answered, its partial `output`, or its `error`). `FollowUpThread` from `@toolery/view-kit` draws them, each question followed by its answer as Markdown, with the pending answer streaming and a failed one explained. Put its `element` below the result and call `update(snapshot)` on every snapshot; `core/markdown` and `core/diff-review` do exactly this. Keep the element out of anything the view rebuilds on each render, so a streaming answer keeps its place, and do not redraw the rest of the view for a snapshot in which only `followUp` changed: the user's state in it (`core/diff-review`'s decisions, an open explanation) must not move while a question is answered.
+- **A revision, or an undo**, shows as another run, and the version arrives as an ordinary result: the step outputs and props change and `state.runId` is different. The steps before the follow-up step are `done` from the start, so their props keep their values. Most views need nothing for it. A view that keys state on the run id should keep what still applies: `core/diff-review` carries the user's decisions over to the changes that are the same in the new diff (`carryReview` in its `session.ts`). A view that keeps the user's own edits to a result should let a new version replace them: the user asked for it, or went back to it. `tools/formula-latex/view/app.ts` does this when the run changes while the conversation has messages.
+- **An answer** leaves the result and the run as they are; it arrives in `snapshot.followUp`.
+
+`FollowUpThread` from `@toolery/view-kit/page` draws the conversation: each message the user sent, with its answer, or a line saying the result was updated (and the tool's note), dimmed once undone; the pending message as it streams; a failed one explained. Answers are plain text unless you pass a renderer: `markdownAnswers(view)` from `@toolery/view-kit` renders them as Markdown. Put its `element` below the result and call `update(snapshot)` on every snapshot; all four views of the repository do. Keep the element out of anything the view rebuilds on each render, so a streaming answer keeps its place, and do not redraw the rest of the view for a snapshot in which only `followUp` changed: the user's state in it (`core/diff-review`'s decisions, an open explanation) must not move while a question is answered.
 
 ```ts
-import { FollowUpThread } from "@toolery/view-kit";
+import { FollowUpThread, markdownAnswers } from "@toolery/view-kit";
 
-const thread = new FollowUpThread(view);
+const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
 container.append(resultCard, thread.element);
 view.subscribe((snapshot) => thread.update(snapshot));
 ```
 
-The view's `cancel()` stops a turn or an answer in flight, and a retry (`rerun({})`) after a failed `revise` turn repeats that turn.
+The view's `cancel()` stops a message in flight, and a retry (`rerun({})`) while a failed or stopped revision is shown repeats that message.
 
 ## Commands and the toolbar
 

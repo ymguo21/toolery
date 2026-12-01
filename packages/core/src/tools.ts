@@ -90,7 +90,6 @@ function summarize(tool: ResolvedTool, locale: string): ToolSummary {
     followUp: tool.followUp
       ? {
           step: tool.followUp.step,
-          mode: tool.followUp.mode,
           placeholder: tool.followUp.placeholder === undefined ? null : localize(tool.followUp.placeholder, locale),
         }
       : null,

@@ -204,6 +204,22 @@ public final class CoreHost {
         }
     }
 
+    /// The user pressed the undo control beside the input bar: the previous
+    /// version of the result becomes the session's run again. Throws the
+    /// core's `ErrorInfo` ("bad_request") when refused: a follow-up is in
+    /// flight, or there is nothing to go back to.
+    public func followUpUndo(session: String) throws {
+        try onQueue {
+            struct Accepted: Decodable {}
+            let text = call("followUpUndo", [session])?.toString() ?? ""
+            do {
+                _ = try decodeJSON(CoreResult<Accepted>.self, from: text).get()
+            } catch {
+                throw (error as? ErrorInfo) ?? ErrorInfo(code: "unknown", message: "followUpUndo returned \(text)")
+            }
+        }
+    }
+
     /// A message from the session's page (`ViewToRuntimeMessage` JSON). May
     /// arrive before `start`; the core holds it.
     public func viewMessage(session: String, json: String) {

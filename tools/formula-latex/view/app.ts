@@ -10,6 +10,7 @@ import {
   createCommandBar,
   el,
   ErrorArea,
+  FollowUpThread,
   formatShortcut,
   SHORTCUTS,
   StatusLine,
@@ -79,7 +80,9 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   const panes = el("div", { class: "tb-latex-panes" }, [previewPane, sourcePane]);
   const status = new StatusLine();
   const errors = new ErrorArea(view, SHORTCUTS.retry);
-  const container = el("div", { class: "tb-view tb-latex-view" }, [toolbar, imageCard, status.element, panes, errors.element]);
+  // The follow-up conversation, below the result. Answers as plain text: the view bundles no Markdown.
+  const thread = new FollowUpThread();
+  const container = el("div", { class: "tb-view tb-latex-view" }, [toolbar, imageCard, status.element, panes, errors.element, thread.element]);
   root.replaceChildren(container);
 
   let locale = "en";
@@ -318,9 +321,12 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     const latex = stringProp(snapshot, "latex");
     const draft = stringProp(snapshot, "draft");
     if (snapshot.state.runId !== lastRunId) {
-      // A revise follow-up asks for a new version: it replaces the source, also one the user edited.
-      const revising = snapshot.followUp?.mode === "revise" && snapshot.followUp.pending?.status === "running";
-      if (lastRunId !== null && revising) {
+      // Another run while the follow-up conversation goes on is a new version (a revision) or an
+      // earlier one (an undo): it replaces the source, also one the user edited. A rerun that
+      // starts over clears the conversation and keeps an edit, as before.
+      const conversation = snapshot.followUp;
+      const followingUp = conversation !== undefined && (conversation.turns.length > 0 || conversation.pending !== null);
+      if (lastRunId !== null && followingUp) {
         dirty = false;
         lastLatexProp = null;
       }
@@ -351,6 +357,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     syncCopyButtons();
     status.update(running && latex === null && !draft, locale);
     errors.update(snapshot);
+    thread.update(snapshot);
     bar.refresh();
   });
   const stopResize = view.autoResize(container);
@@ -359,6 +366,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     unsubscribe();
     bar.destroy();
     stopResize();
+    thread.destroy();
     document.removeEventListener("click", onDocumentClick);
     if (timer) clearTimeout(timer);
     if (copyTimer) clearTimeout(copyTimer);

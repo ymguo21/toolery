@@ -459,35 +459,62 @@ final class ToolsTests: XCTestCase {
 }
 
 final class FollowUpBarTests: XCTestCase {
-    private let thread = ToolSummary.FollowUp(step: "answer", mode: "thread", placeholder: nil)
-    private let revise = ToolSummary.FollowUp(step: "translate", mode: "revise", placeholder: "From the manifest")
+    private let plain = ToolSummary.FollowUp(step: "answer", placeholder: nil)
+    private let declared = ToolSummary.FollowUp(step: "translate", placeholder: "From the manifest")
 
-    func testPlaceholderPrefersTheStateThenTheManifestThenTheMode() {
+    func testPlaceholderPrefersTheStateThenTheManifestThenTheAppsOwn() {
         let en = Strings(locale: "en")
         let zh = Strings(locale: "zh-Hans")
-        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: thread, strings: en), "Ask a follow-up…")
-        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: thread, strings: zh), "继续提问…")
-        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: ToolSummary.FollowUp(step: "t", mode: "revise", placeholder: nil), strings: zh), "描述要怎么改…")
-        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: revise, strings: en), "From the manifest")
-        XCTAssertEqual(FollowUpInput.placeholder(state: FollowUpState(mode: "revise", placeholder: "From the state", available: true), declared: revise, strings: en), "From the state")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: plain, strings: en), "Ask, or describe a change…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: plain, strings: zh), "提问，或说明要怎么改…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: declared, strings: en), "From the manifest")
+        XCTAssertEqual(FollowUpInput.placeholder(state: FollowUpState(placeholder: "From the state", available: true), declared: declared, strings: en), "From the state")
     }
 
-    func testTheButtonSendsWhenThereIsTextAndStopsWhileATurnRuns() {
-        let available = FollowUpState(mode: "thread", available: true)
+    func testTheButtonSendsWhenThereIsTextAndStopsWhileAMessageRuns() {
+        let available = FollowUpState(available: true)
         XCTAssertEqual(FollowUpInput.button(state: nil, text: "Why?"), .send(enabled: false), "nothing to build on yet")
         XCTAssertEqual(FollowUpInput.button(state: available, text: "  "), .send(enabled: false))
         XCTAssertEqual(FollowUpInput.button(state: available, text: " Why? "), .send(enabled: true))
-        let running = FollowUpState(mode: "thread", available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "running"))
+        let running = FollowUpState(available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "running"))
         XCTAssertEqual(FollowUpInput.button(state: running, text: ""), .stop)
-        let failed = FollowUpState(mode: "thread", available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "error", errorCode: "network"))
+        let failed = FollowUpState(available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "error", kind: "answer", errorCode: "network"))
         XCTAssertEqual(FollowUpInput.button(state: failed, text: "Again"), .send(enabled: true))
         XCTAssertEqual(FollowUpInput.instruction(from: "  more formal \n"), "more formal")
         XCTAssertNil(FollowUpInput.instruction(from: " \n "))
-        XCTAssertFalse(FollowUpInput.fieldEnabled(state: FollowUpState(mode: "revise", available: false)))
+        XCTAssertFalse(FollowUpInput.fieldEnabled(state: FollowUpState(available: false)))
+    }
+
+    func testTheUndoButtonShowsWhileThereIsSomethingToUndoAndWaitsWhileAMessageRuns() {
+        XCTAssertFalse(FollowUpInput.undo(state: nil).visible)
+        XCTAssertFalse(FollowUpInput.undo(state: FollowUpState(available: true)).visible)
+        let undoable = FollowUpState(available: true, undoable: 2)
+        XCTAssertTrue(FollowUpInput.undo(state: undoable).visible)
+        XCTAssertTrue(FollowUpInput.undo(state: undoable).enabled)
+        let running = FollowUpState(available: true, pending: FollowUpState.Pending(instruction: "x", status: "running", kind: "revision"), undoable: 2)
+        XCTAssertTrue(FollowUpInput.undo(state: running).visible)
+        XCTAssertFalse(FollowUpInput.undo(state: running).enabled)
+
+        let bar = FollowUpBar(declared: plain, strings: Strings(locale: "zh-Hans"))
+        var undos = 0
+        bar.onUndo = { undos += 1 }
+        XCTAssertTrue(bar.undoButton.isHidden)
+        XCTAssertEqual(bar.undoButton.toolTip, "撤销上一次修改")
+        bar.update(undoable)
+        XCTAssertFalse(bar.undoButton.isHidden)
+        XCTAssertTrue(bar.undoButton.isEnabled)
+        bar.undoButton.performClick(nil)
+        XCTAssertEqual(undos, 1)
+        bar.update(running)
+        XCTAssertFalse(bar.undoButton.isEnabled)
+        bar.undoButton.performClick(nil)
+        XCTAssertEqual(undos, 1, "no undo while a message runs")
+        bar.update(FollowUpState(available: true))
+        XCTAssertTrue(bar.undoButton.isHidden)
     }
 
     func testReturnSendsTheTrimmedTextAndClearsTheFieldOnlyWhenAccepted() {
-        let bar = FollowUpBar(declared: thread, strings: Strings(locale: "en"))
+        let bar = FollowUpBar(declared: plain, strings: Strings(locale: "en"))
         var sent: [String] = []
         var accept = false
         bar.onSend = { text in
@@ -500,9 +527,9 @@ final class FollowUpBarTests: XCTestCase {
         XCTAssertTrue(bar.control(bar.field, textView: NSTextView(), doCommandBy: returnKey))
         XCTAssertEqual(sent, [], "nothing is sent while unavailable")
 
-        bar.update(FollowUpState(mode: "thread", available: true))
+        bar.update(FollowUpState(available: true))
         XCTAssertTrue(bar.field.isEnabled)
-        XCTAssertEqual(bar.field.placeholderString, "Ask a follow-up…")
+        XCTAssertEqual(bar.field.placeholderString, "Ask, or describe a change…")
         _ = bar.control(bar.field, textView: NSTextView(), doCommandBy: returnKey)
         XCTAssertEqual(sent, ["Why?"])
         XCTAssertEqual(bar.field.stringValue, "Why?", "a refused follow-up keeps its text")

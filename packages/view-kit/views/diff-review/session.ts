@@ -1,5 +1,47 @@
 import { TUNING, composeText, type Decision, type Decisions, type ReviewChange } from "@toolery/steps-diff";
 
+/** What a review had decided, to carry over to a new diff of the same original text. */
+export interface ReviewMemory {
+  changes: readonly ReviewChange[];
+  decisions: Decisions;
+  /** The change the user was on, or null. */
+  currentId: string | null;
+}
+
+/**
+ * Carries a review's decisions over to a new diff of the same original text
+ * (a revision, an undo or a rerun): a change of the new diff gets the
+ * decision of the same change in the old one, the same removed and inserted
+ * text, matched in document order (each old change used at most once, and
+ * never before one matched earlier). New or altered changes are not in the
+ * result, so they stay undecided. The current change is the matched one if
+ * the user's change matched, otherwise the first new change at or after the
+ * place it was (offsets in the original text compare between the two diffs),
+ * otherwise the last; null without changes.
+ */
+export function carryReview(previous: ReviewMemory, changes: readonly ReviewChange[]): { decisions: Decisions; currentId: string | null } {
+  const decisions: Decisions = {};
+  const matched = new Map<string, string>();
+  let from = 0;
+  for (const change of changes) {
+    for (let index = from; index < previous.changes.length; index++) {
+      const old = previous.changes[index]!;
+      if (old.before !== change.before || old.after !== change.after) continue;
+      matched.set(old.id, change.id);
+      const decision = previous.decisions[old.id];
+      if (decision && decision !== "pending") decisions[change.id] = decision;
+      from = index + 1;
+      break;
+    }
+  }
+  const was = previous.changes.find((change) => change.id === previous.currentId);
+  let currentId: string | null = was ? (matched.get(was.id) ?? null) : null;
+  if (currentId === null && changes.length > 0) {
+    currentId = (was ? changes.find((change) => change.beforeStart >= was.beforeStart) : undefined)?.id ?? (was ? changes[changes.length - 1]!.id : changes[0]!.id);
+  }
+  return { decisions, currentId };
+}
+
 interface HistoryEntry {
   previous: Array<[string, Decision]>;
   current: number;
@@ -82,6 +124,20 @@ export class ReviewSession {
   decideAll(decision: Exclude<Decision, "pending">): void {
     const updates = this.changes.filter((c) => this.decision(c.id) !== decision).map((c): [string, Decision] => [c.id, decision]);
     this.apply(updates);
+  }
+
+  /** Takes decisions carried over from an earlier diff (see `carryReview`), with no undo step. */
+  adopt(decisions: Decisions, currentId: string | null): void {
+    for (const change of this.changes) {
+      const decision = decisions[change.id];
+      if (decision) this.decisionMap.set(change.id, decision);
+    }
+    if (currentId !== null) this.selectId(currentId);
+  }
+
+  /** What to carry over to a new diff. */
+  memory(): ReviewMemory {
+    return { changes: this.changes, decisions: this.decisions, currentId: this.currentChange?.id ?? null };
   }
 
   /** Reverts the last decision step and returns to the change it was made on. */

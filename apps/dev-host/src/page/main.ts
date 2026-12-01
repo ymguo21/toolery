@@ -235,6 +235,7 @@ function renderFollowUp(): void {
   const bar = followUpBar(Boolean(target && declared), target?.followUp ?? null, declared?.placeholder !== undefined ? localized(declared.placeholder, locale) : null, {
     placeholder: tr("followUpPlaceholder"),
     turns: (count) => `${count} ${tr("followUpTurns")}`,
+    undoable: (count) => `${tr("followUpUndoable")} ${count}`,
     failed: (code) => `${tr("followUpFailed")}: ${code}`,
     stopped: tr("followUpStopped"),
   });
@@ -244,7 +245,17 @@ function renderFollowUp(): void {
   input.placeholder = bar.placeholder;
   ($("follow-up-send") as HTMLButtonElement).disabled = !bar.enabled;
   $("follow-up-stop").hidden = !bar.running;
+  ($("follow-up-undo") as HTMLButtonElement).disabled = !bar.undo;
   $("follow-up-note").textContent = bar.note;
+}
+
+async function undoFollowUp(): Promise<void> {
+  if (!panel) return;
+  try {
+    await api(`/api/panels/${panel.id}/undo`, {});
+  } catch (error) {
+    show($("run-error"), error instanceof ApiError ? `${error.info.code}: ${error.info.message}` : String(error));
+  }
 }
 
 async function sendFollowUp(): Promise<void> {
@@ -351,8 +362,9 @@ function renderPipeline(): void {
   children.push(table);
   const followUp = pipeline.followUp;
   if (followUp) {
-    const pending = followUp.pending ? ` · ${tr("followUpPending")}: “${followUp.pending.instruction}” ${followUp.pending.status}${followUp.pending.error ? ` (${followUp.pending.error.code})` : ""}` : "";
-    const summary = `${tr("followUp")} (${followUp.mode}) · ${followUp.available ? tr("followUpAvailable") : tr("followUpUnavailable")} · ${followUp.turns.length} ${tr("followUpTurns")}${pending}`;
+    const p = followUp.pending;
+    const pending = p ? ` · ${tr("followUpPending")}: “${p.instruction}” ${p.kind ?? "?"} ${p.status}${p.error ? ` (${p.error.code})` : ""}` : "";
+    const summary = `${tr("followUp")} · ${followUp.available ? tr("followUpAvailable") : tr("followUpUnavailable")} · ${followUp.turns.length} ${tr("followUpTurns")} · ${tr("followUpUndoable")} ${followUp.undoable}${pending}`;
     children.push(details(summary, jsonBlock(followUp), followUp.turns.length > 0 || followUp.pending !== null));
   }
   children.push(details(tr("props"), jsonBlock(props)), details(tr("input"), jsonBlock(run.input)), details("params", jsonBlock(run.params)));
@@ -815,6 +827,7 @@ function init(): void {
     event.preventDefault();
     void sendFollowUp();
   });
+  $("follow-up-undo").addEventListener("click", () => void undoFollowUp());
   $("follow-up-stop").addEventListener("click", () => {
     if (panel) void api(`/api/panels/${panel.id}/cancel`, {}).catch(() => {});
   });

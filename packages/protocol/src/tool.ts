@@ -102,31 +102,17 @@ export interface ToolIcon {
 export type ActionName = "copy" | "replace-selection" | "insert-after-selection" | "open-url" | "close";
 
 /**
- * How a follow-up works (`ToolManifest.followUp`):
- *
- *   "revise"   the instruction changes the result: the step runs again with
- *              it, its new output replaces the old one, and the steps after
- *              it run again
- *   "thread"   the instruction is a question about the result: the result
- *              stays, and questions and answers accumulate beside it
+ * Lets the user keep working on a finished result by typing below it. For
+ * each message the step named here decides whether it is a question (the
+ * answer joins the conversation, the result stays) or a request to change
+ * the result (a revision: the step's new output replaces the old one and the
+ * steps after it run again). Revisions can be undone, up to 5 steps back.
  */
-export type FollowUpMode = "revise" | "thread";
-
-/** Lets the user keep working on a finished result by typing an instruction. */
 export interface FollowUpSpec {
   /** Id of a step in the main `steps` list (not one under `on`). It gets `context.followUp`. */
   step: string;
-  mode: FollowUpMode;
   /** The hint in the input field. */
   placeholder?: LocalizedString;
-}
-
-/** One completed follow-up turn. */
-export interface FollowUpTurn {
-  /** What the user typed. */
-  instruction: string;
-  /** revise: the version of the step's output the turn produced; thread: the answer. */
-  output: JsonObject;
 }
 
 export interface ToolManifest {
@@ -197,51 +183,32 @@ export interface StepContext {
 
 /** What the follow-up step sees of the follow-up it runs for. */
 export interface StepFollowUp {
-  mode: FollowUpMode;
-  /** What the user typed for this turn, trimmed. */
+  /** What the user typed for this message, trimmed. */
   instruction: string;
-  /**
-   * This step's own earlier output the follow-up is about. revise: the
-   * current version (the output being replaced); thread: the step's output
-   * in the finished run (the result the questions are about).
-   */
-  previous: JsonObject;
-  /**
-   * Completed earlier turns of this conversation, oldest first. revise: each
-   * instruction and the version it produced; thread: each question and its answer.
-   */
-  turns: FollowUpTurn[];
+  /** This step's output in the version the panel shows now. */
+  current: JsonObject;
+  /** This step's first output: where the conversation starts. */
+  original: JsonObject;
+  /** The conversation so far, oldest first. */
+  turns: StepFollowUpTurn[];
 }
 
-/**
- * The opening of the request a `revise` follow-up sends to the AI (see
- * `reviseRequest`). The whole request goes into one message whatever the
- * number of turns: models do worse when requirements are spread over many
- * turns, and tend to build on their own earlier attempts.
- */
-export const REVISE_FRAME =
-  "Revise your previous reply as requested below. Change only what the request calls for and keep everything else as it is. " +
-  "Reply with the complete revised result, in exactly the same format as your previous reply, with no explanation or commentary.";
+/** One completed follow-up message, as the step sees it. */
+export type StepFollowUpTurn =
+  | { kind: "answer"; instruction: string; text: string }
+  /** `output` is the step's output in the version the revision made; `undone` once the user went back past it. */
+  | { kind: "revision"; instruction: string; output: JsonObject; note: string | null; undone: boolean };
 
 /**
- * The last user message of a `revise` follow-up, after the original prompt
- * and the current version (`previous.text`) as the assistant's reply:
- * `REVISE_FRAME`, the earlier instructions oldest first (the later one wins
- * where they conflict), then "Request: " and the instruction. `core/llm`
- * sends this; a step of a tool's own can send it too.
+ * What the follow-up step returns (and publishes as partials with
+ * `context.progress`, in the same shape). Anything else fails the follow-up
+ * with "step_failed". `answerFollowUp` produces it.
  */
-export function reviseRequest(followUp: Pick<StepFollowUp, "instruction" | "turns">): string {
-  const parts = [REVISE_FRAME];
-  if (followUp.turns.length > 0) {
-    const earlier = followUp.turns.map((turn, index) => `${index + 1}. ${turn.instruction}`).join("\n");
-    parts.push(
-      "Earlier requests, oldest first. They still apply, but where requests conflict the later one wins, " +
-        `and the new request below wins over all of them:\n${earlier}`,
-    );
-  }
-  parts.push(`Request: ${followUp.instruction}`);
-  return parts.join("\n\n");
-}
+export type FollowUpResult =
+  /** An answer: it joins the conversation, the result stays. */
+  | { kind: "answer"; text: string }
+  /** A new version: `output` has the shape of the step's ordinary output. `note` says what changed. */
+  | { kind: "revision"; output: JsonObject; note?: string | null };
 
 export interface StepDefinition<I extends JsonObject = JsonObject, O extends JsonObject = JsonObject> {
   /** For error messages and logs. */

@@ -186,48 +186,72 @@ describe("command declarations", () => {
   });
 });
 
-describe("a revise follow-up", () => {
-  const followUp = { mode: "revise" as const, placeholder: "Ask for a change", available: true, turns: [], pending: null };
+describe("follow-ups", () => {
+  const conversation = { placeholder: "Ask about the translation, or ask for a change", available: true, turns: [], pending: null, undoable: 0 };
   const base = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "sentence" };
   const actions: ("copy" | "close" | "replace-selection")[] = ["copy", "close", "replace-selection"];
+  const thread = (): HTMLElement => root.querySelector<HTMLElement>(".tb-thread")!;
+  const translationText = (): string | undefined => root.querySelector(".tb-target-pane .tb-content")?.textContent?.trim();
 
-  it("shows the new version as it streams in, and copies and replaces with it", async () => {
+  it("answers a question below the translation, which stays as it is", async () => {
     const h = mount(startTranslateView);
-    h.push(snapshot({ props: base, actions, followUp }));
-    // The turn is a new run: the earlier steps are carried over, the translation starts again.
-    const pending = { instruction: "more formal", status: "running" as const };
-    h.push(snapshot({ runId: "run-2", status: "running", props: { ...base, translation: null }, actions, followUp: { ...followUp, pending } }));
+    h.push(snapshot({ props: base, actions, followUp: conversation }));
+    expect(thread().hidden).toBe(true);
+    expect(thread().previousElementSibling?.classList.contains("tb-target-pane")).toBe(true);
+    h.push(snapshot({ props: base, actions, followUp: { ...conversation, pending: { instruction: "What does it mean?", status: "running", kind: "answer", text: "A **greeting**" } } }));
+    await tick(40);
+    expect(thread().hidden).toBe(false);
+    expect(thread().querySelector(".tb-thread-question")?.textContent).toBe("What does it mean?");
+    expect(thread().querySelector(".tb-thread-answer strong")?.textContent).toBe("greeting");
+    expect(translationText()).toBe("Hello");
+    key("c", { mod: true, shift: true });
+    expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Hello" });
+  });
+
+  it("shows a revision as it streams in, copies and replaces with it, and goes back on undo", async () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: base, actions, followUp: conversation }));
+    // The revision is a new run: the earlier steps are carried over, the translation starts again.
+    const pending = { instruction: "more formal", status: "running" as const, kind: "revision" as const };
+    h.push(snapshot({ runId: "run-2", status: "running", props: { ...base, translation: "Good" }, actions, followUp: { ...conversation, pending } }));
+    await tick(40);
     expect(root.querySelector<HTMLTextAreaElement>(".tb-source-input")!.value).toBe("你好");
-    expect(root.querySelector<HTMLElement>(".tb-status")?.hidden).toBe(false);
+    expect(translationText()).toBe("Good");
     expect(cmd("replace")?.disabled).toBe(true);
-    h.push(snapshot({ runId: "run-2", status: "running", props: { ...base, translation: "Good" }, actions, followUp: { ...followUp, pending } }));
+    expect(thread().textContent).toContain("Revising…");
+    const turns = [{ kind: "revision" as const, instruction: "more formal", note: "More formal now." }];
+    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: { ...conversation, turns, undoable: 1 } }));
     await tick(40);
-    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("Good");
-    const turns = [{ instruction: "more formal", output: { text: "Good day" } }];
-    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: { ...followUp, turns } }));
-    await tick(40);
-    expect(root.querySelector(".tb-content")?.textContent?.trim()).toBe("Good day");
+    expect(translationText()).toBe("Good day");
+    expect(thread().textContent).toContain("Result updated");
+    expect(thread().textContent).toContain("More formal now.");
     cmd("replace")!.click();
     expect(h.actions("replace-selection").at(-1)!.payload).toEqual({ text: "Good day" });
     key("c", { mod: true, shift: true });
     expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Good day" });
+    // Undo: the first run again, the revision dimmed.
+    h.push(snapshot({ runId: "run-1", props: base, actions, followUp: { ...conversation, turns: [{ ...turns[0]!, undone: true }] } }));
+    await tick(40);
+    expect(translationText()).toBe("Hello");
+    expect(thread().querySelector(".tb-thread-undone")?.textContent).toContain("Undone");
   });
 
-  it("keeps a source the user is editing while a turn replaces the translation", () => {
+  it("keeps a source the user is editing while a revision replaces the translation", () => {
     const h = mount(startTranslateView);
-    h.push(snapshot({ props: base, actions, followUp }));
+    h.push(snapshot({ props: base, actions, followUp: conversation }));
     const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
     input.value = "你好吗";
     input.dispatchEvent(new Event("input"));
-    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp }));
+    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: conversation }));
     expect(input.value).toBe("你好吗");
     expect(root.querySelector<HTMLElement>(".tb-hint")?.hidden).toBe(false);
   });
 
-  it("retries a failed turn with an unchanged rerun, which repeats it", () => {
+  it("retries a failed revision with an unchanged rerun, which repeats it", () => {
     const h = mount(startTranslateView);
     const error = { code: "network" as const, message: "offline", step: "translate" };
-    h.push(snapshot({ runId: "run-2", status: "error", error, props: { ...base, translation: "Goo" }, actions, followUp: { ...followUp, pending: { instruction: "more formal", status: "error", error } } }));
+    const pending = { instruction: "more formal", status: "error" as const, kind: "revision" as const, error };
+    h.push(snapshot({ runId: "run-2", status: "error", error, props: { ...base, translation: "Goo" }, actions, followUp: { ...conversation, pending, undoable: 1 } }));
     root.querySelector<HTMLButtonElement>(".tb-retry")!.click();
     expect(h.sent.at(-1)).toEqual({ type: "rerun" });
   });

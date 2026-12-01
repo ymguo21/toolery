@@ -11,6 +11,7 @@
  *   POST /api/panels/<id>/command  { id } — the simulated native toolbar invoked a command
  *   POST /api/panels/<id>/rerun    { params?, text? } — a native parameter control changed
  *   POST /api/panels/<id>/follow-up  { instruction } — the page's follow-up input
+ *   POST /api/panels/<id>/undo     go back one version of the result
  *   POST /api/panels/<id>/cancel   stop the current run or follow-up answer
  *   POST /api/panels/<id>/close
  *   POST /api/actions/<id>         the page's answer to an action request
@@ -213,7 +214,11 @@ export class DevServer {
         } else if (event.type === "follow-up") {
           // The first call comes while the panel is being opened; the page starts from the tool's declaration.
           const panel = [...this.panels.values()].find((p) => p.run.current.runId === event.runId);
-          if (panel && !panel.closed) this.broadcast({ type: "follow-up", panelId: panel.id, followUp: event.followUp });
+          if (panel && !panel.closed) {
+            this.broadcast({ type: "follow-up", panelId: panel.id, followUp: event.followUp });
+            // A revision opens a new run: report its end too.
+            void this.follow(panel);
+          }
         }
       }),
       host.settings.onChange((settings) => {
@@ -487,7 +492,7 @@ export class DevServer {
       const { panel, viewUrl, viewProblem } = await this.openPanel(toolId, input);
       return this.json(res, 200, { panelId: panel.id, runId: panel.run.runId, toolId, viewUrl, viewProblem: viewProblem ?? null });
     }
-    const panelMatch = /^\/api\/panels\/([^/]+)\/(message|close|command|rerun|follow-up|cancel)$/.exec(path);
+    const panelMatch = /^\/api\/panels\/([^/]+)\/(message|close|command|rerun|follow-up|undo|cancel)$/.exec(path);
     if (panelMatch) {
       const panel = this.panels.get(panelMatch[1]!);
       if (panelMatch[2] === "close") {
@@ -515,6 +520,12 @@ export class DevServer {
         panel.run.followUp(body.instruction);
         this.host.log("info", `Follow-up for ${panel.toolId}: "${body.instruction.trim()}"`);
         void this.follow(panel);
+        return this.json(res, 200, { ok: true, runId: panel.run.current.runId });
+      }
+      if (panelMatch[2] === "undo") {
+        // Refused undos throw TooleryError "bad_request", answered with 400.
+        panel.run.undoFollowUp();
+        this.host.log("info", `Undo in ${panel.toolId} (${panel.run.current.runId})`);
         return this.json(res, 200, { ok: true, runId: panel.run.current.runId });
       }
       if (panelMatch[2] === "cancel") {
