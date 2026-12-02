@@ -43,7 +43,8 @@ jobs:
           plutil -extract LSMinimumSystemVersion raw apps/macos/build/Toolery.app/Contents/Info.plist
       - name: Compiler warnings
         if: success() || failure()
-        run: grep -E ": warning: " "$RUNNER_TEMP/swift-build.log" | sed -E 's#^.*/apps/macos/##' | sort -u || true
+        run: |
+          grep -E ": warning: " "$RUNNER_TEMP/swift-build.log" | sed -E 's#^.*/apps/macos/##' | sort -u || true
       - name: Who runs the jobs (for the Screen Recording permission; checks only, asks nothing)
         if: success() || failure()
         run: |
