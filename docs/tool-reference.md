@@ -266,7 +266,7 @@ if (context.followUp) return { ...(await answerFollowUp(context, request)) };
 
 `options.note` adds sentences of the tool's own to the follow-up note. `tools/formula-latex/steps/recognize.ts` is a complete example: it sends the screenshot again, or the LaTeX the user gave, and adds a note saying that a requested change wins over its prompt's "reproduce what is written". A step that does not call the AI decides with its own logic and returns either kind.
 
-The three bundled tools have follow-up: questions and changes about a translation (Translate), about the review's changes (Grammar review), and about a formula (Formula to LaTeX, in its own step).
+The three bundled tools have follow-up: questions and changes about a translation (Translate), about the review's changes (English grammar), and about a formula (Formula to LaTeX, in its own step).
 
 What views and hosts see (`snapshot.followUp`, present whenever the tool declares `followUp`):
 

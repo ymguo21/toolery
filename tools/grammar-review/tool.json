@@ -2,13 +2,13 @@
   "api": 0,
   "id": "grammar-review",
   "name": {
-    "en": "Grammar review",
-    "zh-Hans": "语法纠正"
+    "en": "English grammar",
+    "zh-Hans": "英语语法检查"
   },
   "version": "0.1.0",
   "description": {
-    "en": "Corrects grammar, spelling and punctuation, then lets you review each change before writing it back.",
-    "zh-Hans": "纠正语法、拼写和标点，逐条审阅每处修改后再写回原文。"
+    "en": "Corrects English: grammar, spelling, punctuation, and anything written in another language. Review each change, then write it back.",
+    "zh-Hans": "纠正英语：语法、拼写、标点，以及混在其中的其他语言。逐条审阅每处修改后再写回原文。"
   },
   "icon": {
     "symbol": "text.badge.checkmark",

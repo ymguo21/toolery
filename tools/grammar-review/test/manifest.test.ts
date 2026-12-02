@@ -122,6 +122,15 @@ describe("grammar-review manifest", () => {
     for (const ref of references(manifest.view.with as Json)) checkReference(ref, known, false);
   });
 
+  it("corrects English, and treats text in another language as an error to fix", () => {
+    const system = read("prompts/correct.system.md");
+    expect(system).toContain("editor of English");
+    expect(system).toContain("Anything that is not English is an error, at both levels");
+    expect(system).not.toMatch(/nothing is translated|stays mixed/);
+    expect(read("prompts/correct.user.md")).toContain("becomes English");
+    expect(read("prompts/explain.system.md")).toContain("text that was not English");
+  });
+
   it("handles explain with core/llm", () => {
     const handler = manifest.on?.explain;
     expect(handler).toHaveLength(1);

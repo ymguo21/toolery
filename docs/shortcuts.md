@@ -38,7 +38,7 @@ In a text field (the follow-up field, translate's source, formula's LaTeX), ⌘Z
 
 **In the follow-up field:** ↩ sends; ⇧↩ or ⌥↩ starts a new line. The field grows up to five lines, then scrolls.
 
-## Grammar review
+## English grammar
 
 On top of the keys above:
 
