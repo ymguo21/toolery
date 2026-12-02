@@ -29,7 +29,6 @@ struct Strings {
     var openLinkTitle: String { t("打开这个链接？", "Open this link?") }
     var open: String { t("打开", "Open") }
     var cancel: String { t("取消", "Cancel") }
-    func screenshotInput(width: Int, height: Int) -> String { t("截图 \(width)×\(height)", "Screenshot \(width)×\(height)") }
     var screenshot: String { t("截图", "Screenshot") }
     var noTools: String { t("没有启用的工具", "No tools are enabled") }
     var grant: String { t("去授权", "Grant Access") }

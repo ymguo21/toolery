@@ -7,9 +7,9 @@ import SwiftUI
 import TooleryCore
 
 // The main window: a native macOS unified toolbar with centered segmented page
-// switching (Tools, AI Provider, Settings). Tools and AI Provider use a true
-// two-column NavigationSplitView master-detail layout with colored SF Symbol
-// badges and grouped macOS forms.
+// switching (Tools, AI Provider, Settings). Tools and AI Provider show a list
+// on a sidebar material beside the selected item's grouped form, with colored
+// SF Symbol badges.
 
 enum MainPage: String, CaseIterable, Identifiable {
     case tools, ai, settings

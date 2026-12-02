@@ -215,7 +215,7 @@ Views are meant to look like part of the macOS panel. Start every view's stylesh
 
 and follow these conventions:
 
-- **Transparent background, cards on top.** The page background stays transparent so the panel's material shows through. Content sits in translucent cards with a hairline border: `.tb-card` for secondary content (an editable source, a list of changes) and `.tb-card.tb-card-elevated` for the main result (the translation, the review, the preview, the Markdown answer). Wrap the page in `.tb-view`.
+- **Transparent background, the main result open on the panel.** The page background stays transparent so the panel's material shows through. The main result (the translation, the review, the preview, the Markdown answer) sits directly on it in `.tb-card-open`, which has no fill or border. Secondary content (an editable source, a list of changes) goes in translucent `.tb-card`s with a hairline border; `.tb-card.tb-card-elevated` is a brighter card for content that needs to stand out. Wrap the page in `.tb-view`.
 - **System colours through tokens.** Colours are CSS variables. In WKWebView they map to the system's semantic colours (label, secondary label, separator, control accent), and `applyTheme` makes them follow the snapshot's theme even when the system appearance differs; other engines use close approximations.
 - **The toolbar is for actions on the whole result.** Put there what acts on the whole session or text (Replace original, Accept all, Explain all), with at most one primary command, and the parameter controls. Leave out repeated Copy buttons, Retry (the error panel has it) and Close (Esc): declare those with `toolbar: false`.
 - **Card headers are for actions on that card.** A small copy button (`.tb-card-btn`, with `.tb-copied` for the confirmation), an edit toggle, a language pill. Header structure: `.tb-pane-header` with `.tb-pane-header-left` (holding `.tb-pane-title`) and `.tb-pane-header-right`.
@@ -230,7 +230,7 @@ Tokens (`styles/tokens.css`):
 
 Classes (`styles/base.css`):
 
-- layout and cards: `.tb-view`, `.tb-card`, `.tb-card-elevated`, `.tb-content`
+- layout and cards: `.tb-view`, `.tb-card-open`, `.tb-card`, `.tb-card-elevated`, `.tb-content`
 - card header: `.tb-pane-header`, `.tb-pane-header-left`, `.tb-pane-header-right`, `.tb-pane-title`
 - pills and small buttons: `.tb-pill`, `.tb-pill-accent`, `.tb-pill-button`, `.tb-card-btn`, `.tb-copied`
 - a copy button with a menu of formats: `.tb-split-copy` holding `.tb-card-btn`, `.tb-split-caret` and `.tb-copy-menu` with `.tb-copy-menu-item`
@@ -240,10 +240,10 @@ How the bundled views apply this:
 
 | View | Toolbar | First card | Second card |
 |---|---|---|---|
-| `core/markdown` | the controls its `params` prop names; Copy (primary) | reasoning, collapsed, when there is any | the Markdown answer (elevated) |
-| `core/diff-review` | the controls its `params` prop names (grammar-review: `strength`); Accept all, Explain all, Replace original (primary) | the text with inline changes, with copy and edit | the list of changes, each with its decision and explanation |
-| translate (`tools/translate/view/`) | target language; Replace original (primary) | the editable source, Enter translates again | the translation (elevated) |
-| formula-latex (`tools/formula-latex/view/`) | source image toggle, for screenshots | the rendered preview (elevated) | the editable LaTeX source, Enter renders, copy with a format menu |
+| `core/markdown` | the controls its `params` prop names; Copy (primary) | reasoning, collapsed, when there is any | the Markdown answer (open) |
+| `core/diff-review` | the controls its `params` prop names (grammar-review: `strength`); Accept all, Explain all, Replace original (primary) | the text with inline changes (open), with copy and edit | the list of changes, each with its decision and explanation |
+| translate (`tools/translate/view/`) | target language; Replace original (primary) | the editable source, Enter translates again | the translation (open) |
+| formula-latex (`tools/formula-latex/view/`) | source image toggle, for screenshots | the rendered preview (open) | the editable LaTeX source, Enter renders, copy with a format menu |
 
 Report the height of your own root element with `view.autoResize(container)`, not the document's: the document is never shorter than the web view, so the panel could grow but never shrink.
 

@@ -15,7 +15,6 @@ export interface Strings {
   explain: string;
   acceptAll: string;
   explainAll: string;
-  rejectAll: string;
   undo: string;
   previous: string;
   next: string;
@@ -65,7 +64,6 @@ const en: Strings = {
   explain: "Explain",
   acceptAll: "Accept all",
   explainAll: "Explain all",
-  rejectAll: "Reject all",
   undo: "Undo",
   previous: "Previous",
   next: "Next",
@@ -135,7 +133,6 @@ const zh: Strings = {
   explain: "解释",
   acceptAll: "接受全部",
   explainAll: "解释全部",
-  rejectAll: "全部拒绝",
   undo: "撤销",
   previous: "上一处",
   next: "下一处",

@@ -3,7 +3,6 @@ import { pickStrings } from "@toolery/view-kit/page";
 /** The strings of this view; the shared ones (Copy, Cancel, errors…) come from view-kit's `t`. */
 const en = {
   latexSource: "LaTeX",
-  preview: "Preview",
   previewError: "The formula cannot be rendered:",
   sourceImage: "Screenshot",
   copyInlineShort: "Inline $…$",
@@ -16,7 +15,6 @@ const en = {
 
 const zh: typeof en = {
   latexSource: "LaTeX",
-  preview: "预览",
   previewError: "公式无法渲染：",
   sourceImage: "截图",
   copyInlineShort: "行内 $…$",

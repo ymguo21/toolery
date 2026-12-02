@@ -47,9 +47,10 @@ On top of the keys above:
 | ↑ ↓ | Previous or next change |
 | ↩ | Accept the change, then open the next undecided one |
 | ⌫ | Reject the change, then open the next undecided one |
+| E | Explain the change |
 | ⌘Z | Undo the last decision |
 
-Accept all, Reject all, Explain and Explain all are buttons.
+Accept all and Explain all are buttons.
 
 ## Formula
 
