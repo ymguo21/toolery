@@ -32,8 +32,12 @@ jobs:
         if: success() || failure()
         run: |
           rm -rf "$RUNNER_TEMP/ui-snapshots"
-          TOOLERY_UI_SNAPSHOTS="$RUNNER_TEMP/ui-snapshots" swift test --filter UISnapshotTests 2>&1 | tail -40
+          status=0
+          TOOLERY_UI_SNAPSHOTS="$RUNNER_TEMP/ui-snapshots" swift test --filter UISnapshotTests > "$RUNNER_TEMP/snapshots.log" 2>&1 || status=$?
+          grep -E "Snapshot:|error:|failed|Toolery:" "$RUNNER_TEMP/snapshots.log" | head -80 || true
+          tail -12 "$RUNNER_TEMP/snapshots.log"
           ls "$RUNNER_TEMP/ui-snapshots" | wc -l
+          exit $status
         shell: bash -o pipefail {0}
         working-directory: apps/macos
       - name: Upload UI snapshots
