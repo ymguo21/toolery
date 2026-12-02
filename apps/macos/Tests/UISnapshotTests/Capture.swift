@@ -64,6 +64,16 @@ enum Snapshot {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
 
+    /// Runs one scene; a failure is reported and the other scenes still run.
+    static func attempt(_ name: String, file: StaticString = #filePath, line: UInt = #line, _ scene: () throws -> Void) {
+        do {
+            try scene()
+        } catch {
+            print("Snapshot: \(name): failed: \(error)")
+            XCTFail("\(name): \(error)", file: file, line: line)
+        }
+    }
+
     /// A borderless window over the stage with a wallpaper-like gradient,
     /// behind the windows under test, for the glass to show something.
     static func backdrop(dark: Bool) -> NSWindow {
@@ -85,7 +95,12 @@ enum Snapshot {
         let done = test.expectation(description: "capture \(name)")
         Task {
             do {
-                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                // The window server may list a window that was just ordered in a moment later.
+                var content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                for _ in 0..<10 where content.windows.filter({ ids.contains($0.windowID) }).count < ids.count {
+                    try await Task.sleep(nanoseconds: 200_000_000)
+                    content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                }
                 guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
                     throw SnapshotError("no main display to capture")
                 }

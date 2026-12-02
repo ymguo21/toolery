@@ -19,7 +19,9 @@ core (`packages/core`) runs inside it in JavaScriptCore; views run in WKWebView.
 | `TooleryApp` (executable) | Plugs the real services into the shell. |
 
 Tests: `TooleryCoreTests`, `SettingsUITests`, `AppShellTests` (XCTest);
-`SelectionKitTests`, `CaptureKitTests`, `HostServicesTests` (Swift Testing).
+`SelectionKitTests`, `CaptureKitTests`, `HostServicesTests` (Swift Testing);
+`UISnapshotTests`, which draws the interface for design reviews and checks nothing
+(see [UI snapshots](#ui-snapshots)).
 
 ## Build, test, run
 
@@ -60,6 +62,30 @@ open build/Toolery.app
   to keep it away from your own settings (installed tools then go to `Tools` next to that file).
 - A debug build prints "Inspection is enabled by default …" from JavaScriptCore to
   standard error; it is the system's notice for debuggable processes.
+
+### UI snapshots
+
+`UISnapshotTests` draws the interface to PNG files: the panel (the tool list for a
+selection, typed text and a screenshot; a result panel for each scene in
+`Tests/UISnapshotTests/Fixtures.swift`) and the windows (the main window's pages, the
+setup guide's steps, the drag helper), in light and dark appearance, in Chinese and
+English. The windows are real ones on the screen, in front of a backdrop the test draws,
+captured with ScreenCaptureKit, so Liquid Glass looks as it does in use. Only the
+backdrop and the windows under test are captured.
+
+```sh
+TOOLERY_UI_SNAPSHOTS=/tmp/toolery-snapshots swift test --filter UISnapshotTests
+```
+
+- It is skipped without `TOOLERY_UI_SNAPSHOTS`, and when the app that runs it (your
+  terminal) may not record the screen: allow it under System Settings → Privacy &
+  Security → Screen & System Audio Recording.
+- `TOOLERY_UI_SNAPSHOTS_LOCALES=en` draws one language (default: `zh-Hans,en`).
+- Its windows come to the front for about a minute; keep the Mac awake. The main window
+  and the setup guide are drawn inactive, because macOS does not let a test process
+  become the active app. The panel looks as in use.
+- The result panels get recorded snapshots instead of running a tool:
+  `Fixtures.swift` holds them, and `FixturesEnglish.swift` the same scenes in English.
 
 ## `toolery-run`
 

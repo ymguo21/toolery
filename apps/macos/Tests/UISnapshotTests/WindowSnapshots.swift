@@ -55,7 +55,8 @@ final class WindowSnapshots: XCTestCase {
                     controller.library = library
                     controller.model.reload()
                     let window = controller.makeWindow()
-                    try show(window, name: "window-\(prefix)-\(page.rawValue)-\(suffix)", backdrop: backdrop, into: folder, settle: 1.2)
+                    let name = "window-\(prefix)-\(page.rawValue)-\(suffix)"
+                    Snapshot.attempt(name) { try show(window, name: name, backdrop: backdrop, into: folder, settle: 1.2) }
                 }
 
                 let settings = SettingsController(store: SettingsStore(url: settingsURL), keys: keys, defaults: scratch.defaults, hotkeys: SilentHotkeys())
@@ -70,7 +71,8 @@ final class WindowSnapshots: XCTestCase {
                     window.titlebarAppearsTransparent = true
                     window.titleVisibility = .hidden
                     window.isReleasedWhenClosed = false
-                    try show(window, name: "guide-\(prefix)-\(step.rawValue)-\(step)-\(suffix)", backdrop: backdrop, into: folder, settle: 0.8)
+                    let name = "guide-\(prefix)-\(step.rawValue)-\(step)-\(suffix)"
+                    Snapshot.attempt(name) { try show(window, name: name, backdrop: backdrop, into: folder, settle: 0.8) }
                 }
 
                 // Like PermissionDragHelper.show.
@@ -80,7 +82,8 @@ final class WindowSnapshots: XCTestCase {
                 helper.hasShadow = true
                 helper.isReleasedWhenClosed = false
                 helper.contentView = PermissionDragHelper.makeContent(hint: Strings(language: locale).guideDragHint)
-                try show(helper, name: "draghelper-\(prefix)-\(suffix)", backdrop: backdrop, into: folder, settle: 0.6)
+                let name = "draghelper-\(prefix)-\(suffix)"
+                Snapshot.attempt(name) { try show(helper, name: name, backdrop: backdrop, into: folder, settle: 0.6) }
             }
         }
     }

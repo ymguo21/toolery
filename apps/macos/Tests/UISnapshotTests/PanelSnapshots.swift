@@ -44,12 +44,18 @@ final class PanelSnapshots: XCTestCase {
                 defer { backdrop.orderOut(nil) }
 
                 for kind in [QuickInputKind.selection, .typing, .image] {
-                    try snapshotToolList(library.tools, locale: locale, input: kind, name: "\(prefix)-list-\(kind)-\(suffix)", backdrop: backdrop, into: folder)
+                    let name = "\(prefix)-list-\(kind)-\(suffix)"
+                    Snapshot.attempt(name) {
+                        try snapshotToolList(library.tools, locale: locale, input: kind, name: name, backdrop: backdrop, into: folder)
+                    }
                 }
                 for scene in scenes where scene.name.hasSuffix("-\(suffix)") {
-                    let toolId = Self.toolId(of: scene)
-                    let tool = try XCTUnwrap(tools[toolId], "no tool \(toolId)")
-                    try snapshotResult(scene, tool: tool, locale: locale, host: host, handler: handler, name: "\(prefix)-\(scene.name)", backdrop: backdrop, into: folder)
+                    let name = "\(prefix)-\(scene.name)"
+                    Snapshot.attempt(name) {
+                        let toolId = Self.toolId(of: scene)
+                        let tool = try XCTUnwrap(tools[toolId], "no tool \(toolId)")
+                        try snapshotResult(scene, tool: tool, locale: locale, host: host, handler: handler, name: name, backdrop: backdrop, into: folder)
+                    }
                 }
             }
         }
@@ -92,7 +98,11 @@ final class PanelSnapshots: XCTestCase {
         let controller = ResultController(
             session: "snapshot-\(name)", tool: tool, core: host, schemeHandler: handler, networkBlock: nil,
             locale: locale, onPin: { _ in })
-        defer { controller.teardown() }
+        // After the panel is ordered out (in `show`), let AppKit finish before the page goes.
+        defer {
+            Snapshot.settle(0.2)
+            controller.teardown()
+        }
         let webView = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? WKWebView }.first)
         // WebKit stops putting a page on screen while macOS thinks its window
         // is covered, as it does all the time while the screen is locked or
@@ -152,8 +162,6 @@ final class PanelSnapshots: XCTestCase {
         panel.panel.orderFrontRegardless()
         panel.panel.makeKey()
         Snapshot.settle(settle)
-        Snapshot.place(panel.panel)
-        Snapshot.settle(0.1)
         defer { panel.panel.orderOut(nil) }
         try Snapshot.capture([panel.panel], backdrop: backdrop, area: Snapshot.area(around: panel.panel), name: name, into: folder, test: self)
     }
