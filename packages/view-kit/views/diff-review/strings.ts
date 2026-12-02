@@ -24,9 +24,6 @@ export interface Strings {
   edit: string;
   recheck: string;
   editHint: string;
-  acceptedCount: string; // {n}
-  rejectedCount: string; // {n}
-  pendingCount: string; // {n}
   close: string;
   retry: string;
   cancel: string;
@@ -76,9 +73,6 @@ const en: Strings = {
   edit: "Edit",
   recheck: "Recheck ↩",
   editHint: "Press Enter to recheck · ⇧↩ new line · Esc cancel",
-  acceptedCount: "{n} accepted",
-  rejectedCount: "{n} rejected",
-  pendingCount: "{n} pending",
   close: "Close",
   retry: "Try again",
   cancel: "Cancel",
@@ -148,9 +142,6 @@ const zh: Strings = {
   edit: "编辑",
   recheck: "重新纠正 ↩",
   editHint: "回车重新纠正 · ⇧↩ 换行 · Esc 取消",
-  acceptedCount: "{n} 接受",
-  rejectedCount: "{n} 拒绝",
-  pendingCount: "{n} 待定",
   close: "关闭",
   retry: "重试",
   cancel: "取消",

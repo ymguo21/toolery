@@ -52,14 +52,12 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const copySourceBtn = el("button", { class: "tb-card-btn tb-copy-source", attrs: { type: "button" } });
   const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "1", spellcheck: "false" } });
   const fitSource = autoGrow(sourceInput);
-  const sourceHint = el("p", { class: "tb-hint", attrs: { hidden: "" } });
   const sourcePane = el("section", { class: "tb-card tb-pane tb-source-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceLang]),
       el("div", { class: "tb-pane-header-right" }, [retranslatePill, copySourceBtn]),
     ]),
     sourceInput,
-    sourceHint,
   ]);
 
   // ── Translation card ──
@@ -201,10 +199,10 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   function syncDirtyUI(): void {
     const hasText = sourceInput.value.trim() !== "";
     const show = dirty && hasText;
-    sourceHint.hidden = !show;
-    sourceHint.textContent = strings(locale).retranslateHint;
     retranslatePill.hidden = !show;
     retranslatePill.textContent = strings(locale).enterToRetranslate;
+    // The ⇧↩ tip lives in the pill's tooltip: a hint line under the box would push the translation down.
+    retranslatePill.title = strings(locale).retranslateHint;
     copySourceBtn.disabled = !hasText;
   }
 

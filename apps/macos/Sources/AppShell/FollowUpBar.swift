@@ -22,7 +22,7 @@ enum FollowUpInput {
     /// Lines the field grows to before it scrolls.
     static let maxLines = 5
     /// The field's inset around the text, and the bar's margin around the field.
-    static let textInset = CGSize(width: 6, height: 4)
+    static let textInset = CGSize(width: 8, height: 4)
     static let barPadding: CGFloat = 9
 
     /// The hint in the field: the state's placeholder, else the manifest's,
@@ -106,14 +106,16 @@ final class FollowUpTextView: NSTextView {
     }
 }
 
-/// The rounded field around the text view: the text background with a
-/// hairline, and the system's focus ring while the text view has focus.
+/// The rounded field around the text view, as in Messages: a soft fill over
+/// the panel's material with a hairline, the system's focus ring while the
+/// text view has focus, dimmed while nothing can be typed.
 final class FollowUpFieldBox: NSView {
     let scrollView = NSScrollView()
     private let ring = CALayer()
-    static let cornerRadius: CGFloat = 7
+    static let cornerRadius: CGFloat = 12
 
     var focused = false { didSet { updateColors() } }
+    var isEnabled = false { didSet { alphaValue = isEnabled ? 1 : 0.55 } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -151,11 +153,53 @@ final class FollowUpFieldBox: NSView {
 
     private func updateColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let fill = dark ? NSColor.black.withAlphaComponent(0.22) : NSColor.textBackgroundColor.withAlphaComponent(0.72)
+            layer?.backgroundColor = fill.cgColor
             layer?.borderColor = NSColor.separatorColor.cgColor
             ring.borderColor = NSColor.keyboardFocusIndicatorColor.withAlphaComponent(0.55).cgColor
         }
         ring.isHidden = !focused
+    }
+}
+
+/// The round send and stop button: the symbol alone, tinted (the accent
+/// colour when there is something to send), dimmed a little on hover, with
+/// no plate behind it.
+final class FollowUpActionButton: NSButton {
+    var tint: NSColor = .tertiaryLabelColor { didSet { updateTint() } }
+    private var hovered = false { didSet { alphaValue = (hovered && isEnabled) ? 0.82 : 1 } }
+    private var tracking: NSTrackingArea?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        isBordered = false
+        imagePosition = .imageOnly
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var intrinsicContentSize: NSSize { NSSize(width: 24, height: 24) }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateTint()
+    }
+
+    private func updateTint() {
+        effectiveAppearance.performAsCurrentDrawingAppearance { contentTintColor = tint }
     }
 }
 
@@ -177,7 +221,7 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
 
     let textView = FollowUpTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
     private let box = FollowUpFieldBox()
-    private let button = ToolbarButton()
+    private let button = FollowUpActionButton()
     let undoButton = ToolbarButton()
     private let topHairline = NSView()
     private let strings: Strings
@@ -190,7 +234,7 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     private var reportedHeight = PanelGeometry.followUpBarHeight
 
     private static let margin: CGFloat = 10
-    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 19, weight: .regular)
     private static let undoSymbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
 
     init(declared: ToolSummary.FollowUp, strings: Strings) {
@@ -221,7 +265,6 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         applyFont()
 
         button.title = ""
-        button.imagePosition = .imageOnly
         button.target = self
         button.action = #selector(buttonClicked)
         addSubview(button)
@@ -306,26 +349,36 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     override func layout() {
         super.layout()
         topHairline.frame = NSRect(x: 0, y: bounds.height - 0.5, width: bounds.width, height: 0.5)
-        // The buttons stay at the bottom, next to the last line, as in Messages.
-        let fieldHeight = wantedFieldHeight
-        let fieldY = ((bounds.height - fieldHeight) / 2).rounded()
-        let oneLine = FollowUpInput.fieldHeight(textHeight: lineHeight, lineHeight: lineHeight)
-        let bottomCenter = fieldY + min(fieldHeight, oneLine) / 2
         let buttonSize = button.frame.size
         let buttonX = bounds.width - Self.margin - buttonSize.width
-        button.setFrameOrigin(NSPoint(x: buttonX, y: (bottomCenter - buttonSize.height / 2).rounded()))
         // The undo button, when shown, sits left of the send button.
         var fieldEnd = buttonX - 6
+        if !undoButton.isHidden { fieldEnd = buttonX - 4 - undoButton.frame.width - 6 }
+        let boxWidth = max(40, fieldEnd - Self.margin)
+        // The text wraps at the new width before its height is measured.
+        if abs(textView.frame.width - boxWidth) > 0.5 { textView.frame.size.width = boxWidth }
+        let oneLine = FollowUpInput.fieldHeight(textHeight: lineHeight, lineHeight: lineHeight)
+        let wanted = wantedFieldHeight
+        // Never taller than the bar the panel gave (it keeps at most half of itself for the bar).
+        let fieldHeight = min(wanted, max(oneLine, bounds.height - 2 * FollowUpInput.barPadding))
+        let fieldY = ((bounds.height - fieldHeight) / 2).rounded()
+        // The buttons stay at the bottom, next to the last line, as in Messages.
+        let bottomCenter = fieldY + min(fieldHeight, oneLine) / 2
+        button.setFrameOrigin(NSPoint(x: buttonX, y: (bottomCenter - buttonSize.height / 2).rounded()))
         if !undoButton.isHidden {
             let undoSize = undoButton.frame.size
-            let undoX = buttonX - 4 - undoSize.width
-            undoButton.setFrameOrigin(NSPoint(x: undoX, y: (bottomCenter - undoSize.height / 2).rounded()))
-            fieldEnd = undoX - 6
+            undoButton.setFrameOrigin(NSPoint(x: buttonX - 4 - undoSize.width, y: (bottomCenter - undoSize.height / 2).rounded()))
         }
-        box.frame = NSRect(x: Self.margin, y: fieldY, width: max(40, fieldEnd - Self.margin), height: fieldHeight)
+        box.frame = NSRect(x: Self.margin, y: fieldY, width: boxWidth, height: fieldHeight)
         textView.minSize = NSSize(width: 0, height: box.bounds.height)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.frame.size.width = box.scrollView.contentSize.width
+        // Another width (the panel resized, the undo button came or went) wraps the text differently.
+        let barHeight = FollowUpInput.barHeight(fieldHeight: wanted)
+        if abs(barHeight - reportedHeight) > 0.5 {
+            reportedHeight = barHeight
+            DispatchQueue.main.async { [weak self] in self?.onHeightChange(barHeight) }
+        }
     }
 
     /// Whether `responder` is this bar's field.
@@ -342,6 +395,7 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         let enabled = FollowUpInput.fieldEnabled(state: state)
         if isFieldEnabled != enabled {
             isFieldEnabled = enabled
+            box.isEnabled = enabled
             textView.isEditable = enabled
             textView.isSelectable = enabled
             textView.textColor = enabled ? .textColor : .disabledControlTextColor
@@ -370,21 +424,24 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         shownButton = wanted
         let symbol: String
         let label: String
+        let tint: NSColor
         switch wanted {
         case .stop:
             symbol = "stop.circle.fill"
             label = strings.followUpStop
             button.isEnabled = true
+            tint = .labelColor
         case .send(let enabled):
             symbol = "arrow.up.circle.fill"
             label = strings.followUpSend
             button.isEnabled = enabled
+            tint = enabled ? .controlAccentColor : .tertiaryLabelColor
         }
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(Self.symbolConfig)
         button.toolTip = label
         button.setAccessibilityLabel(label)
+        button.tint = tint
         button.frame.size = button.intrinsicContentSize
-        button.updateAppearance()
         needsLayout = true
     }
 

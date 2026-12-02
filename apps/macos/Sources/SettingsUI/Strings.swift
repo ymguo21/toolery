@@ -155,7 +155,7 @@ struct Strings {
 
     var sectionShortcuts: String { t("快捷键", "Shortcuts") }
     var followUpUndoShortcut: String { t("撤销追问修改", "Undo follow-up change") }
-    var followUpUndoShortcutHint: String { t("在面板里撤回上一次追问对结果的修改。⌘Z 只撤销打字，不会撤回已发送的修改。", "Takes back the last change a follow-up made to the result, in the panel. ⌘Z only undoes typing; it never takes back a change that was sent.") }
+    var followUpUndoShortcutHint: String { t("撤回上一次追问对结果的修改；⌘Z 只撤销打字。", "Takes back the last change a follow-up made. ⌘Z only undoes typing.") }
     var shortcutsReference: String { t("其他快捷键在所有工具里都一样：⌘C 复制结果，⌘↩ 替换原文，⌘R 重新生成，Esc 关闭。", "The other keys are the same in every tool: ⌘C copies the result, ⌘↩ replaces the original, ⌘R makes it again, Esc closes.") }
 
     var sectionDisplay: String { t("显示", "Display") }
@@ -202,7 +202,7 @@ struct Strings {
     var guideAccessibilityNeeded: String { t("需要先授权辅助功能才能继续。", "Accessibility is needed to continue.") }
     var guideDragHint: String { t("把 Toolery 拖到上面的列表里", "Drag Toolery into the list above") }
     var guideProviderTitle: String { t("连接一个 AI Provider", "Connect an AI Provider") }
-    var guideProviderText: String { t("填好后点“检查”，确认能连上。之后也可以在设置里给每个工具选不同的 Provider。", "Fill it in and press Check to make sure it answers. Later you can pick a different provider for each tool in Settings.") }
+    var guideProviderText: String { t("填好后点“检测”，确认能连上。之后也可以在设置里给每个工具选不同的 Provider。", "Fill it in and press Check to make sure it answers. Later you can pick a different provider for each tool in Settings.") }
     var guideProviderNeeded: String { t("保存一个 Provider 后才能继续。", "Save a provider to continue.") }
     var guideShortcutTitle: String { t("设一个快捷键", "Pick a Shortcut") }
     var guideShortcutText: String { t("这个快捷键打开列出所有工具的面板。每个工具也可以有自己的快捷键，在“工具”页里设置。", "This shortcut opens the panel with all your tools. Each tool can also get its own shortcut on the Tools page.") }

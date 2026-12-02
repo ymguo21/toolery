@@ -76,40 +76,26 @@ final class SettingsUISnapshotTests: XCTestCase {
     // MARK: - Drawing
 
     private func render(_ view: NSView, name: String, dark: Bool) throws {
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: view.frame.size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = KeyableWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: view.frame.size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.backgroundColor = .windowBackgroundColor
         window.isReleasedWhenClosed = false
         window.contentView = view
-        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
         view.layoutSubtreeIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         view.layoutSubtreeIfNeeded()
         view.displayIfNeeded()
-
         let bounds = view.bounds
-        if let rep = view.bitmapImageRepForCachingDisplay(in: bounds) {
-            view.cacheDisplay(in: bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
-        }
-        guard let layer = view.layer else { return }
-        let scale: CGFloat = 2
-        guard let context = CGContext(data: nil, width: Int(bounds.width * scale), height: Int(bounds.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return }
-        window.appearance?.performAsCurrentDrawingAppearance {
-            context.setFillColor(NSColor.windowBackgroundColor.cgColor)
-        }
-        context.fill(CGRect(x: 0, y: 0, width: bounds.width * scale, height: bounds.height * scale))
-        context.scaleBy(x: scale, y: scale)
-        if !view.isFlipped {
-            context.translateBy(x: 0, y: bounds.height)
-            context.scaleBy(x: 1, y: -1)
-        }
-        layer.render(in: context)
-        if let image = context.makeImage() {
-            try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name)-layer.png"))
-        }
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        view.cacheDisplay(in: bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
     }
+}
+
+/// A borderless window that can be key, so buttons draw as in an active window.
+private final class KeyableWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 }

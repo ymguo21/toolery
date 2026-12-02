@@ -110,13 +110,14 @@ final class UISnapshotTests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// A borderless window far off screen, with a plain stand-in for the panel's material.
+    /// A borderless window far off screen, made key so controls draw active,
+    /// with a plain stand-in for the panel's material.
     static func offscreenWindow(size: NSSize, dark: Bool) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = SnapshotWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.backgroundColor = dark ? NSColor(white: 0.17, alpha: 1) : NSColor(white: 0.93, alpha: 1)
         window.isReleasedWhenClosed = false
-        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
         return window
     }
 
@@ -124,43 +125,16 @@ final class UISnapshotTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
 
-    /// Draws `view` twice (AppKit's cached display, and its layer tree) so the
-    /// review can use whichever shows the layer-drawn parts faithfully.
+    /// Draws `view` as AppKit caches its display.
     static func renderNative(_ view: NSView, name: String, into folder: URL) throws {
         view.layoutSubtreeIfNeeded()
         view.displayIfNeeded()
         settle(0.3)
         view.displayIfNeeded()
         let bounds = view.bounds
-        if let rep = view.bitmapImageRepForCachingDisplay(in: bounds) {
-            view.cacheDisplay(in: bounds, to: rep)
-            if let data = rep.representation(using: .png, properties: [:]) {
-                try data.write(to: folder.appendingPathComponent("\(name).png"))
-            }
-        }
-        guard let layer = view.layer else { return }
-        let scale: CGFloat = 2
-        let width = Int(bounds.width * scale)
-        let height = Int(bounds.height * scale)
-        guard width > 0, height > 0,
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return }
-        if let background = view.window?.backgroundColor.cgColor {
-            context.setFillColor(background)
-            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        }
-        context.scaleBy(x: scale, y: scale)
-        if !view.isFlipped {
-            // CALayer draws top-down; AppKit's unflipped views have their origin at the bottom.
-            context.translateBy(x: 0, y: bounds.height)
-            context.scaleBy(x: 1, y: -1)
-        }
-        layer.render(in: context)
-        if let image = context.makeImage() {
-            let rep = NSBitmapImageRep(cgImage: image)
-            try rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name)-layer.png"))
-        }
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        view.cacheDisplay(in: bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
     static func writePNG(_ image: NSImage, to url: URL) throws {
@@ -170,6 +144,12 @@ final class UISnapshotTests: XCTestCase {
         }
         try data.write(to: url)
     }
+}
+
+/// A borderless window that can be key, so buttons and focus rings draw as in an active window.
+final class SnapshotWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 }
 
 /// Takes the view's messages and drops them.

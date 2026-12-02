@@ -169,6 +169,16 @@
     --tb-link: -apple-system-blue;
   }
 }
+/* The soft accent follows the system accent colour too, not a fixed blue. */
+@supports (background: color-mix(in srgb, red 10%, transparent)) {
+  :root,
+  :root[data-theme="light"] {
+    --tb-accent-soft: color-mix(in srgb, var(--tb-accent) 14%, transparent);
+  }
+  :root[data-theme="dark"] {
+    --tb-accent-soft: color-mix(in srgb, var(--tb-accent) 22%, transparent);
+  }
+}
 
 /* ───────── page ───────── */
 

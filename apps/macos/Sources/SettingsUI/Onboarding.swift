@@ -143,14 +143,22 @@ final class PermissionDragHelper {
         material.wantsLayer = true
         material.layer?.cornerRadius = 12
         material.layer?.masksToBounds = true
+        // The hairline of the system's floating popovers.
+        material.layer?.borderWidth = 0.5
+        material.effectiveAppearance.performAsCurrentDrawingAppearance {
+            material.layer?.borderColor = NSColor.separatorColor.cgColor
+        }
 
         let icon = DraggableAppIcon(frame: NSRect(x: 14, y: 12, width: 52, height: 52))
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
         let label = NSTextField(wrappingLabelWithString: hint)
         label.font = .systemFont(ofSize: 13, weight: .medium)
-        label.frame = NSRect(x: 76, y: 14, width: size.width - 76 - 14, height: 48)
-        let arrow = NSImageView(frame: NSRect(x: size.width - 30, y: size.height - 26, width: 16, height: 16))
+        // Room for the arrow on the right; the text centred beside the icon.
+        let labelWidth = size.width - 76 - 38
+        let labelHeight = min(size.height - 20, label.sizeThatFits(NSSize(width: labelWidth, height: 48)).height.rounded(.up))
+        label.frame = NSRect(x: 76, y: ((size.height - labelHeight) / 2).rounded(), width: labelWidth, height: labelHeight)
+        let arrow = NSImageView(frame: NSRect(x: size.width - 28, y: ((size.height - 16) / 2).rounded(), width: 16, height: 16))
         arrow.image = NSImage(systemSymbolName: "arrow.up", accessibilityDescription: nil)
         arrow.contentTintColor = .secondaryLabelColor
         material.addSubview(icon)
@@ -354,7 +362,7 @@ struct SetupGuideView: View {
 
     // MARK: Steps
 
-    private func header(symbol: String?, title: String, text: String) -> some View {
+    private func header(symbol: String?, title: String, text: String, topPadding: CGFloat = 34) -> some View {
         VStack(spacing: 10) {
             if let symbol {
                 Image(systemName: symbol)
@@ -374,7 +382,7 @@ struct SetupGuideView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 440)
         }
-        .padding(.top, 34)
+        .padding(.top, topPadding)
         .padding(.horizontal, 32)
     }
 
@@ -467,9 +475,10 @@ struct SetupGuideView: View {
 
     private func provider(_ s: Strings) -> some View {
         VStack(spacing: 4) {
-            header(symbol: "sparkles", title: s.guideProviderTitle, text: s.guideProviderText)
+            header(symbol: "sparkles", title: s.guideProviderTitle, text: s.guideProviderText, topPadding: 20)
             // The same form as on the AI Provider page; the first provider when there is one.
-            ProviderForm(model: settings, id: settings.providerIds.first, created: { _ in })
+            // Without its own divider and prominent Save: Continue is the window's one main button.
+            ProviderForm(model: settings, id: settings.providerIds.first, inGuide: true, created: { _ in })
                 .id(settings.providerIds.first ?? "new")
                 .frame(maxWidth: 520)
         }
@@ -503,7 +512,11 @@ struct SetupGuideView: View {
     }
 
     private func done(_ s: Strings) -> some View {
-        header(symbol: "checkmark.seal", title: s.guideDoneTitle, text: s.guideDoneText(model.panelHotkey))
+        VStack {
+            Spacer()
+            header(symbol: "checkmark.seal", title: s.guideDoneTitle, text: s.guideDoneText(model.panelHotkey), topPadding: 0)
+            Spacer()
+        }
     }
 
     // MARK: Footer

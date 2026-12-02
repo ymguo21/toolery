@@ -168,16 +168,17 @@ describe("command declarations", () => {
     expect(select.value).toBe("auto");
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["auto", "English", "Japanese"]);
   });
-  it("shows hint and pill after editing source text", () => {
+  it("shows the pill after editing source text, with the ⇧↩ tip as its tooltip and no hint line", () => {
     const h = mount((r, v) => startTranslateView(r, v, { mac: true }));
     h.push(snapshot({ props: { source: "hello", translation: "你好" }, nativeToolbar: true }));
     const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
-    const hint = root.querySelector<HTMLElement>(".tb-hint")!;
-    expect(hint.hidden).toBe(true);
+    const pill = root.querySelector<HTMLElement>(".tb-retranslate-pill")!;
+    expect(pill.hidden).toBe(true);
     input.value = "hello there";
     input.dispatchEvent(new Event("input"));
-    expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toBe("Press Enter to translate · ⇧↩ new line");
+    expect(pill.hidden).toBe(false);
+    expect(pill.title).toBe("Press Enter to translate · ⇧↩ new line");
+    expect(root.querySelector(".tb-source-pane .tb-hint")).toBeNull();
     input.value = "   ";
     input.dispatchEvent(new Event("input"));
     expect(find(h, "retranslate")?.enabled).toBe(false);
@@ -246,7 +247,7 @@ describe("follow-ups", () => {
     input.dispatchEvent(new Event("input"));
     h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: conversation }));
     expect(input.value).toBe("你好吗");
-    expect(root.querySelector<HTMLElement>(".tb-hint")?.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>(".tb-retranslate-pill")?.hidden).toBe(false);
   });
 
   it("retries a failed revision with an unchanged rerun, which repeats it", () => {

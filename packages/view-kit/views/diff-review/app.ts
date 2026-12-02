@@ -408,21 +408,9 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   const renderDocumentCard = (diff: DiffResult | null, original: string): HTMLElement => {
     const left = el("div", { class: "tb-pane-header-left dr-doc-summary" });
     if (diff && session) {
-      let accepted = 0;
-      let rejected = 0;
-      let pending = 0;
-      for (const c of diff.changes) {
-        const d = session.decision(c.id);
-        if (d === "accepted") accepted++;
-        else if (d === "rejected") rejected++;
-        else pending++;
-      }
       left.append(
         el("span", { class: "dr-progress dr-sr-summary", role: "status" }, format(strings.progress, { total: diff.changes.length, done: session.decidedCount })),
       );
-      if (accepted > 0) left.append(el("span", { class: "dr-sum-pill dr-sum-accepted" }, `✓ ${format(strings.acceptedCount, { n: accepted })}`));
-      if (rejected > 0) left.append(el("span", { class: "dr-sum-pill dr-sum-rejected" }, `✕ ${format(strings.rejectedCount, { n: rejected })}`));
-      if (pending > 0) left.append(el("span", { class: "dr-sum-pill dr-sum-pending" }, `● ${format(strings.pendingCount, { n: pending })}`));
     } else {
       left.append(el("span", { class: "dr-ok" }, "✓ ", strings.noChanges));
     }
@@ -589,7 +577,6 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           "aria-expanded": isExpanded ? "true" : "false",
         },
         el("span", { class: `dr-acc-dot dr-dot-${decision}`, title: strings.decision[decision] }, iconChar),
-        el("span", { class: "dr-acc-num" }, `#${index + 1}`),
         fresh.has(change.id) ? el("span", { class: "dr-fresh", title: strings.freshChange, "aria-label": strings.freshChange }) : null,
         el(
           "div",

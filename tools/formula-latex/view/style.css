@@ -44,11 +44,16 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  overflow: hidden;
+  /* The same scroll track as the textarea once it scrolls, so both wrap at the same width. */
+  overflow-x: hidden;
+  overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   color: transparent;
   pointer-events: none;
+}
+.tb-latex-backdrop::-webkit-scrollbar-thumb {
+  background: transparent;
 }
 /* No width in the backdrop: the text must wrap exactly as in the textarea. */
 .tb-latex-backdrop .tb-rev-del {

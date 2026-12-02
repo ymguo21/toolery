@@ -35,12 +35,22 @@ final class WebViewChannel: ViewChannel {
     }
 }
 
+/// The result's root view: tells the controller when the panel was resized,
+/// so a tall follow-up bar is clamped again to the new height.
+private final class ResultContainerView: NSView {
+    var onLayout: () -> Void = {}
+    override func layout() {
+        super.layout()
+        onLayout()
+    }
+}
+
 /// One session's result: the native toolbar on top of a transparent web view
 /// that shows the tool's view over the panel's material.
 final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let session: String
     let tool: ToolSummary
-    let view = NSView()
+    let view: NSView = ResultContainerView()
     let channel = WebViewChannel()
     /// The commands the view declared last, for the shell's shortcut handling.
     private(set) var commands: [ToolbarCommand] = []
@@ -116,6 +126,10 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
                 }
             }
             followUpBar.onHeightChange = { [weak self] height in self?.setBarHeight(height) }
+            (view as? ResultContainerView)?.onLayout = { [weak self] in
+                guard let self, let bar = self.followUpBar else { return }
+                self.setBarHeight(bar.wantedHeight)
+            }
         }
 
         toolbar.onPin = onPin
@@ -167,6 +181,8 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         let bounds = view.bounds
         // Never more than half the panel: the result stays readable.
         let barHeight = min(height, max(PanelGeometry.followUpBarHeight, (bounds.height - PanelGeometry.toolbarHeight) / 2)).rounded()
+        // Nothing to do during a live resize that does not change it.
+        guard abs(followUpBar.frame.height - barHeight) > 0.5 || abs(followUpBar.frame.width - bounds.width) > 0.5 else { return }
         followUpBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: barHeight)
         webView.frame = NSRect(x: 0, y: barHeight, width: bounds.width, height: max(0, bounds.height - PanelGeometry.toolbarHeight - barHeight))
     }

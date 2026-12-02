@@ -586,6 +586,9 @@ struct ProviderForm: View {
     @ObservedObject var model: SettingsModel
     /// Nil for a new provider.
     let id: String?
+    /// Inside the setup guide: no divider of its own and a plain Save, so the
+    /// guide's Continue stays the one prominent button.
+    let inGuide: Bool
     let created: (String) -> Void
     @State private var draft: ProviderDraft
     @State private var original: ProviderDraft
@@ -593,9 +596,10 @@ struct ProviderForm: View {
 
     private static let kinds: [ProviderKind] = [.openAICompatible, .anthropic, .gemini]
 
-    init(model: SettingsModel, id: String?, created: @escaping (String) -> Void) {
+    init(model: SettingsModel, id: String?, inGuide: Bool = false, created: @escaping (String) -> Void) {
         self.model = model
         self.id = id
+        self.inGuide = inGuide
         self.created = created
         let draft = id.flatMap { ProviderList.fields($0, in: model.settings.ai) }.map(ProviderDraft.init) ?? ProviderDraft.suggested(.openAICompatible)
         _draft = State(initialValue: draft)
@@ -627,19 +631,24 @@ struct ProviderForm: View {
                 }
             }
             .formStyle(.grouped)
-            Divider()
+            if !inGuide { Divider() }
             HStack(alignment: .center, spacing: 8) {
                 status(s)
                 Spacer(minLength: 12)
                 Button(s.check) { check() }
                     .disabled(model.checks[id ?? ""] == .running)
-                Button(s.save) { save() }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!dirty)
+                if inGuide {
+                    Button(s.save) { save() }
+                        .disabled(!dirty)
+                } else {
+                    Button(s.save) { save() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!dirty)
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, inGuide ? 8 : 12)
         }
     }
 
@@ -716,7 +725,7 @@ private struct SettingsPage: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.setupGuide)
-                        Text(s.setupGuideHint).font(.caption).foregroundColor(.secondary)
+                        Text(s.setupGuideHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -727,7 +736,7 @@ private struct SettingsPage: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.panelHotkey)
-                        Text(s.panelHotkeyHint).font(.caption).foregroundColor(.secondary)
+                        Text(s.panelHotkeyHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 LabeledContent {
@@ -735,7 +744,7 @@ private struct SettingsPage: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.followUpUndoShortcut)
-                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundColor(.secondary)
+                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } header: {
@@ -748,10 +757,11 @@ private struct SettingsPage: View {
                 Picker(s.textSize, selection: Binding(get: { model.display.textSize }, set: { model.setTextSize($0) })) {
                     ForEach(DisplaySettings.textSizes, id: \.self) { Text(s.textSizeName($0)).tag($0) }
                 }
+                .pickerStyle(.segmented)
                 Toggle(isOn: Binding(get: { model.display.markRevisions }, set: { model.setMarkRevisions($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.markRevisions)
-                        Text(s.markRevisionsHint).font(.caption).foregroundColor(.secondary)
+                        Text(s.markRevisionsHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -808,17 +818,13 @@ private struct SettingsPage: View {
                 Label(s.permGranted, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.green)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.green.opacity(0.13)))
             } else {
                 Button(s.openSystemSettings, action: open)
-                    .controlSize(.small)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(subtitle).font(.caption).foregroundColor(.secondary)
+                Text(subtitle).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
