@@ -32,25 +32,14 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
     return data as Data
 }
 
-/// Whether Vision's text recognition answers at all on this machine.
-///
-/// On GitHub's macOS runners it sometimes never returns: it waits inside the
-/// TextRecognition framework (for its models) and holds Vision's detector
-/// queue, so every later request waits too and `swift test` never ends. The
-/// tests that run real recognition ask this first and are skipped, with a
-/// reason, when one probe gets no answer within 30 seconds. The probe runs
-/// on a thread of its own, so a hang leaves the test threads free.
-enum VisionProbe {
-    static let answers: Bool = {
-        let done = DispatchSemaphore(value: 0)
-        Thread {
-            _ = try? TextRecognizer.recognize(renderText(["probe"]))
-            done.signal()
-        }.start()
-        return done.wait(timeout: .now() + 30) == .success
-    }()
-
-    static let skipReason: Comment = "Vision's text recognition did not answer within 30 seconds on this machine"
+/// The tests that run Vision's real text recognition do not run on GitHub's
+/// macOS runners. Since 2026-12-02 recognising an image without text never
+/// returns there: it waits on a semaphore inside the TextRecognition
+/// framework while holding Vision's detector queue, every other recognition
+/// waits behind it, and `swift test` never ends. They run on real Macs.
+enum RealVision {
+    static let unavailable = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+    static let reason: Comment = "Vision's text recognition hangs on GitHub's macOS runners"
 }
 
 @Suite struct ScreenshotTests {
@@ -105,7 +94,7 @@ enum VisionProbe {
         String(text.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).lowercased()
     }
 
-    @Test(.enabled(if: VisionProbe.answers, VisionProbe.skipReason))
+    @Test(.disabled(if: RealVision.unavailable, RealVision.reason))
     func recognisesChineseAndEnglishLinesInOrder() throws {
         let expected = ["Hello World 2026", "今天天气很好", "The quick brown fox"]
         let result = try TextRecognizer.recognize(renderText(expected))
@@ -125,14 +114,14 @@ enum VisionProbe {
         #expect(try #require(tops.first) < 0.34)
     }
 
-    @Test(.enabled(if: VisionProbe.answers, VisionProbe.skipReason))
+    @Test(.disabled(if: RealVision.unavailable, RealVision.reason))
     func blankImageGivesNoLines() throws {
         let result = try TextRecognizer.recognize(renderText([]))
         #expect(result.lines.isEmpty)
         #expect(result.text == "")
     }
 
-    @Test(.enabled(if: VisionProbe.answers, VisionProbe.skipReason))
+    @Test(.disabled(if: RealVision.unavailable, RealVision.reason))
     func dataThatIsNotAnImageFails() {
         #expect(throws: OcrError.self) { try TextRecognizer.recognize(Data("nope".utf8)) }
     }
