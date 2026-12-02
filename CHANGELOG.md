@@ -1,5 +1,10 @@
 # Changes
 
+## 0.2.1
+
+- Fixes the 0.2.0 download, which quit at launch without showing a window on any Mac but the one that built it: the app looked for its resources at the build machine's paths instead of inside the app. `scripts/build-app.sh` now builds with SwiftPM's Swift Build system and refuses to produce an app with that problem.
+- The app carries the license texts of Toolery and of the Swift packages it links in `Contents/Resources/Licenses`.
+
 ## 0.2.0
 
 Toolery now needs **macOS 26 or later on Apple silicon** (0.1.0 ran on macOS 13 and on Intel Macs).
