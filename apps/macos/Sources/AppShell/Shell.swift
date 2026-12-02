@@ -502,18 +502,19 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         if PanelKeys.isQuit(press) { return true }
         if let result {
             let responder = panel.panel.firstResponder
+            // The follow-up undo has a shortcut of its own (⌥⌘Z unless changed in Settings), apart from ⌘Z.
+            // It works wherever the keyboard is in the panel, the page included.
+            if let undo = services.hotkeys.followUpUndo,
+               undo.matches(keyCode: event.keyCode, modifiers: event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue) {
+                _ = result.undoFollowUp()
+                return true
+            }
             if result.pageHasFocus(responder) { return false }
             let editor = responder as? NSTextView
             if editor?.hasMarkedText() == true { return false }
             // Tab outside any text field (a field keeps its own key-view loop) goes to the follow-up field.
             if press.key == "Tab" && !press.hasModifiers && editor == nil, let field = result.followUpFieldToFocus(responder) {
                 panel.panel.makeFirstResponder(field)
-                return true
-            }
-            // The follow-up undo has a shortcut of its own (⌥⌘Z unless changed in Settings), apart from ⌘Z.
-            if let undo = services.hotkeys.followUpUndo,
-               undo.matches(keyCode: event.keyCode, modifiers: event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue) {
-                _ = result.undoFollowUp()
                 return true
             }
             // In the follow-up field, as in any text field, only shortcuts with Command (and Escape) count,

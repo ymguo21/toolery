@@ -233,7 +233,9 @@ final class SetupGuideModel: ObservableObject {
 
     var strings: Strings { settings.strings }
     var hasProvider: Bool { !settings.providerIds.isEmpty }
-    var panelHotkey: String? { KeyboardShortcuts.getShortcut(for: KeyboardShortcuts.Name(HotkeyNames.panel))?.description }
+    var panelHotkey: String? {
+        MainActor.assumeIsolated { KeyboardShortcuts.getShortcut(for: KeyboardShortcuts.Name(HotkeyNames.panel))?.description }
+    }
 
     /// Whether Continue may be pressed on this step.
     var canContinue: Bool {
