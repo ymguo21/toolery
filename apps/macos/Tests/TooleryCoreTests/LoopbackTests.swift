@@ -239,7 +239,7 @@ final class LoopbackTests: XCTestCase {
 
         let list = try run(["--list", "--settings", settingsURL.path, "--tools", tools.path])
         XCTAssertEqual(list.status, 0, list.err)
-        XCTAssertTrue(list.out.contains("grammar-review\tGrammar review\tbundled"), list.out)
+        XCTAssertTrue(list.out.contains("grammar-review\tEnglish grammar\tbundled"), list.out)
         XCTAssertTrue(list.out.contains("echo-ai\tEcho AI\tuser"), list.out)
         XCTAssertTrue(list.out.contains("problem\tuser/translate/tool.json\tinvalid_manifest"), list.out)
     }
