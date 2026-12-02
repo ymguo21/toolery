@@ -32,10 +32,18 @@ fi
 
 swift build -c "$CONFIG" ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"} --product TooleryApp
 BIN="$(swift build -c "$CONFIG" ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"} --show-bin-path)"
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version 2>/dev/null || true)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/TooleryApp" "$APP/Contents/MacOS/TooleryApp"
+# SwiftPM stamps LC_BUILD_VERSION sdk to the deployment target (13.0), which
+# forces macOS 26+ into legacy Ventura compatibility mode (no Liquid Glass).
+# Stamp the actual macOS SDK version so macOS 26/27 renders native Liquid Glass
+# while keeping minos 13.0 compatibility.
+if [ -n "$SDK_VERSION" ] && command -v vtool >/dev/null 2>&1; then
+  vtool -set-build-version macos 13.0 "$SDK_VERSION" -replace -output "$APP/Contents/MacOS/TooleryApp" "$APP/Contents/MacOS/TooleryApp"
+fi
 cp "Assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 for bundle in "$BIN"/*.bundle; do
   cp -R "$bundle" "$APP/Contents/Resources/"

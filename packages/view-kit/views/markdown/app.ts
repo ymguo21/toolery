@@ -37,7 +37,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
   const status = new StatusLine();
   const content = el("div", { class: "tb-content" });
   const errors = new ErrorArea(view, SHORTCUTS.rerun);
-  const card = el("section", { class: "tb-card tb-card-elevated tb-markdown-card" }, [status.element, content, errors.element]);
+  const card = el("section", { class: "tb-card-open tb-markdown-card" }, [status.element, content, errors.element]);
   const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
   const container = el("div", { class: "tb-view tb-markdown-view" }, [toolbar, reasoning.element, card, thread.element]);
   root.replaceChildren(container);

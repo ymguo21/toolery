@@ -134,21 +134,9 @@ final class PermissionDragHelper {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
 
-    /// The panel's content: the material, the draggable icon, the hint and an arrow up to the list.
+    /// The panel's content: the Liquid Glass / popover material, the draggable icon, the hint and an arrow up to the list.
     static func makeContent(hint: String, size: NSSize = NSSize(width: 300, height: 76)) -> NSView {
-        let material = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        material.material = .popover
-        material.state = .active
-        material.blendingMode = .behindWindow
-        material.wantsLayer = true
-        material.layer?.cornerRadius = 12
-        material.layer?.masksToBounds = true
-        // The hairline of the system's floating popovers.
-        material.layer?.borderWidth = 0.5
-        material.effectiveAppearance.performAsCurrentDrawingAppearance {
-            material.layer?.borderColor = NSColor.separatorColor.cgColor
-        }
-
+        let host = NSView(frame: NSRect(origin: .zero, size: size))
         let icon = DraggableAppIcon(frame: NSRect(x: 14, y: 12, width: 52, height: 52))
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
@@ -161,9 +149,30 @@ final class PermissionDragHelper {
         let arrow = NSImageView(frame: NSRect(x: size.width - 28, y: ((size.height - 16) / 2).rounded(), width: 16, height: 16))
         arrow.image = NSImage(systemSymbolName: "arrow.up", accessibilityDescription: nil)
         arrow.contentTintColor = .secondaryLabelColor
-        material.addSubview(icon)
-        material.addSubview(label)
-        material.addSubview(arrow)
+        host.addSubview(icon)
+        host.addSubview(label)
+        host.addSubview(arrow)
+
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+            glass.style = .regular
+            glass.cornerRadius = 18
+            glass.contentView = host
+            return glass
+        }
+
+        let material = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+        material.material = .popover
+        material.state = .active
+        material.blendingMode = .behindWindow
+        material.wantsLayer = true
+        material.layer?.cornerRadius = 14
+        material.layer?.masksToBounds = true
+        material.layer?.borderWidth = 0.5
+        material.effectiveAppearance.performAsCurrentDrawingAppearance {
+            material.layer?.borderColor = NSColor.separatorColor.cgColor
+        }
+        material.addSubview(host)
         return material
     }
 
@@ -353,8 +362,11 @@ struct SetupGuideView: View {
                 case .done: done(s)
                 }
             }
+            .id(model.step)
+            .transition(.opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            Divider()
+            .animation(.easeInOut(duration: 0.18), value: model.step)
+            Divider().opacity(0.6)
             footer(s)
         }
         .frame(width: 600, height: 520)
@@ -362,17 +374,47 @@ struct SetupGuideView: View {
 
     // MARK: Steps
 
+    private func guideCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5)
+            )
+    }
+
     private func header(symbol: String?, title: String, text: String, topPadding: CGFloat = 34) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 11) {
             if let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 34, weight: .regular))
-                    .foregroundColor(.accentColor)
-                    .frame(height: 44)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.accentColor.opacity(0.22), Color.purple.opacity(0.14)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: Color.accentColor.opacity(0.20), radius: 14, y: 6)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
+                        )
+                    Image(systemName: symbol)
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundColor(.accentColor)
+                }
+                .frame(width: 58, height: 58)
             } else {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 72, height: 72)
+                    .shadow(color: Color.black.opacity(0.16), radius: 12, y: 6)
             }
             Text(title).font(.title2.weight(.semibold))
             Text(text)
@@ -390,12 +432,11 @@ struct SetupGuideView: View {
         VStack(spacing: 24) {
             header(symbol: nil, title: s.guideWelcomeTitle, text: s.guideWelcomeText)
             if AppLocation.isAppBundle {
-                GroupBox {
+                guideCard {
                     if AppLocation.isInApplications {
                         Label(s.guideInApplications, systemImage: "checkmark.circle.fill")
                             .foregroundColor(.green)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(6)
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .top, spacing: 10) {
@@ -415,7 +456,6 @@ struct SetupGuideView: View {
                                 }
                             }
                         }
-                        .padding(6)
                     }
                 }
                 .frame(maxWidth: 480)
@@ -426,11 +466,11 @@ struct SetupGuideView: View {
     private func permissions(_ s: Strings) -> some View {
         VStack(spacing: 22) {
             header(symbol: "lock.shield", title: s.guidePermissionsTitle, text: s.guidePermissionsText)
-            GroupBox {
+            guideCard {
                 VStack(spacing: 0) {
                     permissionRow(s, title: s.permAccessibility, hint: s.permAccessibilityHint, badge: s.guideRequired,
                                   granted: model.accessibility) { model.grant(.accessibility) }
-                    Divider().padding(.vertical, 6)
+                    Divider().padding(.vertical, 10)
                     permissionRow(s, title: s.permScreen, hint: s.permScreenHint, badge: s.guideOptional,
                                   granted: model.screenRecording) { model.grant(.screenRecording) }
                     if model.screenRequested && !model.screenRecording {
@@ -439,10 +479,9 @@ struct SetupGuideView: View {
                             Spacer()
                             Button(s.guideRelaunch) { AppLocation.relaunch() }.controlSize(.small)
                         }
-                        .padding(.top, 6)
+                        .padding(.top, 8)
                     }
                 }
-                .padding(6)
             }
             .frame(maxWidth: 480)
         }
@@ -487,7 +526,7 @@ struct SetupGuideView: View {
     private func shortcut(_ s: Strings) -> some View {
         VStack(spacing: 24) {
             header(symbol: "keyboard", title: s.guideShortcutTitle, text: s.guideShortcutText)
-            GroupBox {
+            guideCard {
                 VStack(alignment: .leading, spacing: 12) {
                     LabeledContent(s.panelHotkey) {
                         KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.panel)) { _ in settings.hotkeyChanged() }
@@ -500,12 +539,11 @@ struct SetupGuideView: View {
                                 .font(.system(size: 12, weight: .medium, design: .rounded))
                                 .frame(minWidth: 38)
                                 .padding(.vertical, 2)
-                                .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.12)))
+                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.secondary.opacity(0.12)))
                             Text(s.guideKeys[index].1).font(.callout)
                         }
                     }
                 }
-                .padding(6)
             }
             .frame(maxWidth: 420)
         }
@@ -523,11 +561,12 @@ struct SetupGuideView: View {
 
     private func footer(_ s: Strings) -> some View {
         HStack(spacing: 10) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 ForEach(SetupGuideModel.Step.allCases, id: \.rawValue) { step in
-                    Circle()
+                    Capsule()
                         .fill(step == model.step ? Color.accentColor : Color.secondary.opacity(0.3))
-                        .frame(width: 6, height: 6)
+                        .frame(width: step == model.step ? 18 : 6, height: 6)
+                        .animation(.easeInOut(duration: 0.18), value: model.step)
                 }
             }
             if let note = blockedNote(s) {

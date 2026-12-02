@@ -101,6 +101,8 @@ struct Strings {
     var apiKey: String { t("API Key", "API key") }
     var keyKeep: String { t("已保存，留空则不变", "Saved; leave empty to keep it") }
     var keyEnter: String { t("粘贴 key", "Paste the key") }
+    var showKey: String { t("显示 API Key", "Show API key") }
+    var hideKey: String { t("隐藏 API Key", "Hide API key") }
     var save: String { t("保存", "Save") }
     var check: String { t("检测", "Check") }
     var checking: String { t("检测中…", "Checking…") }

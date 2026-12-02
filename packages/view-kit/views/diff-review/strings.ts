@@ -3,6 +3,7 @@ import type { ChangeKind, Decision } from "@toolery/steps-diff";
 
 export interface Strings {
   progress: string; // {total} {done}
+  suggestions: string;
   pendingHint: string;
   freshChange: string;
   working: string;
@@ -52,6 +53,7 @@ export interface Strings {
 
 const en: Strings = {
   progress: "{total} changes · {done} decided",
+  suggestions: "Suggestions",
   pendingHint: "Undecided changes are accepted when you replace or copy.",
   freshChange: "New with the last follow-up",
   working: "Checking the text…",
@@ -121,6 +123,7 @@ const en: Strings = {
 
 const zh: Strings = {
   progress: "共 {total} 处修改 · 已处理 {done} 处",
+  suggestions: "修改建议",
   pendingHint: "未决定的修改在替换或复制时按接受处理",
   freshChange: "上一次追问带来的新修改",
   working: "正在校对…",

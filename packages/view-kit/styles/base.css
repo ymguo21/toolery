@@ -2,18 +2,18 @@
 @import "./tokens.css";
 @import "./commandbar.css";
 
-/* ───────── layout & macOS translucent cards ───────── */
+/* ───────── layout & macOS Liquid Glass surfaces ───────── */
 
 .tb-view {
-  padding: 12px 14px 14px;
+  padding: 8px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
 }
 
 .tb-card {
   background: var(--tb-card-bg);
-  border-radius: 10px;
+  border-radius: 15px;
   box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
   padding: 10px 13px 12px;
   display: flex;
@@ -23,6 +23,16 @@
 }
 .tb-card-elevated {
   background: var(--tb-card-elevated);
+}
+/* Open, de-boxed main result area that lets content breathe directly on the glass panel. */
+.tb-card-open {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 2px 3px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .tb-content {
@@ -109,8 +119,8 @@
   font-size: var(--tb-size-small);
   font-weight: 500;
   height: 22px;
-  padding: 0 7px;
-  border-radius: 5.5px;
+  padding: 0 8px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -136,16 +146,17 @@
   color: var(--tb-green);
 }
 
-/* Split copy button + compact popover menu */
+/* Split copy pill + compact frosted popover menu */
 .tb-split-copy {
   display: inline-flex;
   align-items: center;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--tb-surface);
   box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
 }
 .tb-split-copy > .tb-card-btn {
-  border-radius: 6px 0 0 6px;
+  border-radius: 999px 0 0 999px;
+  padding-left: 9px;
 }
 .tb-split-caret {
   -webkit-appearance: none;
@@ -157,13 +168,13 @@
   font: inherit;
   font-size: 9px;
   height: 22px;
-  width: 19px;
-  border-radius: 0 6px 6px 0;
+  width: 21px;
+  border-radius: 0 999px 999px 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: default;
-  padding: 0;
+  padding: 0 2px 0 0;
   transition: background-color 110ms ease, color 110ms ease;
 }
 .tb-split-caret:hover:not(:disabled) {
@@ -177,11 +188,11 @@
   position: absolute;
   top: 26px;
   right: 0;
-  min-width: 138px;
+  min-width: 142px;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--tb-popover-bg);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 0 0 0.5px var(--tb-hairline);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.20), 0 0 0 0.5px var(--tb-hairline), inset 0 0.5px 0 var(--tb-rim);
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -195,8 +206,8 @@
   color: var(--tb-fg);
   font: inherit;
   font-size: 12px;
-  padding: 5px 8px;
-  border-radius: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -222,8 +233,8 @@
 .tb-error {
   background: var(--tb-danger-bg);
   box-shadow: inset 0 0 0 0.5px rgba(255, 59, 48, 0.22);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 14px;
+  padding: 10px 13px;
 }
 .tb-error-text {
   margin: 0 0 8px;
@@ -239,23 +250,23 @@
   margin: 0;
 }
 
-/* Collapsible reasoning card */
+/* Collapsible reasoning disclosure */
 .tb-reasoning {
   background: var(--tb-card-bg);
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
   color: var(--tb-muted);
   overflow: hidden;
 }
 .tb-reasoning > summary {
   font-size: var(--tb-size-small);
   font-weight: 500;
-  padding: 8px 12px;
+  padding: 7px 12px;
   cursor: default;
   list-style: none;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -263,14 +274,18 @@
   display: none;
 }
 .tb-reasoning > summary::before {
-  content: "▸";
-  font-size: 10px;
-  color: var(--tb-faint);
-  transition: transform 140ms ease;
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid var(--tb-faint);
+  border-bottom: 1.5px solid var(--tb-faint);
+  transform: rotate(-45deg);
+  transition: transform 140ms ease, border-color 140ms ease;
+  flex: none;
 }
 .tb-reasoning[open] > summary::before {
-  transform: rotate(90deg);
-  color: var(--tb-muted);
+  transform: rotate(45deg);
+  border-color: var(--tb-muted);
 }
 .tb-reasoning-body {
   padding: 0 12px 10px;
@@ -278,11 +293,30 @@
   line-height: var(--tb-leading-content);
 }
 
-/* Follow-up conversation: messages as bubbles, answers as cards, revisions as one line */
+/* Follow-up conversation: divider line + Messages-style bubbles + frosted answers */
 .tb-thread {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
+}
+.tb-thread-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tb-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tb-thread-divider::before,
+.tb-thread-divider::after {
+  content: "";
+  flex: 1;
+  height: 0.5px;
+  background: var(--tb-separator);
 }
 .tb-thread-turn {
   display: flex;
@@ -291,19 +325,25 @@
 }
 .tb-thread-question {
   align-self: flex-end;
-  max-width: 85%;
+  max-width: 84%;
   margin: 0;
-  padding: 6px 11px;
-  border-radius: 12px;
-  background: var(--tb-accent-soft);
-  color: var(--tb-fg);
+  padding: 7px 13px;
+  border-radius: 17px 17px 5px 17px;
+  background: var(--tb-accent);
+  color: var(--tb-accent-fg);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 2px 8px color-mix(in srgb, var(--tb-accent) 22%, transparent);
   font-size: var(--tb-size-content);
-  line-height: var(--tb-leading-content);
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.tb-thread-answer {
+  align-self: flex-start;
+  max-width: 94%;
+  border-radius: 16px 16px 16px 5px;
+}
 .tb-thread-status {
-  padding: 0 2px;
+  padding: 0 3px;
 }
 .tb-thread-status.tb-thread-error {
   color: var(--tb-danger);
@@ -326,7 +366,13 @@
   content: "✓ ";
   color: var(--tb-accent);
 }
-.tb-thread-undone .tb-thread-question,
+.tb-thread-undone .tb-thread-question {
+  background: var(--tb-surface);
+  color: var(--tb-muted);
+  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
 .tb-thread-undone .tb-thread-status {
   opacity: 0.55;
 }
@@ -405,20 +451,26 @@
   border-radius: 6px;
 }
 .tb-markdown table {
-  border-collapse: separate;
+  border-collapse: collapse;
   border-spacing: 0;
+  width: 100%;
   display: block;
   overflow-x: auto;
-  border-radius: 7px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
 }
 .tb-markdown th,
 .tb-markdown td {
-  border: 0.5px solid var(--tb-hairline);
-  padding: 5px 9px;
+  border-bottom: 0.5px solid var(--tb-separator);
+  padding: 6px 10px;
+}
+.tb-markdown tr:last-child td {
+  border-bottom: 0;
 }
 .tb-markdown th {
   background: var(--tb-surface);
   font-weight: 600;
+  color: var(--tb-muted);
 }
 .tb-align-left {
   text-align: left;
@@ -442,8 +494,8 @@
 pre.tb-code {
   position: relative;
   background: var(--tb-code-bg);
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
-  border-radius: 9px;
+  box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
+  border-radius: 12px;
   padding: 0;
   max-height: 400px;
   overflow: auto;

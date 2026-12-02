@@ -45,6 +45,8 @@ struct Strings {
     var footerRun: String { t("运行", "Run") }
     var footerQuick: String { t("直达", "Quick pick") }
     var footerClose: String { t("关闭", "Close") }
+    var quickLaunch: String { t("快速启动", "Quick Launch") }
+    func charCount(_ n: Int) -> String { t("\(n) 字", "\(n) chars") }
 }
 
 /// Picks the text of a `LocalizedString` (a plain string, or an object keyed

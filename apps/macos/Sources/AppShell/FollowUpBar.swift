@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import TooleryCore
 
 /// What the follow-up bar shows, from the tool's declaration, the session's
@@ -21,8 +22,8 @@ enum FollowUpInput {
 
     /// Lines the field grows to before it scrolls.
     static let maxLines = 5
-    /// The field's inset around the text, and the bar's margin around the field.
-    static let textInset = CGSize(width: 8, height: 4)
+    /// The field's inset around the text, and the bar's margin around the floating capsule.
+    static let textInset = CGSize(width: 10, height: 7)
     static let barPadding: CGFloat = 9
 
     /// The hint in the field: the state's placeholder, else the manifest's,
@@ -106,33 +107,37 @@ final class FollowUpTextView: NSTextView {
     }
 }
 
-/// The rounded field around the text view, as in Messages: a soft fill over
-/// the panel's material with a hairline, the system's focus ring while the
-/// text view has focus, dimmed while nothing can be typed.
+/// Floating Liquid Glass composer capsule around the text view and inline
+/// action controls, as in Messages: elevated frosted surface with specular
+/// border, smooth focus ring transition, dimmed while nothing can be typed.
 final class FollowUpFieldBox: NSView {
     let scrollView = NSScrollView()
     private let ring = CALayer()
-    static let cornerRadius: CGFloat = 12
+    /// Right padding reserved inside the capsule for the embedded action buttons.
+    var trailingInset: CGFloat = 34 { didSet { needsLayout = true } }
+    static let maxCornerRadius: CGFloat = 17
 
-    var focused = false { didSet { updateColors() } }
+    var focused = false { didSet { updateFocusRing(animated: true) } }
     var isEnabled = false { didSet { alphaValue = isEnabled ? 1 : 0.55 } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = Self.cornerRadius
+        layer?.cornerRadius = Self.maxCornerRadius
         layer?.masksToBounds = false
         layer?.borderWidth = 0.5
-        ring.cornerRadius = Self.cornerRadius + 3
-        ring.borderWidth = 3.5
-        ring.isHidden = true
+        layer?.shadowOpacity = 1
+        layer?.shadowRadius = 8
+        layer?.shadowOffset = CGSize(width: 0, height: -2)
+        ring.cornerRadius = Self.maxCornerRadius + 2.5
+        ring.borderWidth = 3
+        ring.opacity = 0
         layer?.addSublayer(ring)
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
         scrollView.wantsLayer = true
-        scrollView.layer?.cornerRadius = Self.cornerRadius
         scrollView.layer?.masksToBounds = true
         addSubview(scrollView)
         updateColors()
@@ -142,8 +147,15 @@ final class FollowUpFieldBox: NSView {
 
     override func layout() {
         super.layout()
-        scrollView.frame = bounds
-        ring.frame = bounds.insetBy(dx: -3, dy: -3)
+        let radius = min(Self.maxCornerRadius, bounds.height / 2)
+        layer?.cornerRadius = radius
+        scrollView.layer?.cornerRadius = radius
+        scrollView.frame = NSRect(x: 0, y: 0, width: max(20, bounds.width - trailingInset), height: bounds.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.cornerRadius = radius + 2.5
+        ring.frame = bounds.insetBy(dx: -2.5, dy: -2.5)
+        CATransaction.commit()
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -151,15 +163,30 @@ final class FollowUpFieldBox: NSView {
         updateColors()
     }
 
+    private func updateFocusRing(animated: Bool) {
+        let target: Float = focused ? 1 : 0
+        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let anim = CABasicAnimation(keyPath: "opacity")
+            anim.fromValue = ring.presentation()?.opacity ?? ring.opacity
+            anim.toValue = target
+            anim.duration = 0.14
+            anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ring.add(anim, forKey: "focusOpacity")
+        }
+        ring.opacity = target
+    }
+
     private func updateColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let fill = dark ? NSColor.black.withAlphaComponent(0.22) : NSColor.textBackgroundColor.withAlphaComponent(0.72)
+            let fill = dark ? NSColor.white.withAlphaComponent(0.095) : NSColor.white.withAlphaComponent(0.78)
+            let border = dark ? NSColor.white.withAlphaComponent(0.16) : NSColor.black.withAlphaComponent(0.11)
+            let shadow = dark ? NSColor.black.withAlphaComponent(0.28) : NSColor.black.withAlphaComponent(0.07)
             layer?.backgroundColor = fill.cgColor
-            layer?.borderColor = NSColor.separatorColor.cgColor
-            ring.borderColor = NSColor.keyboardFocusIndicatorColor.withAlphaComponent(0.55).cgColor
+            layer?.borderColor = border.cgColor
+            layer?.shadowColor = shadow.cgColor
+            ring.borderColor = NSColor.keyboardFocusIndicatorColor.withAlphaComponent(0.45).cgColor
         }
-        ring.isHidden = !focused
     }
 }
 
@@ -223,28 +250,26 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     private let box = FollowUpFieldBox()
     private let button = FollowUpActionButton()
     let undoButton = ToolbarButton()
-    private let topHairline = NSView()
     private let strings: Strings
     private let declared: ToolSummary.FollowUp
     private var state: FollowUpState?
     private var shownButton: FollowUpInput.Button?
+    private var shownUndoCount = 0
     private(set) var isFieldEnabled = false
     private var fontSize: CGFloat = 13
     /// The height last passed to `onHeightChange`.
     private var reportedHeight = PanelGeometry.followUpBarHeight
 
-    private static let margin: CGFloat = 10
-    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 19, weight: .regular)
-    private static let undoSymbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+    private static let margin: CGFloat = 12
+    private static let innerRightPad: CGFloat = 5
+    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 20, weight: .regular)
+    private static let undoSymbolConfig = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
 
     init(declared: ToolSummary.FollowUp, strings: Strings) {
         self.declared = declared
         self.strings = strings
         super.init(frame: NSRect(x: 0, y: 0, width: PanelGeometry.width, height: PanelGeometry.followUpBarHeight))
         wantsLayer = true
-
-        topHairline.wantsLayer = true
-        addSubview(topHairline)
 
         textView.isRichText = false
         textView.importsGraphics = false
@@ -267,22 +292,22 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         button.title = ""
         button.target = self
         button.action = #selector(buttonClicked)
-        addSubview(button)
+        box.addSubview(button)
 
         undoButton.title = ""
+        undoButton.isPillFramed = true
         undoButton.image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: strings.followUpUndo)?.withSymbolConfiguration(Self.undoSymbolConfig)
-        undoButton.imagePosition = .imageOnly
+        undoButton.imagePosition = .imageLeading
         undoButton.toolTip = strings.followUpUndo
         undoButton.setAccessibilityLabel(strings.followUpUndo)
         undoButton.target = self
         undoButton.action = #selector(undoClicked)
         undoButton.isHidden = true
-        undoButton.frame.size = undoButton.intrinsicContentSize
+        undoButton.frame.size = NSSize(width: 38, height: 24)
         undoButton.updateAppearance()
-        addSubview(undoButton)
+        box.addSubview(undoButton)
 
         update(nil)
-        updateHairline()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -317,17 +342,6 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     // The empty parts drag the panel, like the toolbar.
     override var mouseDownCanMoveWindow: Bool { true }
 
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateHairline()
-    }
-
-    private func updateHairline() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            topHairline.layer?.backgroundColor = NSColor.separatorColor.cgColor
-        }
-    }
-
     /// The height of one line of the field's font.
     private var lineHeight: CGFloat {
         guard let layoutManager = textView.layoutManager, let font = textView.font else { return 16 }
@@ -348,28 +362,29 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
 
     override func layout() {
         super.layout()
-        topHairline.frame = NSRect(x: 0, y: bounds.height - 0.5, width: bounds.width, height: 0.5)
+        let boxWidth = max(80, bounds.width - 2 * Self.margin)
         let buttonSize = button.frame.size
-        let buttonX = bounds.width - Self.margin - buttonSize.width
-        // The undo button, when shown, sits left of the send button.
-        var fieldEnd = buttonX - 6
-        if !undoButton.isHidden { fieldEnd = buttonX - 4 - undoButton.frame.width - 6 }
-        let boxWidth = max(40, fieldEnd - Self.margin)
+        let undoSize = undoButton.isHidden ? .zero : undoButton.frame.size
+        let trailingInset = Self.innerRightPad + buttonSize.width + (undoButton.isHidden ? 6 : 5 + undoSize.width + 6)
+        box.trailingInset = trailingInset
+        let textWidth = max(40, boxWidth - trailingInset)
         // The text wraps at the new width before its height is measured.
-        if abs(textView.frame.width - boxWidth) > 0.5 { textView.frame.size.width = boxWidth }
+        if abs(textView.frame.width - textWidth) > 0.5 { textView.frame.size.width = textWidth }
         let oneLine = FollowUpInput.fieldHeight(textHeight: lineHeight, lineHeight: lineHeight)
         let wanted = wantedFieldHeight
         // Never taller than the bar the panel gave (it keeps at most half of itself for the bar).
         let fieldHeight = min(wanted, max(oneLine, bounds.height - 2 * FollowUpInput.barPadding))
         let fieldY = ((bounds.height - fieldHeight) / 2).rounded()
-        // The buttons stay at the bottom, next to the last line, as in Messages.
-        let bottomCenter = fieldY + min(fieldHeight, oneLine) / 2
-        button.setFrameOrigin(NSPoint(x: buttonX, y: (bottomCenter - buttonSize.height / 2).rounded()))
-        if !undoButton.isHidden {
-            let undoSize = undoButton.frame.size
-            undoButton.setFrameOrigin(NSPoint(x: buttonX - 4 - undoSize.width, y: (bottomCenter - undoSize.height / 2).rounded()))
-        }
         box.frame = NSRect(x: Self.margin, y: fieldY, width: boxWidth, height: fieldHeight)
+
+        // Controls sit inside the right edge of the floating capsule, aligned with the bottom line.
+        let innerCenterY = min(fieldHeight, oneLine) / 2
+        let buttonX = boxWidth - Self.innerRightPad - buttonSize.width
+        button.setFrameOrigin(NSPoint(x: buttonX, y: (innerCenterY - buttonSize.height / 2).rounded()))
+        if !undoButton.isHidden {
+            undoButton.setFrameOrigin(NSPoint(x: buttonX - 5 - undoSize.width, y: (innerCenterY - undoSize.height / 2).rounded()))
+        }
+
         textView.minSize = NSSize(width: 0, height: box.bounds.height)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.frame.size.width = box.scrollView.contentSize.width
@@ -402,8 +417,17 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
             if !enabled, window?.firstResponder === textView { window?.makeFirstResponder(nil) }
         }
         let undo = FollowUpInput.undo(state: state)
+        let undoCount = state?.undoable ?? 0
         if undoButton.isHidden == undo.visible {
             undoButton.isHidden = !undo.visible
+            needsLayout = true
+        }
+        if undoCount != shownUndoCount {
+            shownUndoCount = undoCount
+            undoButton.title = undoCount > 0 ? " \(undoCount)" : ""
+            undoButton.updateAppearance()
+            let fit = undoButton.intrinsicContentSize
+            undoButton.frame.size = NSSize(width: max(36, fit.width - 4), height: 22)
             needsLayout = true
         }
         if undoButton.isEnabled != undo.enabled { undoButton.isEnabled = undo.enabled }

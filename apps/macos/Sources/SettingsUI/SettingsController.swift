@@ -1,5 +1,6 @@
 import AppContracts
 import AppKit
+import Combine
 import SwiftUI
 import TooleryCore
 
@@ -35,6 +36,8 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
     /// Tool ids whose hotkey handler is installed.
     private(set) var listenedTools = Set<String>()
     private(set) var window: NSWindow?
+    private var windowToolbar: MainWindowToolbar?
+    private let windowState = MainWindowState()
     private var closeObserver: NSObjectProtocol?
     private let defaults: UserDefaults
     private var guideWindow: NSWindow?
@@ -149,18 +152,22 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
 
     // MARK: Window
 
-    /// A plain resizable window around the SwiftUI view; its size and place
-    /// are remembered under the autosave name.
+    /// A native macOS window with a unified Liquid Glass toolbar (centered
+    /// page segmented switcher + contextual "+" action) around the SwiftUI view.
     func makeWindow() -> NSWindow {
-        let host = NSHostingController(rootView: MainView(model: model))
+        let host = NSHostingController(rootView: MainView(model: model, state: windowState))
         // Only the minimum size comes from SwiftUI, so the user can resize freely.
         host.sizingOptions = [.minSize]
         let window = MainWindow(contentViewController: host)
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.title = model.strings.windowTitle
+        window.titleVisibility = .hidden
         window.toolbarStyle = .unified
+        let toolbar = MainWindowToolbar(model: model, state: windowState)
+        window.toolbar = toolbar.toolbar
+        windowToolbar = toolbar
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 880, height: 580))
+        window.setContentSize(NSSize(width: 780, height: 560))
         window.center()
         window.setFrameAutosaveName("MainWindow")
         closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
@@ -168,6 +175,137 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
         }
         self.window = window
         return window
+    }
+}
+
+/// Shared navigation and toolbar action state between `MainWindowToolbar` and `MainView`.
+final class MainWindowState: ObservableObject {
+    private static let pageKey = "mainWindowPage"
+
+    @Published var page: MainPage {
+        didSet { UserDefaults.standard.set(page.rawValue, forKey: Self.pageKey) }
+    }
+    /// Triggered by the toolbar's "+" button on the Tools or AI Provider page.
+    var onAdd: (() -> Void)?
+
+    init() {
+        let saved = UserDefaults.standard.string(forKey: Self.pageKey).flatMap(MainPage.init(rawValue:))
+        page = saved ?? .tools
+    }
+}
+
+/// Native AppKit `NSToolbar` for the main window: centered Liquid Glass
+/// segmented control (Tools / AI Provider / Settings) and right-aligned "+"
+/// button, kept live-synced with the interface language and current page.
+private final class MainWindowToolbar: NSObject, NSToolbarDelegate {
+    private static let switcherId = NSToolbarItem.Identifier("pageSwitcher")
+    private static let addId = NSToolbarItem.Identifier("addAction")
+
+    let toolbar = NSToolbar(identifier: "TooleryMainToolbar")
+    private let model: SettingsModel
+    private let state: MainWindowState
+    private let segmented: NSSegmentedControl
+    private var addItem: NSToolbarItem?
+    private var cancellables: Set<AnyCancellable> = []
+
+    private static let iconConfig = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
+
+    init(model: SettingsModel, state: MainWindowState) {
+        self.model = model
+        self.state = state
+        let labels = MainPage.allCases.map { $0.title(model.strings) }
+        segmented = NSSegmentedControl(labels: labels, trackingMode: .selectOne, target: nil, action: nil)
+        segmented.segmentStyle = .automatic
+        segmented.controlSize = .regular
+        segmented.selectedSegment = MainPage.allCases.firstIndex(of: state.page) ?? 0
+        for (index, item) in MainPage.allCases.enumerated() {
+            let image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: item.title(model.strings))?.withSymbolConfiguration(Self.iconConfig)
+            segmented.setImage(image, forSegment: index)
+            segmented.setImageScaling(.scaleProportionallyDown, forSegment: index)
+        }
+        super.init()
+
+        segmented.target = self
+        segmented.action = #selector(segmentChanged)
+
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.centeredItemIdentifiers = [Self.switcherId]
+
+        state.$page.receive(on: DispatchQueue.main).sink { [weak self] page in
+            self?.syncSelection(page)
+        }.store(in: &cancellables)
+        model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.syncLocalization() }
+        }.store(in: &cancellables)
+
+        syncSelection(state.page)
+        syncLocalization()
+    }
+
+    private func syncSelection(_ page: MainPage) {
+        let index = MainPage.allCases.firstIndex(of: page) ?? 0
+        if segmented.selectedSegment != index { segmented.selectedSegment = index }
+        let showAdd = page != .settings
+        addItem?.isEnabled = showAdd
+        if #available(macOS 15.0, *) {
+            addItem?.isHidden = !showAdd
+        }
+        syncAddTooltip()
+    }
+
+    private func syncLocalization() {
+        let s = model.strings
+        for (index, item) in MainPage.allCases.enumerated() {
+            segmented.setLabel(item.title(s), forSegment: index)
+        }
+        segmented.sizeToFit()
+        syncAddTooltip()
+    }
+
+    private func syncAddTooltip() {
+        let s = model.strings
+        let tip = state.page == .tools ? s.installTool : s.add
+        addItem?.toolTip = tip
+        addItem?.label = tip
+    }
+
+    @objc private func segmentChanged() {
+        let index = segmented.selectedSegment
+        guard MainPage.allCases.indices.contains(index) else { return }
+        state.page = MainPage.allCases[index]
+    }
+
+    @objc private func addClicked() {
+        state.onAdd?()
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.switcherId, .flexibleSpace, Self.addId]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.switcherId, Self.addId]
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        switch itemIdentifier {
+        case Self.switcherId:
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.view = segmented
+            return item
+        case Self.addId:
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.isBordered = true
+            item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: model.strings.add)
+            item.target = self
+            item.action = #selector(addClicked)
+            addItem = item
+            syncSelection(state.page)
+            return item
+        default:
+            return nil
+        }
     }
 }
 

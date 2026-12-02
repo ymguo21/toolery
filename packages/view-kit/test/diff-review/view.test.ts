@@ -211,15 +211,11 @@ describe("decisions", () => {
     expect(root.querySelector(".dr-progress")?.textContent).toBe("4 changes · 2 decided");
   });
 
-  it("accepts all and rejects all as single undo steps", () => {
+  it("accepts all as a single undo step", () => {
     mount(reviewOf(ORIGINAL, REVISED));
     click("accept-all");
     expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
     expect(root.querySelector(".dr-acc-item.is-expanded")).toBeNull();
-    click("reject-all");
-    expect(states()).toEqual(["rejected", "rejected", "rejected", "rejected"]);
-    key("z", { metaKey: true });
-    expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
     key("z", { metaKey: true });
     expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
     expect(transport.of("commands").at(-1)?.commands.find((c: { id: string }) => c.id === "undo")?.enabled).toBe(false);
@@ -311,22 +307,24 @@ describe("keyboard", () => {
     expect(states()[3]).toBe("pending");
   });
 
-  it("has no single-letter keys any more", () => {
+  it("keeps E for explain and ignores other single-letter keys", () => {
     mount(reviewOf(ORIGINAL, REVISED));
-    for (const letter of ["a", "r", "y", "n", "e", "j", "k", "u", "?"]) key(letter);
+    for (const letter of ["a", "r", "y", "n", "j", "k", "u", "?"]) key(letter);
     key("A", { shiftKey: true });
     key("R", { shiftKey: true });
     key("E", { shiftKey: true });
     expect(states()).toEqual(["pending", "pending", "pending", "pending"]);
     expect(currentId()).toBe("c0");
     expect(transport.of("emit")).toHaveLength(0);
+    key("e");
+    expect(transport.of("emit")).toHaveLength(1);
   });
 
   it("shows the keys on the change card's buttons, and no hint line", () => {
     mount(reviewOf(ORIGINAL, REVISED));
     expect(root.querySelector('button[data-action="accept"] kbd')?.textContent).toBe("↩");
     expect(root.querySelector('button[data-action="reject"] kbd')?.textContent).toBe("⌫");
-    expect(root.querySelector('button[data-action="explain"] kbd')).toBeNull();
+    expect(root.querySelector('button[data-action="explain"] kbd')?.textContent).toBe("E");
     expect(root.querySelector(".dr-keys")).toBeNull();
   });
 
@@ -359,7 +357,8 @@ describe("final text and actions", () => {
 
   it("copies exactly the original when everything is rejected", async () => {
     mount(reviewOf("a  b\nc teh d\n", "a b\nc the d\n"));
-    click("reject-all");
+    key("Backspace");
+    key("Backspace");
     click("copy");
     expect((await lastAction()).payload).toEqual({ text: "a  b\nc teh d\n" });
   });
@@ -529,17 +528,18 @@ describe("commands", () => {
 
   it("declares the review commands in groups, with Accept all, Explain all and Replace on the toolbar", () => {
     mount(reviewOf(ORIGINAL, REVISED));
-    expect(ids()).toEqual(["retry", "previous", "next", "accept", "reject", "accept-all", "reject-all", "explain-all", "undo", "replace", "copy", "close"]);
-    expect(declared().filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["accept-all", "reject-all", "explain-all", "replace"]);
-    expect(declared().map((c) => c.group)).toEqual(["run", "navigate", "navigate", "decide", "decide", "all", "all", "all", "all", "output", "output", "window"]);
+    expect(ids()).toEqual(["retry", "previous", "next", "accept", "reject", "explain", "accept-all", "explain-all", "undo", "replace", "copy", "close"]);
+    expect(declared().filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["accept-all", "explain-all", "replace"]);
+    expect(declared().map((c) => c.group)).toEqual(["run", "navigate", "navigate", "decide", "decide", "decide", "all", "all", "all", "output", "output", "window"]);
     expect(declared().filter((c) => c.primary).map((c) => c.id)).toEqual(["replace"]);
-    // The few keys: ↑ ↓ ↩ ⌫ ⌘Z, and the shared ⌘R ⌘↩ ⌘C Esc.
+    // The few keys: ↑ ↓ ↩ ⌫ E ⌘Z, and the shared ⌘R ⌘↩ ⌘C Esc.
     expect(Object.fromEntries(declared().filter((c) => c.shortcut).map((c) => [c.id, c.shortcut]))).toEqual({
       retry: { key: "r", mod: true },
       previous: { key: "ArrowUp" },
       next: { key: "ArrowDown" },
       accept: { key: "Enter" },
       reject: { key: "Backspace" },
+      explain: { key: "e" },
       undo: { key: "z", mod: true },
       replace: { key: "Enter", mod: true },
       copy: { key: "c", mod: true },
@@ -550,7 +550,7 @@ describe("commands", () => {
 
   it("keeps copy off the toolbar even when replacing is not allowed", () => {
     mount({ ...reviewOf(ORIGINAL, REVISED), actions: ["copy", "close"] });
-    expect(declared().filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["accept-all", "reject-all", "explain-all"]);
+    expect(declared().filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["accept-all", "explain-all"]);
     expect(btn("copy")).not.toBeNull();
   });
 
@@ -564,7 +564,6 @@ describe("commands", () => {
     expect(find("undo")?.enabled).toBeUndefined();
     command("accept-all");
     expect(find("accept-all")?.enabled).toBe(false);
-    expect(find("reject-all")?.enabled).toBeUndefined();
     key("ArrowDown");
     key("ArrowDown");
     key("ArrowDown");
@@ -574,13 +573,15 @@ describe("commands", () => {
 
   it("disables explain while an explanation is loading or shown, and enables it again after a failure", async () => {
     mount(reviewOf("She go home.", "She goes home."));
-    click("explain");
+    key("e");
     expect(btn("explain")?.disabled).toBe(true);
+    expect(find("explain")?.enabled).toBe(false);
     expect(find("explain-all")?.enabled).toBe(false);
     expect(transport.of("emit")).toHaveLength(1);
     const first = transport.of("emit")[0]!;
     transport.push({ type: "result", requestId: first.requestId, ok: false, error: { code: "timeout", message: "slow" } });
     await flush();
+    expect(find("explain")?.enabled).toBeUndefined();
     expect(find("explain-all")?.enabled).toBeUndefined();
   });
 
@@ -592,10 +593,10 @@ describe("commands", () => {
     expect(states()[1]).toBe("rejected");
     command("undo");
     expect(states()[1]).toBe("pending");
-    command("reject-all");
-    expect(states()).toEqual(["rejected", "rejected", "rejected", "rejected"]);
+    command("accept-all");
+    expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted"]);
     command("replace");
-    expect((await lastAction()).payload).toEqual({ text: ORIGINAL });
+    expect((await lastAction()).payload).toEqual({ text: REVISED });
   });
 
   it("ignores commands that are disabled or not declared", () => {
@@ -612,7 +613,7 @@ describe("commands", () => {
     mount(reviewOf(ORIGINAL, REVISED));
     const toolbar = root.querySelector<HTMLElement>(".tb-commandbar")!;
     expect(toolbar.hidden).toBe(false);
-    expect([...toolbar.querySelectorAll("button")].map((b) => b.dataset.command)).toEqual(["accept-all", "reject-all", "explain-all", "replace"]);
+    expect([...toolbar.querySelectorAll("button")].map((b) => b.dataset.command)).toEqual(["accept-all", "explain-all", "replace"]);
     // The expanded change card keeps the actions on the current change.
     expect([...root.querySelectorAll(".dr-detail button")].map((b) => b.getAttribute("data-action"))).toEqual(["accept", "reject", "explain"]);
     transport.push({ type: "snapshot", snapshot: snapshot({ ...reviewOf(ORIGINAL, REVISED), nativeToolbar: true }) });

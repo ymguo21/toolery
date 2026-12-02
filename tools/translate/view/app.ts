@@ -68,7 +68,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const status = new StatusLine();
   const content = el("div", { class: "tb-content", attrs: { "aria-live": "polite" } });
   const errors = new ErrorArea(view, SHORTCUTS.rerun);
-  const targetPane = el("section", { class: "tb-card tb-card-elevated tb-pane tb-target-pane" }, [
+  const targetPane = el("section", { class: "tb-card-open tb-pane tb-target-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [targetTitle, targetLang]),
       el("div", { class: "tb-pane-header-right" }, [copyTranslationBtn]),
@@ -89,6 +89,9 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   let translation = "";
   const revisions = new RevisionTracker();
   let markedKey = "";
+  /** Follow the bottom while the first translation streams in; stops if the user scrolls up. */
+  let followRunId: string | null = null;
+  let followingBottom = false;
   let lastSourceProp: string | null = null;
   let dirty = false;
   let sourceCopyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -238,6 +241,21 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     }
   });
 
+  const scroller = (): Element | null => document.scrollingElement ?? null;
+  const scrollToBottom = (): void => {
+    const page = scroller();
+    if (followingBottom && page) page.scrollTop = page.scrollHeight;
+  };
+  const onUserScroll = (): void => {
+    const page = scroller();
+    if (!page) return;
+    followingBottom = page.scrollHeight - page.scrollTop - page.clientHeight < 48;
+  };
+  globalThis.addEventListener?.("scroll", onUserScroll, { passive: true });
+  const Observer = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+  const resizeObserver = Observer ? new Observer(() => scrollToBottom()) : null;
+  resizeObserver?.observe(targetPane);
+
   const unsubscribe = view.subscribe((snapshot) => {
     applyTheme(snapshot);
     locale = snapshot.locale;
@@ -286,6 +304,23 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     errors.update(snapshot);
     thread.update(snapshot);
     bar.refresh();
+
+    // Scroll policy for Translate (focus content at the bottom): follow the bottom
+    // during the initial translation unless there is an active follow-up conversation
+    // (FollowUpThread handles scrolling then) or the user scrolled up manually.
+    const hasFollowUp = (snapshot.followUp?.turns.length ?? 0) > 0 || snapshot.followUp?.pending != null;
+    if (!hasFollowUp) {
+      if (state.runId !== followRunId) {
+        followRunId = state.runId;
+        followingBottom = true;
+      }
+      if (translation.trim() !== "" && followingBottom) {
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(scrollToBottom);
+        else scrollToBottom();
+      }
+    } else {
+      followingBottom = false;
+    }
   });
   const stopResize = view.autoResize(container);
 
@@ -295,6 +330,8 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     stopResize();
     markdown.destroy();
     thread.destroy();
+    resizeObserver?.disconnect();
+    globalThis.removeEventListener?.("scroll", onUserScroll);
     if (sourceCopyTimer) clearTimeout(sourceCopyTimer);
     if (translationCopyTimer) clearTimeout(translationCopyTimer);
   };

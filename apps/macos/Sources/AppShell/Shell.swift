@@ -189,17 +189,46 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
 
     public func menuNeedsUpdate(_ menu: NSMenu) {
         let strings = self.strings
+        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
         menu.removeAllItems()
         let open = menu.addItem(withTitle: strings.openPanel, action: #selector(openPanelFromMenu), keyEquivalent: "")
         open.target = self
+        open.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig)
         if let label = services.hotkeys.panelLabel { open.title += "  \(label)" }
+
+        let activeTools = enabledTools
+        if !activeTools.isEmpty {
+            menu.addItem(.separator())
+            let header = NSMenuItem(title: strings.quickLaunch, action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+            let lang = language
+            for tool in activeTools {
+                let name = localizedText(tool.name, locale: lang) ?? tool.displayName
+                let badge = ToolBadge(tool)
+                let title = services.hotkeys.label(forTool: tool.id).map { "\(name)  \($0)" } ?? name
+                let item = menu.addItem(withTitle: title, action: #selector(openToolFromMenu(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = tool.id
+                item.image = NSImage(systemSymbolName: badge.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig)
+            }
+        }
+
+        menu.addItem(.separator())
         let settingsItem = menu.addItem(withTitle: strings.settings, action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
+        settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig)
         menu.addItem(.separator())
-        menu.addItem(withTitle: strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = menu.addItem(withTitle: strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quitItem.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig)
     }
 
     @objc private func openPanelFromMenu() { if invocation == nil { invoke(tool: nil) } }
+
+    @objc private func openToolFromMenu(_ sender: NSMenuItem) {
+        guard let toolId = sender.representedObject as? String else { return }
+        toolHotkey(toolId)
+    }
 
     @objc private func openSettings() { showMainWindow() }
 
@@ -321,10 +350,15 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         list.strings = strings
         if let screenshot = invocation.screenshot {
             list.inputKind = .image
-            list.input = strings.screenshotInput(width: screenshot.image.width, height: screenshot.image.height)
+            list.input = strings.screenshot
+            list.inputMeta = "\(screenshot.image.width)×\(screenshot.image.height)"
+            list.inputThumbnail = NSImage(data: screenshot.png)
         } else {
-            list.input = invocation.text.flatMap { ToolList.preview($0.0) }
-            list.inputKind = invocation.text == nil ? .typing : .selection
+            let selectedText = invocation.text?.0
+            list.input = selectedText.flatMap { ToolList.preview($0) }
+            list.inputMeta = selectedText.map { strings.charCount($0.trimmingCharacters(in: .whitespacesAndNewlines).count) }
+            list.inputThumbnail = nil
+            list.inputKind = selectedText == nil ? .typing : .selection
         }
         list.typing = invocation.text == nil && invocation.screenshot == nil
         list.trustHint = !services.selection.isTrusted
@@ -351,6 +385,7 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
     }
 
     private func moveSelection(_ step: Int) {
+        list.didMoveWithKeyboard()
         list.selected = ToolList.move(from: list.selected, by: step, count: list.rows.count)
     }
 

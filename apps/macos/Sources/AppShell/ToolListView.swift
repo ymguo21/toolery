@@ -21,12 +21,32 @@ final class ToolListModel: NSObject, ObservableObject, NSTextFieldDelegate {
     @Published var rows: [ToolRow] = []
     /// Nil when no row can be picked.
     @Published var selected: Int?
-    /// The first line of the selection, or a screenshot's size.
+    /// The first line of the selection, or a screenshot's label.
     @Published var input: String?
+    /// Compact metadata badge (selection char count or screenshot dimensions).
+    @Published var inputMeta: String?
+    /// Small preview thumbnail when the input is a screenshot.
+    @Published var inputThumbnail: NSImage?
     /// Visual indicator for the current input source.
     @Published var inputKind: QuickInputKind = .selection
     /// Nothing selected and no screenshot: the header is a text field for the input.
     @Published var typing = false
+    /// Mouse location when keyboard arrows last moved selection; prevents a
+    /// stationary pointer over a row from stealing focus back via `onHover`.
+    private var keyboardPointerSnapshot: NSPoint?
+
+    func didMoveWithKeyboard() {
+        keyboardPointerSnapshot = NSEvent.mouseLocation
+    }
+
+    func hoverRow(_ index: Int) {
+        if let snap = keyboardPointerSnapshot {
+            let now = NSEvent.mouseLocation
+            guard abs(now.x - snap.x) >= 2 || abs(now.y - snap.y) >= 2 else { return }
+            keyboardPointerSnapshot = nil
+        }
+        selected = index
+    }
     /// The native field the user types the input into. One instance, so the
     /// shell can give it keyboard focus when the panel appears.
     let field = NSTextField()
@@ -42,12 +62,12 @@ final class ToolListModel: NSObject, ObservableObject, NSTextFieldDelegate {
     var grantTrust: () -> Void = {}
     var grantScreen: () -> Void = {}
 
-    static let headerHeight: CGFloat = 46
+    static let headerHeight: CGFloat = 50
     static let hintHeight: CGFloat = 34
-    static let rowHeight: CGFloat = 44
-    static let rowSpacing: CGFloat = 2
-    static let padding: CGFloat = 6
-    static let footerHeight: CGFloat = 28
+    static let rowHeight: CGFloat = 46
+    static let rowSpacing: CGFloat = 3
+    static let padding: CGFloat = 8
+    static let footerHeight: CGFloat = 30
 
     override init() {
         super.init()
@@ -67,7 +87,7 @@ final class ToolListModel: NSObject, ObservableObject, NSTextFieldDelegate {
         let hints = [trustHint, screenHint, message != nil].filter { $0 }.count
         let count = max(rows.count, 1)
         let listHeight = CGFloat(count) * Self.rowHeight + CGFloat(max(count - 1, 0)) * Self.rowSpacing + 2 * Self.padding
-        return Self.headerHeight + 1 + CGFloat(hints) * Self.hintHeight + listHeight + 1 + Self.footerHeight
+        return Self.headerHeight + CGFloat(hints) * Self.hintHeight + listHeight + Self.footerHeight
     }
 }
 
@@ -95,7 +115,6 @@ struct ToolListView: View {
                 .background(Color.red.opacity(0.08))
                 .help(message)
             }
-            Divider().opacity(0.6)
             VStack(spacing: ToolListModel.rowSpacing) {
                 if model.rows.isEmpty {
                     Text(model.strings.noTools)
@@ -106,19 +125,18 @@ struct ToolListView: View {
                     rowView(row, index: index, selected: index == model.selected)
                         .contentShape(Rectangle())
                         .onTapGesture { model.choose(index) }
-                        .onHover { inside in if inside { model.selected = index } }
+                        .onHover { inside in if inside { model.hoverRow(index) } }
                 }
             }
             .padding(.vertical, ToolListModel.padding)
-            .padding(.horizontal, 6)
-            Divider().opacity(0.5)
+            .padding(.horizontal, 8)
             footer
         }
         .ignoresSafeArea()
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 9) {
             sourceIcon
             if model.typing {
                 TypingField(field: model.field, placeholder: model.strings.typePlaceholder)
@@ -129,25 +147,29 @@ struct ToolListView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            Spacer(minLength: 8)
+            if let meta = model.inputMeta, !model.typing {
+                Text(meta)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                    .fixedSize()
+            }
+            Spacer(minLength: 6)
             Button(action: model.takeScreenshot) {
                 HStack(spacing: 4) {
                     Image(systemName: "viewfinder")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                     Text(model.strings.screenshot)
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundColor(.primary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
-                )
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.primary.opacity(0.065)))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.11), lineWidth: 0.5))
             }
             .buttonStyle(.plain)
         }
@@ -155,28 +177,36 @@ struct ToolListView: View {
         .frame(height: ToolListModel.headerHeight)
     }
 
+    @ViewBuilder
     private var sourceIcon: some View {
-        let symbol: String
-        let tint: Color
-        switch model.inputKind {
-        case .image:
-            symbol = "photo"
-            tint = .purple
-        case .typing:
-            symbol = "character.cursor.ibeam"
-            tint = .secondary
-        case .selection:
-            symbol = "text.quote"
-            tint = .secondary
+        if model.inputKind == .image, let thumb = model.inputThumbnail {
+            Image(nsImage: thumb)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 34, height: 24)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+                )
+        } else {
+            let symbol: String = {
+                switch model.inputKind {
+                case .image: return "photo"
+                case .typing: return "character.cursor.ibeam"
+                case .selection: return "text.quote"
+                }
+            }()
+            let tint: Color = model.inputKind == .image ? .purple : .secondary
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(model.inputKind == .image ? tint.opacity(0.16) : Color.primary.opacity(0.055))
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(tint)
+            }
+            .frame(width: 26, height: 26)
         }
-        return ZStack {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(model.inputKind == .image ? tint.opacity(0.16) : Color.primary.opacity(0.06))
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(tint)
-        }
-        .frame(width: 24, height: 24)
     }
 
     private func hint(_ text: String, action: @escaping () -> Void) -> some View {
@@ -198,25 +228,26 @@ struct ToolListView: View {
     }
 
     private func rowView(_ row: ToolRow, index: Int, selected: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 11) {
             ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? Color.white.opacity(0.22) : row.badge.color.opacity(0.15))
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(row.badge.color.opacity(selected ? 0.22 : 0.14))
                 Image(systemName: row.badge.symbol)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(selected ? .white : row.badge.color)
+                    .symbolRenderingMode(.hierarchical)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(row.badge.color)
             }
-            .frame(width: 26, height: 26)
+            .frame(width: 28, height: 28)
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 1.5) {
                 Text(row.name)
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundColor(selected ? .white : .primary)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(.primary)
                     .lineLimit(1)
                 if !row.subtitle.isEmpty {
                     Text(row.subtitle)
                         .font(.system(size: 11))
-                        .foregroundColor(selected ? .white.opacity(0.80) : .secondary)
+                        .foregroundColor(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -231,11 +262,15 @@ struct ToolListView: View {
                 keycap("⌘\(index + 1)", selected: false)
             }
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 10)
         .frame(height: ToolListModel.rowHeight)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(selected ? Color.accentColor : Color.clear)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(selected ? Color.accentColor.opacity(0.14) : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor.opacity(0.28) : Color.clear, lineWidth: 0.5)
         )
     }
 
@@ -244,15 +279,15 @@ struct ToolListView: View {
             .font(.system(size: 11, weight: .medium))
             .monospacedDigit()
             .foregroundColor(selected ? .white : .secondary)
-            .frame(minWidth: 20, minHeight: 19)
-            .padding(.horizontal, 4)
+            .frame(minWidth: 22, minHeight: 20)
+            .padding(.horizontal, 5)
             .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(selected ? Color.white.opacity(0.22) : Color.primary.opacity(0.06))
+                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                    .fill(selected ? Color.accentColor : Color.primary.opacity(0.06))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(selected ? Color.white.opacity(0.26) : Color.primary.opacity(0.09), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                    .strokeBorder(selected ? Color.clear : Color.primary.opacity(0.09), lineWidth: 0.5)
             )
     }
 
@@ -260,7 +295,7 @@ struct ToolListView: View {
         HStack(spacing: 12) {
             footerHint("↩", model.strings.footerRun)
             if !model.rows.isEmpty {
-                let range = model.rows.count == 1 ? "1" : "1–\(min(model.rows.count, 9))"
+                let range = model.rows.count == 1 ? "⌘1" : "⌘1–\(min(model.rows.count, 9))"
                 footerHint(range, model.strings.footerQuick)
             }
             Spacer()
@@ -268,7 +303,6 @@ struct ToolListView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: ToolListModel.footerHeight)
-        .background(Color.primary.opacity(0.025))
     }
 
     private func footerHint(_ key: String, _ label: String) -> some View {

@@ -20,25 +20,26 @@
   --tb-leading: 1.45;
   --tb-leading-content: 1.6;
 
-  /* Light Aqua approximations */
-  --tb-fg: rgba(0, 0, 0, 0.86);
-  --tb-muted: rgba(0, 0, 0, 0.52);
-  --tb-faint: rgba(0, 0, 0, 0.30);
-  --tb-separator: rgba(0, 0, 0, 0.085);
-  --tb-hairline: rgba(0, 0, 0, 0.10);
-  --tb-border: rgba(0, 0, 0, 0.14);
-  --tb-surface: rgba(0, 0, 0, 0.038);
-  --tb-surface-strong: rgba(0, 0, 0, 0.068);
-  --tb-card-bg: rgba(255, 255, 255, 0.62);
-  --tb-card-elevated: rgba(255, 255, 255, 0.82);
-  --tb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.035), inset 0 0.5px 0 rgba(255, 255, 255, 0.75);
-  --tb-popover-bg: rgba(255, 255, 255, 0.96);
-  --tb-field-bg: rgba(255, 255, 255, 0.72);
-  --tb-control-bg: rgba(255, 255, 255, 0.92);
-  --tb-control-pressed: rgba(0, 0, 0, 0.09);
-  --tb-control-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 0.5px 1px rgba(0, 0, 0, 0.10);
-  --tb-kbd-bg: rgba(0, 0, 0, 0.055);
-  --tb-kbd-border: rgba(0, 0, 0, 0.09);
+  /* Light Liquid Glass approximations */
+  --tb-fg: rgba(15, 23, 42, 0.88);
+  --tb-muted: rgba(15, 23, 42, 0.54);
+  --tb-faint: rgba(15, 23, 42, 0.32);
+  --tb-separator: rgba(15, 23, 42, 0.08);
+  --tb-hairline: rgba(15, 23, 42, 0.095);
+  --tb-border: rgba(15, 23, 42, 0.13);
+  --tb-rim: rgba(255, 255, 255, 0.85);
+  --tb-surface: rgba(15, 23, 42, 0.036);
+  --tb-surface-strong: rgba(15, 23, 42, 0.072);
+  --tb-card-bg: rgba(255, 255, 255, 0.54);
+  --tb-card-elevated: rgba(255, 255, 255, 0.72);
+  --tb-card-shadow: inset 0 0.5px 0 var(--tb-rim);
+  --tb-popover-bg: rgba(255, 255, 255, 0.94);
+  --tb-field-bg: rgba(255, 255, 255, 0.68);
+  --tb-control-bg: rgba(255, 255, 255, 0.72);
+  --tb-control-pressed: rgba(15, 23, 42, 0.09);
+  --tb-control-ring: 0 0 0 0.5px rgba(15, 23, 42, 0.12), inset 0 0.5px 0 rgba(255, 255, 255, 0.82);
+  --tb-kbd-bg: rgba(15, 23, 42, 0.055);
+  --tb-kbd-border: rgba(15, 23, 42, 0.09);
 
   --tb-accent: #007aff;
   --tb-accent-soft: rgba(0, 122, 255, 0.12);
@@ -69,22 +70,23 @@
 }
 
 :root[data-theme="dark"] {
-  --tb-fg: rgba(255, 255, 255, 0.88);
-  --tb-muted: rgba(255, 255, 255, 0.56);
-  --tb-faint: rgba(255, 255, 255, 0.30);
-  --tb-separator: rgba(255, 255, 255, 0.095);
+  --tb-fg: rgba(255, 255, 255, 0.92);
+  --tb-muted: rgba(255, 255, 255, 0.58);
+  --tb-faint: rgba(255, 255, 255, 0.34);
+  --tb-separator: rgba(255, 255, 255, 0.09);
   --tb-hairline: rgba(255, 255, 255, 0.11);
   --tb-border: rgba(255, 255, 255, 0.15);
-  --tb-surface: rgba(255, 255, 255, 0.055);
+  --tb-rim: rgba(255, 255, 255, 0.18);
+  --tb-surface: rgba(255, 255, 255, 0.05);
   --tb-surface-strong: rgba(255, 255, 255, 0.105);
-  --tb-card-bg: rgba(255, 255, 255, 0.052);
-  --tb-card-elevated: rgba(255, 255, 255, 0.078);
-  --tb-card-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
-  --tb-popover-bg: rgba(42, 43, 48, 0.96);
-  --tb-field-bg: rgba(0, 0, 0, 0.22);
-  --tb-control-bg: rgba(255, 255, 255, 0.14);
-  --tb-control-pressed: rgba(255, 255, 255, 0.24);
-  --tb-control-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.42), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  --tb-card-bg: rgba(255, 255, 255, 0.06);
+  --tb-card-elevated: rgba(255, 255, 255, 0.085);
+  --tb-card-shadow: inset 0 0.5px 0 var(--tb-rim);
+  --tb-popover-bg: rgba(40, 42, 50, 0.94);
+  --tb-field-bg: rgba(255, 255, 255, 0.055);
+  --tb-control-bg: rgba(255, 255, 255, 0.10);
+  --tb-control-pressed: rgba(255, 255, 255, 0.20);
+  --tb-control-ring: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   --tb-kbd-bg: rgba(255, 255, 255, 0.09);
   --tb-kbd-border: rgba(255, 255, 255, 0.13);
 
@@ -103,8 +105,8 @@
   --tb-warn-bg: rgba(255, 214, 10, 0.14);
   --tb-warn-fg: #ffd60a;
 
-  --tb-code-bg: rgba(0, 0, 0, 0.24);
-  --tb-code-head: rgba(255, 255, 255, 0.04);
+  --tb-code-bg: rgba(255, 255, 255, 0.052);
+  --tb-code-head: rgba(255, 255, 255, 0.035);
   --tb-hl-keyword: #ff7ab2;
   --tb-hl-string: #ff8170;
   --tb-hl-number: #d9c97c;
@@ -118,21 +120,22 @@
 /* Before the first snapshot arrives, follow the system appearance. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --tb-fg: rgba(255, 255, 255, 0.88);
-    --tb-muted: rgba(255, 255, 255, 0.56);
-    --tb-faint: rgba(255, 255, 255, 0.30);
-    --tb-separator: rgba(255, 255, 255, 0.095);
+    --tb-fg: rgba(255, 255, 255, 0.92);
+    --tb-muted: rgba(255, 255, 255, 0.58);
+    --tb-faint: rgba(255, 255, 255, 0.34);
+    --tb-separator: rgba(255, 255, 255, 0.09);
     --tb-hairline: rgba(255, 255, 255, 0.11);
     --tb-border: rgba(255, 255, 255, 0.15);
-    --tb-surface: rgba(255, 255, 255, 0.055);
+    --tb-rim: rgba(255, 255, 255, 0.18);
+    --tb-surface: rgba(255, 255, 255, 0.05);
     --tb-surface-strong: rgba(255, 255, 255, 0.105);
-    --tb-card-bg: rgba(255, 255, 255, 0.052);
-    --tb-card-elevated: rgba(255, 255, 255, 0.078);
-    --tb-card-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
-    --tb-popover-bg: rgba(42, 43, 48, 0.96);
-    --tb-field-bg: rgba(0, 0, 0, 0.22);
-    --tb-control-bg: rgba(255, 255, 255, 0.14);
-    --tb-code-bg: rgba(0, 0, 0, 0.24);
+    --tb-card-bg: rgba(255, 255, 255, 0.06);
+    --tb-card-elevated: rgba(255, 255, 255, 0.085);
+    --tb-card-shadow: inset 0 0.5px 0 var(--tb-rim);
+    --tb-popover-bg: rgba(40, 42, 50, 0.94);
+    --tb-field-bg: rgba(255, 255, 255, 0.055);
+    --tb-control-bg: rgba(255, 255, 255, 0.10);
+    --tb-code-bg: rgba(255, 255, 255, 0.05);
     color-scheme: dark;
   }
 }
@@ -201,22 +204,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle macOS-style thin scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--tb-faint);
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--tb-muted);
-}
-
 [hidden] {
   display: none !important;
 }
@@ -239,22 +226,23 @@ body {
   font-size: var(--tb-size);
   font-weight: 500;
   line-height: 18px;
-  min-height: 24px;
-  padding: 2px 10px;
+  min-height: 26px;
+  padding: 2px 11px;
   color: var(--tb-fg);
   background: var(--tb-control-bg);
   border: 0;
-  border-radius: 6.5px;
+  border-radius: 999px;
   box-shadow: var(--tb-control-ring);
   cursor: default;
   white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 110ms ease, filter 110ms ease;
+  transition: background-color 110ms ease, filter 110ms ease, transform 90ms ease;
 }
 .tb-button:active:not(:disabled),
 .tb-cmd:active:not(:disabled) {
   background-image: linear-gradient(var(--tb-control-pressed), var(--tb-control-pressed));
+  transform: scale(0.98);
 }
 .tb-button:disabled,
 .tb-cmd:disabled {
@@ -264,7 +252,7 @@ body {
 .tb-primary:not(:disabled) {
   background: var(--tb-accent);
   color: var(--tb-accent-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--tb-accent) 26%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.32);
 }
 .tb-primary:hover:not(:disabled) {
   filter: brightness(1.06);
@@ -286,9 +274,9 @@ input[type="number"] {
   color: var(--tb-fg);
   background: var(--tb-field-bg);
   border: 0;
-  border-radius: 7px;
+  border-radius: 10px;
   box-shadow: inset 0 0 0 0.5px var(--tb-border);
-  padding: 6px 9px;
+  padding: 6px 10px;
   box-sizing: border-box;
 }
 textarea {
@@ -318,21 +306,27 @@ input::placeholder {
 }
 .tb-spinner {
   flex: none;
-  width: 12px;
-  height: 12px;
-  border: 1.75px solid var(--tb-separator);
-  border-top-color: var(--tb-accent);
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  animation: tb-spin 0.75s linear infinite;
+  background: var(--tb-accent);
+  animation: tb-pulse 1.2s ease-in-out infinite;
 }
-@keyframes tb-spin {
-  to {
-    transform: rotate(360deg);
+@keyframes tb-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.84);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .tb-spinner {
     animation: none;
+    opacity: 0.8;
   }
 }
 
