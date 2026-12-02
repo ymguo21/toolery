@@ -2,6 +2,7 @@ import AppContracts
 import AppKit
 import SwiftUI
 import TooleryCore
+import WebKit
 import XCTest
 
 @testable import AppShell
@@ -22,7 +23,8 @@ final class PanelSnapshots: XCTestCase {
         let folder = try Snapshot.folder()
         base = FileManager.default.temporaryDirectory.appendingPathComponent("toolery-snapshots-\(UUID().uuidString.prefix(8))", isDirectory: true)
         try writeSummarizeTool(into: base.appendingPathComponent("Tools/summarize", isDirectory: true))
-        host = try CoreHost.bundled(settings: { HostSettings() }, credentials: MemoryCredentialStore(), logger: RecordingLogger())
+        // Manifests come back in the interface language, as in the app.
+        host = try CoreHost.bundled(settings: { HostSettings(locale: "zh-Hans") }, credentials: MemoryCredentialStore(), logger: RecordingLogger())
         let library = ToolLibrary(host: host, discovery: ToolDiscovery(bundledDirectory: CoreHost.Bundled.toolsDirectory, userDirectory: base.appendingPathComponent("Tools", isDirectory: true)))
         XCTAssertEqual(library.loaded.problems, [])
         let tools = Dictionary(uniqueKeysWithValues: library.tools.map { ($0.id, $0) })
@@ -92,14 +94,41 @@ final class PanelSnapshots: XCTestCase {
         Snapshot.place(panel.panel)
         panel.panel.orderFrontRegardless()
         // The page loads, then gets its messages as the core would send them.
-        Snapshot.settle(2.0)
+        let webView = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? WKWebView }.first)
+        waitForBridge(webView, name: scene.name)
         if let spec = Self.toolbars[tool.id] { controller.channel.toolbarChanged(spec) }
         for message in scene.messages {
             controller.channel.deliver(message)
             if let followUp = Self.followUp(in: message) { controller.channel.followUpChanged(followUp) }
             Snapshot.settle(0.4)
         }
-        try show(panel, name: "panel-\(scene.name)", backdrop: backdrop, into: folder, settle: 1.2)
+        Snapshot.settle(0.8)
+        let page = evaluate(webView, "document.body.innerText.trim().length + ' characters, ' + document.documentElement.scrollHeight + ' px'")
+        print("Snapshot: panel-\(scene.name): \(page ?? "the page did not answer")")
+        try show(panel, name: "panel-\(scene.name)", backdrop: backdrop, into: folder, settle: 0.8)
+    }
+
+    /// Waits up to ten seconds for the page to set up its side of the bridge.
+    private func waitForBridge(_ webView: WKWebView, name: String) {
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if evaluate(webView, "typeof window.__tooleryReceive") == "function" { return }
+            Snapshot.settle(0.2)
+        }
+        let state = evaluate(webView, "document.readyState + ' ' + location.href")
+        print("Snapshot: panel-\(name): no bridge after 10 s (\(state ?? "the page did not answer"), loading: \(webView.isLoading), url: \(webView.url?.absoluteString ?? "none"))")
+    }
+
+    /// The result of a script in the page as text, or nil when it gives none within three seconds.
+    private func evaluate(_ webView: WKWebView, _ script: String) -> String? {
+        let answer = Answer()
+        webView.evaluateJavaScript(script) { result, error in
+            answer.text = result.map { "\($0)" } ?? error.map { "error: \($0.localizedDescription)" }
+            answer.done = true
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while !answer.done && Date() < deadline { Snapshot.settle(0.05) }
+        return answer.text
     }
 
     /// Shows the panel on the stage as the key window (as the app does), waits, captures, hides it.
@@ -159,4 +188,10 @@ final class PanelSnapshots: XCTestCase {
         try Data("Sum up the text.\n".utf8).write(to: folder.appendingPathComponent("prompts/system.md"))
         try Data("{{text}}\n".utf8).write(to: folder.appendingPathComponent("prompts/user.md"))
     }
+}
+
+/// What a script in the page answered, filled in by its completion handler.
+private final class Answer: @unchecked Sendable {
+    var text: String?
+    var done = false
 }
