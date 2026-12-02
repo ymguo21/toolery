@@ -4,6 +4,7 @@
 
 - Fixes the 0.2.0 download, which quit at launch without showing a window on any Mac but the one that built it: the app looked for its resources at the build machine's paths instead of inside the app. `scripts/build-app.sh` now builds with SwiftPM's Swift Build system and refuses to produce an app with that problem.
 - The app carries the license texts of Toolery and of the Swift packages it links in `Contents/Resources/Licenses`.
+- The tests that run Vision's text recognition are skipped on GitHub's macOS runners, where recognising an image without text never returns and `swift test` hung. They still run on a Mac.
 
 ## 0.2.0
 
