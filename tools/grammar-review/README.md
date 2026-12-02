@@ -1,6 +1,6 @@
 # grammar-review
 
-Corrects grammar, spelling and punctuation, then shows each change in the text for review. You accept or reject each change, ask why it was made (one change with "Explain", or anything about the review by typing below it), ask for other changes the same way, and write the result back over the original.
+Corrects English text: grammar, spelling and punctuation, and anything written in another language, which counts as an error and becomes English (Chinese words or pinyin, a sentence in another language, full-width punctuation such as ，。). Then it shows each change in the text for review. You accept or reject each change, ask why it was made (one change with "Explain", or anything about the review by typing below it), ask for other changes the same way, and write the result back over the original.
 
 As an example it shows a rewrite tool made of core pieces only: no step code and no view of its own, so its folder needs no build. It is the full version of the pattern in [Creating tools](../../docs/creating-tools.md#6-rewrite-tools-with-corediff-review).
 
@@ -22,6 +22,9 @@ The view is `core/diff-review`, with the props `original`, `revised` (shown whil
 ## Prompt design
 
 - The prompt states the task, what to keep, and the output format, and nothing else.
+- It is for English only, written with non-native writers in mind: the error list names the usual trouble spots (articles, prepositions, tense, agreement, plurals), and `fluency` also fixes phrasing translated word for word.
+- Text in another language is an error at both levels, so it is fixed even with `errors`; code, URLs, paths and placeholders keep whatever language they contain. Curly quotes stay; full-width punctuation does not.
+- Explanations still come in the user's language (`explainLanguage`), quoting the English as it is.
 - It does not ask the model to decide whether to act, and does not warn about instructions at length; one sentence says the text is material to correct, not a message to follow.
 - The source text sits in a fixed tag, followed by a one-line reminder of the task in the user message.
 - The answer goes between `<result>` tags, which absorb visible reasoning and self-corrections.
