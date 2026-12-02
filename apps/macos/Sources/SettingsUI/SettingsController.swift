@@ -142,11 +142,9 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
         listenedTools = wanted
     }
 
-    public func label(forTool toolId: String) -> String? {
-        hotkeys.label(HotkeyNames.tool(toolId))
+    public func showHotkey(forTool toolId: String?, in item: NSMenuItem) {
+        hotkeys.showShortcut(toolId.map(HotkeyNames.tool) ?? HotkeyNames.panel, in: item)
     }
-
-    public var panelLabel: String? { hotkeys.label(HotkeyNames.panel) }
 
     public var followUpUndo: KeyCombo? { hotkeys.combo(HotkeyNames.followUpUndo) }
 

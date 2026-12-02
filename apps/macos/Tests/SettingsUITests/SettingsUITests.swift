@@ -1,4 +1,5 @@
 import AppContracts
+import AppKit
 import TooleryCore
 import XCTest
 @testable import SettingsUI
@@ -194,11 +195,10 @@ final class SettingsControllerTests: XCTestCase {
         XCTAssertEqual(pressed, ["panel", "translate", "shot translate"])
     }
 
-    func testLabels() {
-        hotkeys.labels = ["panel": "⌥Space", "tool-translate": "⌥T"]
-        XCTAssertEqual(controller.panelLabel, "⌥Space")
-        XCTAssertEqual(controller.label(forTool: "translate"), "⌥T")
-        XCTAssertNil(controller.label(forTool: "grammar-review"))
+    func testMenuItemsShowTheHotkeyRecordedForThem() {
+        controller.showHotkey(forTool: nil, in: NSMenuItem())
+        controller.showHotkey(forTool: "translate", in: NSMenuItem())
+        XCTAssertEqual(hotkeys.shown, ["panel", "tool-translate"])
     }
 
     // MARK: Providers

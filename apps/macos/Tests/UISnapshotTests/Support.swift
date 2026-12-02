@@ -23,5 +23,4 @@ final class MemoryKeyStore: ProviderKeyStore {
 final class SilentHotkeys: HotkeyBackend {
     func listen(_ name: String, action: @escaping () -> Void) {}
     func stopListening(_ name: String) {}
-    func label(_ name: String) -> String? { nil }
 }

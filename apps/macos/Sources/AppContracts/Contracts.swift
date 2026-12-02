@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import TooleryCore
 
@@ -126,10 +127,10 @@ public protocol HotkeyCenter: AnyObject {
     /// Listens for the hotkeys and screenshot hotkeys of exactly these tools.
     /// Call again when the list changes.
     func setTools(_ toolIds: [String])
-    /// How a tool's hotkey is shown next to its name, e.g. "⌥T". `nil` when it has none.
-    func label(forTool toolId: String) -> String?
-    /// How the panel's hotkey is shown, `nil` when it has none.
-    var panelLabel: String? { get }
+    /// Shows a hotkey on a menu item the way macOS shows shortcuts, at the
+    /// item's right edge: the tool's, or the panel's when `toolId` is nil.
+    /// Nothing when none is recorded; it follows later recordings.
+    func showHotkey(forTool toolId: String?, in item: NSMenuItem)
     /// The shortcut that undoes the last follow-up revision while the panel
     /// has the keyboard (⌥⌘Z unless the user recorded another), `nil` when
     /// the user cleared it. Not a global hotkey: the shell matches it itself.
