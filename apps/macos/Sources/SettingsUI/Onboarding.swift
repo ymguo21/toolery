@@ -124,6 +124,18 @@ final class PermissionDragHelper {
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
+        let material = Self.makeContent(hint: hint, size: size)
+        panel.contentView = material
+        self.panel = panel
+        place()
+        panel.orderFrontRegardless()
+        // System Settings opens and moves after the helper appears: follow it for a while.
+        ticks = 0
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
+    }
+
+    /// The panel's content: the material, the draggable icon, the hint and an arrow up to the list.
+    static func makeContent(hint: String, size: NSSize = NSSize(width: 300, height: 76)) -> NSView {
         let material = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
         material.material = .popover
         material.state = .active
@@ -144,13 +156,7 @@ final class PermissionDragHelper {
         material.addSubview(icon)
         material.addSubview(label)
         material.addSubview(arrow)
-        panel.contentView = material
-        self.panel = panel
-        place()
-        panel.orderFrontRegardless()
-        // System Settings opens and moves after the helper appears: follow it for a while.
-        ticks = 0
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
+        return material
     }
 
     func close() {

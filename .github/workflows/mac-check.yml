@@ -32,6 +32,23 @@ jobs:
         run: swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
         shell: bash -o pipefail {0}
         working-directory: apps/macos
+      - name: UI snapshots for the design review
+        if: success() || failure()
+        continue-on-error: true
+        run: |
+          rm -rf "$RUNNER_TEMP/ui-snapshots"
+          TOOLERY_UI_SNAPSHOTS="$RUNNER_TEMP/ui-snapshots" swift test --filter 'UISnapshotTests' 2>&1 | tail -30
+          ls "$RUNNER_TEMP/ui-snapshots" | head -80
+        shell: bash -o pipefail {0}
+        working-directory: apps/macos
+      - name: Upload UI snapshots
+        if: success() || failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-snapshots
+          path: ${{ runner.temp }}/ui-snapshots
+          retention-days: 7
       - name: Build Toolery.app (ad-hoc signed)
         if: success() || failure()
         run: apps/macos/scripts/build-app.sh
