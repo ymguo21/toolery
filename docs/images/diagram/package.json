@@ -1,0 +1,12 @@
+{
+  "name": "toolery-diagram",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node make-diagram.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "fontkit": "^3.0.0"
+  }
+}
