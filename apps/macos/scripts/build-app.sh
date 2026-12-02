@@ -23,6 +23,8 @@ APP="${2:-build/Toolery.app}"
 IDENTITY="${TOOLERY_CODESIGN_IDENTITY:--}"
 KEYCHAIN="${TOOLERY_CODESIGN_KEYCHAIN:-}"
 VERSION="${TOOLERY_VERSION:-0.1}"
+# The deployment target of Package.swift.
+MIN_MACOS="26.0"
 
 ARCH_ARGS=()
 if [ -n "${TOOLERY_ARCHS:-}" ]; then
@@ -37,6 +39,11 @@ BIN="$(swift build -c "$CONFIG" ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"} --show-bin-pat
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/TooleryApp" "$APP/Contents/MacOS/TooleryApp"
+# SwiftPM writes the deployment target as the SDK version in the binary
+# (sdk 26.0 even when built with a newer SDK). macOS decides some behaviour by
+# the SDK an app was built with, so write the real one, as Xcode does.
+vtool -set-build-version macos "$MIN_MACOS" "$(xcrun --sdk macosx --show-sdk-version)" -replace \
+  -output "$APP/Contents/MacOS/TooleryApp" "$APP/Contents/MacOS/TooleryApp"
 cp "Assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 for bundle in "$BIN"/*.bundle; do
   cp -R "$bundle" "$APP/Contents/Resources/"
@@ -56,7 +63,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
-  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSMinimumSystemVersion</key><string>${MIN_MACOS}</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>

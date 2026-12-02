@@ -61,6 +61,7 @@ final class ShellPanel: NSPanel {
         app.activate(options: [])
     }
 
+    @discardableResult
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let made = super.makeFirstResponder(responder)
         if made, responder is NSTextView || responder is NSTextField { activateForTyping() }
