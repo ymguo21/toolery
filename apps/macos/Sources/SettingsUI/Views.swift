@@ -6,9 +6,10 @@ import KeyboardShortcuts
 import SwiftUI
 import TooleryCore
 
-// The main window: a native macOS NavigationSplitView sidebar with three pages
-// (Tools, AI Provider, Settings). Tools and AI Provider use a master-detail
-// layout with colored SF Symbol badges and grouped macOS forms.
+// The main window: a native macOS unified toolbar with centered segmented page
+// switching (Tools, AI Provider, Settings). Tools and AI Provider show a list
+// on a sidebar material beside the selected item's grouped form, with colored
+// SF Symbol badges.
 
 enum MainPage: String, CaseIterable, Identifiable {
     case tools, ai, settings
@@ -44,8 +45,8 @@ private struct BadgeStyle {
 
     static func forProvider(_ kind: ProviderKind?) -> BadgeStyle {
         switch kind {
-        case .openAICompatible?: return BadgeStyle(symbol: "sparkles", color: .blue)
-        case .anthropic?: return BadgeStyle(symbol: "sparkles", color: .orange)
+        case .openAICompatible?: return BadgeStyle(symbol: "globe", color: .blue)
+        case .anthropic?: return BadgeStyle(symbol: "sparkle", color: .orange)
         case .gemini?: return BadgeStyle(symbol: "sparkles", color: .purple)
         case nil: return BadgeStyle(symbol: "cpu", color: .secondary)
         }
@@ -54,15 +55,16 @@ private struct BadgeStyle {
 
 private struct SquircleBadge: View {
     let style: BadgeStyle
-    var size: CGFloat = 24
-    var iconSize: CGFloat = 12
-    var radius: CGFloat = 6
+    var size: CGFloat = 26
+    var iconSize: CGFloat = 12.5
+    var radius: CGFloat = 8
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(style.color.opacity(0.15))
             Image(systemName: style.symbol)
+                .symbolRenderingMode(.hierarchical)
                 .font(.system(size: iconSize, weight: .semibold))
                 .foregroundColor(style.color)
         }
@@ -70,34 +72,36 @@ private struct SquircleBadge: View {
     }
 }
 
-/// Width of the item lists on the tools and AI provider pages.
-private let listWidth: CGFloat = 232
+/// Native translucent sidebar material behind the master list column.
+private struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+private let listWidth: CGFloat = 236
 
 struct MainView: View {
     @ObservedObject var model: SettingsModel
-    /// The page shown last, so the window opens where the user left it.
-    @AppStorage("mainWindowPage") private var page: MainPage = .tools
+    @ObservedObject var state: MainWindowState
 
     var body: some View {
-        let s = model.strings
-        NavigationSplitView {
-            List(selection: Binding<MainPage?>(get: { page }, set: { if let next = $0 { page = next } })) {
-                ForEach(MainPage.allCases) { item in
-                    Label(item.title(s), systemImage: item.symbol).tag(item)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
-        } detail: {
-            VStack(spacing: 0) {
-                Messages(model: model)
-                switch page {
-                case .tools: ToolsPage(model: model, showAI: { page = .ai })
-                case .ai: ProviderPage(model: model)
-                case .settings: SettingsPage(model: model)
-                }
+        VStack(spacing: 0) {
+            Messages(model: model)
+            switch state.page {
+            case .tools: ToolsPage(model: model, state: state, showAI: { state.page = .ai })
+            case .ai: ProviderPage(model: model, state: state)
+            case .settings:
+                SettingsPage(model: model)
+                    .onAppear { state.onAdd = nil }
             }
         }
-        .frame(minWidth: 800, minHeight: 520)
+        .frame(minWidth: 700, minHeight: 480)
     }
 }
 
@@ -130,6 +134,7 @@ private struct Messages: View {
 
 private struct ToolsPage: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject var state: MainWindowState
     let showAI: () -> Void
     @State private var selected: String?
     /// A folder chosen to install and the tool the core read from it, while the user confirms.
@@ -148,49 +153,45 @@ private struct ToolsPage: View {
         let s = model.strings
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                List(selection: $selected) {
+                List(selection: Binding<String?>(get: { current?.id }, set: { selected = $0 })) {
                     ForEach(model.tools, id: \.toolId) { entry in
-                        ToolRow(model: model, entry: entry).tag(entry.toolId)
+                        ToolRow(model: model, entry: entry)
+                            .tag(entry.toolId)
+                            .contextMenu {
+                                Button(s.remove, role: .destructive) {
+                                    selected = entry.toolId
+                                    confirmingRemoval = true
+                                }
+                            }
                     }
                     .onMove { model.moveTools(from: $0, to: $1) }
                 }
-                Divider()
-                Text(s.toolsHint)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                Divider()
-                HStack(spacing: 2) {
-                    Button(action: chooseFolder) {
-                        Image(systemName: "plus").frame(width: 24, height: 20)
-                    }
-                    .help(s.installTool)
-                    Button {
-                        confirmingRemoval = true
-                    } label: {
-                        Image(systemName: "minus").frame(width: 24, height: 20)
-                    }
-                    .help(s.remove)
-                    .disabled(current == nil)
-                    Spacer()
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(s.toolsHint)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                     if model.hasRemovedBundledTools {
                         Button(s.restoreBundledTools, action: restoreBundled)
                             .controlSize(.small)
-                            .padding(.trailing, 4)
                     }
                 }
-                .buttonStyle(.borderless)
-                .padding(6)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
             .frame(width: listWidth)
+            .background(SidebarMaterial())
             Divider()
             if let tool = current {
-                ToolDetail(model: model, tool: tool, showAI: showAI).id(tool.id)
+                ToolDetail(model: model, tool: tool, showAI: showAI, onRemove: { confirmingRemoval = true }).id(tool.id)
             } else {
-                Text(model.tools.isEmpty ? s.noTools : s.chooseTool).foregroundColor(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(model.tools.isEmpty ? s.noTools : s.chooseTool)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .onAppear { state.onAdd = chooseFolder }
         .alert(pending.map { s.installTitle(model.toolName($0.tool)) } ?? "", isPresented: $confirmingInstall) {
             Button(s.install, action: install)
             Button(s.cancel, role: .cancel) { pending = nil }
@@ -304,6 +305,7 @@ private struct ToolDetail: View {
     @ObservedObject var model: SettingsModel
     let tool: ToolSummary
     let showAI: () -> Void
+    let onRemove: () -> Void
 
     var body: some View {
         let s = model.strings
@@ -377,7 +379,10 @@ private struct ToolDetail: View {
             Section {
                 if model.isInstalled(tool), let folder = model.folder(of: tool) {
                     LabeledContent {
-                        Button(s.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                        HStack(spacing: 8) {
+                            Button(s.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                            Button(s.remove, role: .destructive, action: onRemove)
+                        }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.installedTool)
@@ -385,7 +390,11 @@ private struct ToolDetail: View {
                         }
                     }
                 } else {
-                    Text(s.bundledTool).foregroundColor(.secondary)
+                    LabeledContent {
+                        Button(s.remove, role: .destructive, action: onRemove)
+                    } label: {
+                        Text(s.bundledTool).foregroundColor(.secondary)
+                    }
                 }
             }
         }
@@ -465,6 +474,7 @@ private func displayNumber(_ value: Double) -> String {
 
 private struct ProviderPage: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject var state: MainWindowState
     @State private var selected: String?
     /// The form is for a new provider, not yet in the list.
     @State private var creating = false
@@ -480,46 +490,36 @@ private struct ProviderPage: View {
     var body: some View {
         let s = model.strings
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                List(selection: Binding(get: { current }, set: { next in
-                    selected = next
-                    if next != nil { creating = false }
-                })) {
-                    ForEach(model.providerIds, id: \.self) { id in
-                        ProviderRow(model: model, id: id).tag(id)
-                    }
+            List(selection: Binding(get: { current }, set: { next in
+                selected = next
+                if next != nil { creating = false }
+            })) {
+                ForEach(model.providerIds, id: \.self) { id in
+                    ProviderRow(model: model, id: id)
+                        .tag(id)
+                        .contextMenu {
+                            Button(s.remove, role: .destructive) {
+                                selected = id
+                                creating = false
+                                confirmingRemoval = true
+                            }
+                        }
                 }
-                Divider()
-                HStack(spacing: 2) {
-                    Button {
-                        creating = true
-                    } label: {
-                        Image(systemName: "plus").frame(width: 24, height: 20)
-                    }
-                    .help(s.add)
-                    Button {
-                        confirmingRemoval = true
-                    } label: {
-                        Image(systemName: "minus").frame(width: 24, height: 20)
-                    }
-                    .help(s.remove)
-                    .disabled(current == nil)
-                    Spacer()
-                }
-                .buttonStyle(.borderless)
-                .padding(6)
             }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
             .frame(width: listWidth)
+            .background(SidebarMaterial())
             Divider()
             if creating || current != nil {
-                ProviderForm(model: model, id: current) { id in
+                ProviderForm(model: model, id: current, onRemove: current == nil ? nil : { confirmingRemoval = true }) { id in
                     creating = false
                     selected = id
                 }
                 .id(current ?? "new")
             } else {
                 VStack(spacing: 12) {
-                    SquircleBadge(style: BadgeStyle(symbol: "sparkles", color: .accentColor), size: 48, iconSize: 22, radius: 12)
+                    SquircleBadge(style: BadgeStyle(symbol: "sparkles", color: .accentColor), size: 48, iconSize: 22, radius: 14)
                     Text(s.noAIsTitle).font(.headline)
                     Text(s.noAIsSubtitle)
                         .font(.callout)
@@ -533,6 +533,7 @@ private struct ProviderPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .onAppear { state.onAdd = { creating = true } }
         .alert(current.map { s.removeTitle(model.providerName($0)) } ?? "", isPresented: $confirmingRemoval) {
             Button(s.remove, role: .destructive) {
                 if let id = current {
@@ -589,17 +590,20 @@ struct ProviderForm: View {
     /// Inside the setup guide: no divider of its own and a plain Save, so the
     /// guide's Continue stays the one prominent button.
     let inGuide: Bool
+    let onRemove: (() -> Void)?
     let created: (String) -> Void
     @State private var draft: ProviderDraft
     @State private var original: ProviderDraft
     @State private var problems: [FormProblem] = []
+    @State private var showKey = false
 
     private static let kinds: [ProviderKind] = [.openAICompatible, .anthropic, .gemini]
 
-    init(model: SettingsModel, id: String?, inGuide: Bool = false, created: @escaping (String) -> Void) {
+    init(model: SettingsModel, id: String?, inGuide: Bool = false, onRemove: (() -> Void)? = nil, created: @escaping (String) -> Void) {
         self.model = model
         self.id = id
         self.inGuide = inGuide
+        self.onRemove = onRemove
         self.created = created
         let draft = id.flatMap { ProviderList.fields($0, in: model.settings.ai) }.map(ProviderDraft.init) ?? ProviderDraft.suggested(.openAICompatible)
         _draft = State(initialValue: draft)
@@ -619,7 +623,27 @@ struct ProviderForm: View {
                         ForEach(Self.kinds, id: \.self) { Text(s.kindName($0)).tag($0) }
                     }
                     TextField(s.baseUrl, text: $draft.baseUrl, prompt: Text(ProviderDraft.exampleBaseUrl(draft.kind)))
-                    SecureField(s.apiKey, text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
+                    LabeledContent(s.apiKey) {
+                        HStack(spacing: 6) {
+                            Group {
+                                if showKey {
+                                    TextField("", text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
+                                } else {
+                                    SecureField("", text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
+                                }
+                            }
+                            .labelsHidden()
+                            Button {
+                                showKey.toggle()
+                            } label: {
+                                Image(systemName: showKey ? "eye.slash" : "eye")
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help(showKey ? s.hideKey : s.showKey)
+                            .disabled(draft.key.isEmpty)
+                        }
+                    }
                     TextField(s.model, text: $draft.model, prompt: Text(ProviderDraft.exampleModel(draft.kind)))
                 }
                 if !problems.isEmpty {
@@ -633,6 +657,9 @@ struct ProviderForm: View {
             .formStyle(.grouped)
             if !inGuide { Divider() }
             HStack(alignment: .center, spacing: 8) {
+                if let onRemove, !inGuide {
+                    Button(s.remove, role: .destructive, action: onRemove)
+                }
                 status(s)
                 Spacer(minLength: 12)
                 Button(s.check) { check() }
@@ -790,6 +817,8 @@ private struct SettingsPage: View {
             }
         }
         .formStyle(.grouped)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
         .onAppear(perform: refreshPermissions)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshPermissions()

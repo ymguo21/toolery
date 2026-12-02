@@ -3,6 +3,7 @@ import type { ChangeKind, Decision } from "@toolery/steps-diff";
 
 export interface Strings {
   progress: string; // {total} {done}
+  suggestions: string;
   pendingHint: string;
   freshChange: string;
   working: string;
@@ -14,7 +15,6 @@ export interface Strings {
   explain: string;
   acceptAll: string;
   explainAll: string;
-  rejectAll: string;
   undo: string;
   previous: string;
   next: string;
@@ -52,6 +52,7 @@ export interface Strings {
 
 const en: Strings = {
   progress: "{total} changes · {done} decided",
+  suggestions: "Suggestions",
   pendingHint: "Undecided changes are accepted when you replace or copy.",
   freshChange: "New with the last follow-up",
   working: "Checking the text…",
@@ -63,7 +64,6 @@ const en: Strings = {
   explain: "Explain",
   acceptAll: "Accept all",
   explainAll: "Explain all",
-  rejectAll: "Reject all",
   undo: "Undo",
   previous: "Previous",
   next: "Next",
@@ -121,6 +121,7 @@ const en: Strings = {
 
 const zh: Strings = {
   progress: "共 {total} 处修改 · 已处理 {done} 处",
+  suggestions: "修改建议",
   pendingHint: "未决定的修改在替换或复制时按接受处理",
   freshChange: "上一次追问带来的新修改",
   working: "正在校对…",
@@ -132,7 +133,6 @@ const zh: Strings = {
   explain: "解释",
   acceptAll: "接受全部",
   explainAll: "解释全部",
-  rejectAll: "全部拒绝",
   undo: "撤销",
   previous: "上一处",
   next: "下一处",

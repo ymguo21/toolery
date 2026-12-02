@@ -55,20 +55,13 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     image,
   ]);
 
-  // ── Preview card (prominent first pane) ──
-  const previewTitle = el("span", { class: "tb-pane-title" });
-  const previewBadge = el("span", { class: "tb-pill tb-pill-accent", text: "KaTeX" });
+  // ── Open luminous preview stage (de-boxed hero over Liquid Glass) ──
   const preview = el("div", { class: "tb-preview", attrs: { "aria-live": "polite" } });
   const previewError = el("div", { class: "tb-preview-error", attrs: { hidden: "", role: "alert" } });
-  const previewPane = el("section", { class: "tb-card tb-card-elevated tb-pane tb-latex-result" }, [
-    el("header", { class: "tb-pane-header" }, [el("div", { class: "tb-pane-header-left" }, [previewTitle, previewBadge])]),
-    preview,
-    previewError,
-  ]);
+  const previewPane = el("section", { class: "tb-card-open tb-pane tb-latex-result" }, [preview, previewError]);
 
-  // ── Source card (editable second pane with corner Copy + format menu) ──
+  // ── Single frosted source card (editable LaTeX + corner Copy format pill) ──
   const sourceTitle = el("span", { class: "tb-pane-title" });
-  const sourceBadge = el("span", { class: "tb-pill" });
   const copyPlainBtn = el("button", { class: "tb-card-btn tb-copy-latex", attrs: { type: "button" } });
   const copyCaretBtn = el("button", { class: "tb-split-caret", attrs: { type: "button", "aria-haspopup": "menu", "aria-expanded": "false" }, text: "▾" });
   const splitCopy = el("div", { class: "tb-split-copy" }, [copyPlainBtn, copyCaretBtn]);
@@ -81,7 +74,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   const fitInput = autoGrow(input);
   const sourcePane = el("section", { class: "tb-card tb-pane tb-latex-source" }, [
     el("header", { class: "tb-pane-header" }, [
-      el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceBadge]),
+      el("div", { class: "tb-pane-header-left" }, [sourceTitle]),
       el("div", { class: "tb-pane-header-right" }, [splitCopy, copyMenu]),
     ]),
     field,
@@ -376,8 +369,6 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
 
     imageTitle.textContent = strings(locale).sourceImage;
     sourceTitle.textContent = strings(locale).latexSource;
-    sourceBadge.textContent = strings(locale).editableRenderHint;
-    previewTitle.textContent = strings(locale).preview;
     copyCaretBtn.title = strings(locale).moreCopyFormats;
     if (!copyTimer) copyPlainBtn.textContent = t(locale, "copy");
     rebuildCopyMenu();

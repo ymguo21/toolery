@@ -29,7 +29,6 @@ struct Strings {
     var openLinkTitle: String { t("打开这个链接？", "Open this link?") }
     var open: String { t("打开", "Open") }
     var cancel: String { t("取消", "Cancel") }
-    func screenshotInput(width: Int, height: Int) -> String { t("截图 \(width)×\(height)", "Screenshot \(width)×\(height)") }
     var screenshot: String { t("截图", "Screenshot") }
     var noTools: String { t("没有启用的工具", "No tools are enabled") }
     var grant: String { t("去授权", "Grant Access") }
@@ -45,6 +44,8 @@ struct Strings {
     var footerRun: String { t("运行", "Run") }
     var footerQuick: String { t("直达", "Quick pick") }
     var footerClose: String { t("关闭", "Close") }
+    var quickLaunch: String { t("快速启动", "Quick Launch") }
+    func charCount(_ n: Int) -> String { t("\(n) 字", "\(n) chars") }
 }
 
 /// Picks the text of a `LocalizedString` (a plain string, or an object keyed

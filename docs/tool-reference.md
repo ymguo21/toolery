@@ -427,15 +427,15 @@ Commands:
 | `previous`, `next` | ↑ ↓ | no | while reviewing |
 | `accept` | ↩ | no (on the change card) | while reviewing |
 | `reject` | ⌫ (also Delete) | no (on the change card) | while reviewing |
+| `explain` | E | no (on the change card) | the current change has no explanation yet, or its last one failed |
 | `accept-all` | none | yes | some change is not accepted |
-| `reject-all` | none | yes | some change is not rejected |
 | `explain-all` | none | yes | some change can be explained |
 | `undo` | ⌘Z | no | a decision to undo |
 | `replace` | ⌘↩ | yes, primary | while reviewing, `replace-selection` allowed and the input came from a selection |
 | `copy` | ⌘C | no (on the text card) | while reviewing, or when there are no changes |
 | `close` | Esc | no | when `close` is allowed |
 
-Explaining one change is a button on the change card. One change is open at a time: the first undecided one when the review starts; each decision closes it and opens the next undecided one (wrapping to the top), and none when everything is decided.
+Explaining one change is a button on the change card, and E explains the current one. One change is open at a time: the first undecided one when the review starts; each decision closes it and opens the next undecided one (wrapping to the top), and none when everything is decided.
 
 Actions it uses: `replace-selection`, `copy`, `close`. Undecided changes count as accepted for replace and copy. Changes that delete a line break start out rejected.
 

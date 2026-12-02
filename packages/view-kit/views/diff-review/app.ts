@@ -162,7 +162,10 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       const first = session.firstPending;
       if (first) session.selectId(first.id);
       expandedId = first?.id ?? null;
-      scrollPending = true;
+      // Focus content is at the top: keep scroll at the top on the initial result.
+      scrollPending = false;
+      const page = document.scrollingElement;
+      if (page && !revisions.isRevision(runId)) page.scrollTop = 0;
     }
     if (!revisions.isRevision(runId)) freshByRun.clear();
     fresh = snapshot?.markRevisions === false ? new Set() : (freshByRun.get(runId) ?? new Set());
@@ -374,7 +377,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     return b;
   };
 
-  const renderChange = (change: ReviewChange, current: boolean): HTMLElement => {
+  const renderChange = (change: ReviewChange, current: boolean, index: number): HTMLElement => {
     const decision = session?.decision(change.id) ?? "pending";
     const span = el("span", {
       class: "dr-chg",
@@ -393,6 +396,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       if (change.before) span.append(el("span", { class: "dr-del dr-final" }, change.before));
       else span.append(el("span", { class: "dr-gone", "aria-label": strings.inserted }, "∅"));
     } else {
+      span.append(el("span", { class: "dr-idx", "aria-hidden": "true" }, String(index + 1)));
       if (change.before) span.append(el("del", { class: "dr-del", "aria-label": strings.deleted }, visible(change.before, change)));
       if (change.after) span.append(el("ins", { class: "dr-ins", "aria-label": strings.inserted }, visible(change.after, change)));
     }
@@ -454,7 +458,13 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       right.append(copyBtn);
     }
 
-    const card = el("section", { class: "tb-card tb-card-elevated dr-doc-card" }, el("header", { class: "tb-pane-header" }, left, right));
+    const card = el("section", { class: "tb-card-open dr-doc-card" }, el("header", { class: "tb-pane-header" }, left, right));
+
+    if (diff && session && diff.changes.length > 0) {
+      const fill = el("div", { class: "dr-progress-fill" });
+      fill.style.width = `${Math.round((session.decidedCount / diff.changes.length) * 100)}%`;
+      card.append(el("div", { class: "dr-progress-track", "aria-hidden": "true" }, fill));
+    }
 
     if (editing) {
       const area = el("textarea", { class: "dr-edit-input", rows: "2", spellcheck: "false" });
@@ -479,13 +489,13 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       card.append(area, el("p", { class: "tb-hint" }, strings.editHint));
     } else if (diff) {
       const text = el("div", { class: "dr-text" });
-      const byId = new Map(diff.changes.map((c) => [c.id, c]));
+      const byId = new Map(diff.changes.map((c, i) => [c.id, { change: c, index: i }]));
       const currentId = session?.currentChange?.id;
       for (const segment of diff.segments) {
         if (segment.type === "equal") text.append(segment.text);
         else {
-          const change = byId.get(segment.id);
-          if (change) text.append(renderChange(change, change.id === currentId));
+          const hit = byId.get(segment.id);
+          if (hit) text.append(renderChange(hit.change, hit.change.id === currentId, hit.index));
         }
       }
       text.addEventListener("dblclick", () => enterEdit());
@@ -532,7 +542,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     diff.changes.forEach((change, index) => {
       const decision = session!.decision(change.id);
       const isExpanded = expandedId === change.id;
-      const iconChar = decision === "accepted" ? "✓" : decision === "rejected" ? "✕" : "●";
+      const iconChar = decision === "accepted" ? "✓" : decision === "rejected" ? "✕" : String(index + 1);
 
       const quickAccept = el(
         "button",
@@ -632,7 +642,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
         if (session!.autoRejected.has(change.id) && decision === "rejected") {
           detail.append(el("p", { class: "dr-muted" }, strings.autoRejected));
         }
-        const explainButton = button(strings.explain, null, () => explain(change), {
+        const explainButton = button(strings.explain, "E", () => explain(change), {
           class: "dr-btn-explain",
           "data-action": "explain",
         });
@@ -715,7 +725,12 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       if (diff.coarse) parts.push(el("div", { class: "dr-banner", role: "note", "data-banner": "coarse" }, strings.coarse));
       parts.push(renderDocumentCard(diff, original));
       const accordion = renderAccordion(diff);
-      if (accordion) parts.push(accordion);
+      if (accordion) {
+        parts.push(
+          el("div", { class: "dr-eyebrow", "aria-hidden": "true" }, el("span", {}, strings.suggestions), el("span", { class: "dr-eyebrow-line" })),
+          accordion,
+        );
+      }
     }
     if (status) parts.push(el("p", { class: `dr-status dr-status-${status.kind}`, role: "status" }, status.text));
     body.replaceChildren(...parts);
@@ -785,10 +800,20 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           group: "decide",
           run: () => decide("rejected"),
         },
+        {
+          id: "explain",
+          label: strings.explain,
+          icon: "explain",
+          toolbar: false,
+          enabled: canExplain(s.currentChange),
+          shortcut: { key: "e" },
+          group: "decide",
+          run: () => void explain(s.currentChange),
+        },
       );
 
       const notAll = (decision: "accepted" | "rejected"): boolean => s.changes.some((c) => s.decision(c.id) !== decision);
-      // The toolbar: Accept all, Reject all, Explain all and Replace original. These have no keys.
+      // The toolbar: Accept all, Explain all and Replace original. These have no keys.
       list.push(
         {
           id: "accept-all",
@@ -797,14 +822,6 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           enabled: notAll("accepted"),
           group: "all",
           run: () => decideAll("accepted"),
-        },
-        {
-          id: "reject-all",
-          label: strings.rejectAll,
-          icon: "reject-all",
-          enabled: notAll("rejected"),
-          group: "all",
-          run: () => decideAll("rejected"),
         },
         {
           id: "explain-all",

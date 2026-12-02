@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 /// The one panel of the app. Non-activating from creation (the style mask
 /// only takes reliable effect then): it becomes the key window, so it gets
@@ -18,6 +19,9 @@ final class ShellPanel: NSPanel {
         isReleasedWhenClosed = false
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
         hideWindowButtons()
     }
 
@@ -87,6 +91,47 @@ final class FocusSink: NSView {
     override var acceptsFirstResponder: Bool { true }
 }
 
+/// Frosted fallback backdrop on macOS 13–15 with a subtle inner specular rim
+/// in dark mode so the floating panel stays crisp over dark windows.
+private final class FallbackBackdropView: NSVisualEffectView {
+    private let rim = CALayer()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        material = .popover
+        blendingMode = .behindWindow
+        // A non-activating panel's window is rarely "active"; following that would always look inactive.
+        state = .active
+        wantsLayer = true
+        rim.borderWidth = 0.5
+        rim.cornerRadius = 12
+        layer?.addSublayer(rim)
+        updateRim()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        rim.frame = bounds
+        CATransaction.commit()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateRim()
+    }
+
+    private func updateRim() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            rim.borderColor = (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.08)).cgColor
+        }
+    }
+}
+
 /// Shows, sizes and hides the panel and swaps its content.
 final class PanelController: NSObject, NSWindowDelegate {
     let panel = ShellPanel()
@@ -95,7 +140,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Called with the new size when the user finished resizing the panel by dragging.
     var onUserResize: (CGSize) -> Void = { _ in }
 
-    private let material = NSVisualEffectView()
+    private let backdrop: NSView
+    private let container = NSView()
     private let sink = FocusSink(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
     private var content: NSView?
     /// Gets keyboard focus whenever the content is set or the panel shown; nil means `sink`.
@@ -105,14 +151,23 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var suspended = false
 
     override init() {
+        let initialFrame = NSRect(origin: .zero, size: panel.frame.size)
+        container.frame = initialFrame
+        container.autoresizingMask = [.width, .height]
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: initialFrame)
+            glass.style = .regular
+            glass.cornerRadius = 22
+            glass.contentView = container
+            backdrop = glass
+        } else {
+            let visual = FallbackBackdropView(frame: initialFrame)
+            visual.addSubview(container)
+            backdrop = visual
+        }
         super.init()
-        material.material = .popover
-        material.blendingMode = .behindWindow
-        // A non-activating panel's window is rarely "active"; following that would always look inactive.
-        material.state = .active
-        material.frame = NSRect(origin: .zero, size: panel.frame.size)
-        material.addSubview(sink)
-        panel.contentView = material
+        container.addSubview(sink)
+        panel.contentView = backdrop
         panel.initialFirstResponder = sink
         panel.delegate = self
     }
@@ -123,6 +178,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// corner, and gives keyboard focus to `focus`, a view inside it (default:
     /// none). `resizable`: whether the user can drag the panel's edges.
     func setContent(_ view: NSView, size: CGSize, resizable: Bool, focus: NSView? = nil) {
+        let wasShown = panel.isVisible
+        let swapped = content !== view
         if resizable {
             panel.styleMask.insert(.resizable)
             panel.minSize = PanelGeometry.minResultSize
@@ -130,24 +187,43 @@ final class PanelController: NSObject, NSWindowDelegate {
             panel.styleMask.remove(.resizable)
         }
         panel.hideWindowButtons()
-        if content !== view {
+        if swapped {
             content?.removeFromSuperview()
-            view.frame = material.bounds
+            view.frame = container.bounds
             view.autoresizingMask = [.width, .height]
-            material.addSubview(view, positioned: .below, relativeTo: sink)
+            container.addSubview(view, positioned: .below, relativeTo: sink)
             content = view
+            if wasShown && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                view.alphaValue = 0
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.14
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    view.animator().alphaValue = 1
+                }
+            } else {
+                view.alphaValue = 1
+            }
         }
-        setSize(size)
+        setSize(size, animated: wasShown && swapped)
         // A SwiftUI view builds its AppKit views on layout; `focus` must be in the window first.
         view.layoutSubtreeIfNeeded()
         self.focus = focus
         panel.makeFirstResponder(focus ?? sink)
     }
 
-    func setSize(_ size: CGSize) {
+    func setSize(_ size: CGSize, animated: Bool = false) {
         guard abs(panel.frame.height - size.height) >= 1 || abs(panel.frame.width - size.width) >= 1 else { return }
         let visible = (panel.screen ?? Self.mouseScreen)?.visibleFrame ?? panel.frame
-        panel.setFrame(PanelGeometry.resized(panel.frame, to: size, visible: visible), display: true)
+        let target = PanelGeometry.resized(panel.frame, to: size, visible: visible)
+        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                panel.animator().setFrame(target, display: true)
+            }
+        } else {
+            panel.setFrame(target, display: true)
+        }
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
@@ -160,13 +236,27 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Shows the panel near the mouse (or where it was, after `suspend`) and
     /// makes it key without activating the app.
     func show() {
-        if !suspended, let screen = Self.mouseScreen {
+        let fresh = !suspended
+        if fresh, let screen = Self.mouseScreen {
             panel.setFrameOrigin(PanelGeometry.origin(near: NSEvent.mouseLocation, size: panel.frame.size, visible: screen.visibleFrame))
         }
         suspended = false
+        let animate = fresh && !panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if animate {
+            panel.alphaValue = 0
+        } else {
+            panel.alphaValue = 1
+        }
         panel.orderFrontRegardless()
         panel.makeKey()
         panel.makeFirstResponder(focus ?? sink)
+        if animate {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.13
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
+        }
     }
 
     /// Hides the panel. The app the user was in stays in front, or gets the

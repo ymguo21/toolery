@@ -492,7 +492,7 @@ const question = el("input", { class: "question", attrs: { type: "text", placeho
 const reply = el("div");
 root.append(
   el("div", { class: "tb-view" }, [
-    el("section", { class: "tb-card tb-card-elevated" }, [summary]),
+    el("section", { class: "tb-card-open" }, [summary]),
     el("section", { class: "tb-card" }, [question, reply]),
   ]),
 );

@@ -2,21 +2,24 @@ import AppContracts
 import AppKit
 import TooleryCore
 
-/// Modern macOS borderless hoverable toolbar button (or accent CTA for primary
-/// commands). Accepts first mouse even when the floating panel is not key.
+/// Liquid Glass capsule toolbar button (accent CTA for primary commands,
+/// frosted capsule for standalone actions, or quiet inner button inside a
+/// grouped glass pill). Accepts first mouse even when the panel is not key.
 final class ToolbarButton: NSButton {
     var isPrimaryAction = false { didSet { updateAppearance() } }
     var isToggledActive = false { didSet { updateAppearance() } }
+    /// Draws its own frosted pill backdrop (pin, standalone command, overflow).
+    var isPillFramed = false { didSet { updateAppearance() } }
     private var hovered = false { didSet { updateAppearance() } }
+    private var pressed = false { didSet { updateAppearance() } }
     private var tracking: NSTrackingArea?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         isBordered = false
         wantsLayer = true
-        layer?.cornerRadius = 6.5
         layer?.masksToBounds = true
-        font = .systemFont(ofSize: 12.5, weight: .medium)
+        font = .systemFont(ofSize: 12, weight: .medium)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -27,6 +30,11 @@ final class ToolbarButton: NSButton {
         didSet { updateAppearance() }
     }
 
+    override func layout() {
+        super.layout()
+        layer?.cornerRadius = bounds.height / 2
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
@@ -35,12 +43,14 @@ final class ToolbarButton: NSButton {
         tracking = area
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        hovered = true
-    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
 
-    override func mouseExited(with event: NSEvent) {
-        hovered = false
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return }
+        pressed = true
+        super.mouseDown(with: event)
+        pressed = false
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -51,35 +61,67 @@ final class ToolbarButton: NSButton {
     override var intrinsicContentSize: NSSize {
         var size = super.intrinsicContentSize
         if imagePosition == .imageOnly {
-            size.width = max(size.width + 12, 28)
+            let height: CGFloat = isPillFramed ? 28 : 24
+            size.width = max(size.width + (isPillFramed ? 12 : 10), height)
+            size.height = height
         } else {
-            size.width += isPrimaryAction ? 14 : 16
+            size.width += isPrimaryAction ? 20 : 18
+            size.height = 28
         }
-        size.height = isPrimaryAction ? 24 : 26
         return size
     }
 
     func updateAppearance() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             if isPrimaryAction {
-                let bg = isEnabled
-                    ? (hovered ? NSColor.controlAccentColor.blended(withFraction: 0.08, of: .white) ?? .controlAccentColor : .controlAccentColor)
-                    : NSColor.controlAccentColor.withAlphaComponent(0.35)
+                var bg: NSColor
+                if !isEnabled {
+                    bg = NSColor.controlAccentColor.withAlphaComponent(0.35)
+                } else if pressed {
+                    bg = NSColor.controlAccentColor.blended(withFraction: 0.14, of: .black) ?? .controlAccentColor
+                } else if hovered {
+                    bg = NSColor.controlAccentColor.blended(withFraction: 0.10, of: .white) ?? .controlAccentColor
+                } else {
+                    bg = .controlAccentColor
+                }
                 layer?.backgroundColor = bg.cgColor
+                layer?.borderWidth = isEnabled ? 0.5 : 0
+                layer?.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
                 contentTintColor = .white
                 attributedTitle = NSAttributedString(
                     string: title,
                     attributes: [
-                        .font: NSFont.systemFont(ofSize: 12.5, weight: .medium),
+                        .font: NSFont.systemFont(ofSize: 12, weight: .medium),
                         .foregroundColor: NSColor.white.withAlphaComponent(isEnabled ? 1 : 0.72),
                     ]
                 )
             } else if isToggledActive {
-                layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.15).cgColor
+                layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.24 : 0.14).cgColor
+                layer?.borderWidth = 0.5
+                layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.38 : 0.26).cgColor
                 contentTintColor = .controlAccentColor
             } else {
-                let hoverAlpha: CGFloat = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.11 : 0.065
-                layer?.backgroundColor = (hovered && isEnabled) ? NSColor.labelColor.withAlphaComponent(hoverAlpha).cgColor : NSColor.clear.cgColor
+                let baseBg: NSColor
+                if isPillFramed {
+                    let idleAlpha: CGFloat = dark ? 0.095 : 0.62
+                    let hoverAlpha: CGFloat = dark ? 0.16 : 0.88
+                    let pressAlpha: CGFloat = dark ? 0.22 : 0.96
+                    let baseColor: NSColor = dark ? .white : .white
+                    let alpha = !isEnabled ? idleAlpha * 0.6 : (pressed ? pressAlpha : (hovered ? hoverAlpha : idleAlpha))
+                    baseBg = baseColor.withAlphaComponent(alpha)
+                    layer?.borderWidth = 0.5
+                    layer?.borderColor = (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.10)).cgColor
+                } else {
+                    let hoverAlpha: CGFloat = dark ? 0.13 : 0.08
+                    let pressAlpha: CGFloat = dark ? 0.20 : 0.14
+                    baseBg = (pressed && isEnabled)
+                        ? NSColor.labelColor.withAlphaComponent(pressAlpha)
+                        : ((hovered && isEnabled) ? NSColor.labelColor.withAlphaComponent(hoverAlpha) : .clear)
+                    layer?.borderWidth = 0
+                    layer?.borderColor = nil
+                }
+                layer?.backgroundColor = baseBg.cgColor
                 let fg: NSColor = isEnabled ? (hovered ? .labelColor : .secondaryLabelColor) : .tertiaryLabelColor
                 contentTintColor = fg
                 if !title.isEmpty {
@@ -96,6 +138,38 @@ final class ToolbarButton: NSButton {
     }
 }
 
+/// Frosted capsule pill that groups related secondary icon commands (e.g.
+/// Accept all + Explain all) into one quiet Liquid Glass cluster.
+private final class ToolbarPillGroup: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        layer?.borderWidth = 0.5
+        updateColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        layer?.cornerRadius = bounds.height / 2
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    private func updateColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            layer?.backgroundColor = (dark ? NSColor.white.withAlphaComponent(0.09) : NSColor.white.withAlphaComponent(0.62)).cgColor
+            layer?.borderColor = (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.10)).cgColor
+        }
+    }
+}
+
 /// Compact rounded tool identity badge (icon squircle + semibold tool name) on the left of the toolbar.
 private final class ToolIdentityView: NSView {
     private let badgeView = NSView()
@@ -107,13 +181,13 @@ private final class ToolIdentityView: NSView {
         self.badgeColor = badge.nsColor
         super.init(frame: .zero)
         badgeView.wantsLayer = true
-        badgeView.layer?.cornerRadius = 5.5
+        badgeView.layer?.cornerRadius = 7
 
-        let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        let config = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
         iconView.image = NSImage(systemSymbolName: badge.symbol, accessibilityDescription: title)?.withSymbolConfiguration(config)
         iconView.contentTintColor = badge.nsColor
-        iconView.frame = NSRect(x: 3, y: 3, width: 14, height: 14)
-        badgeView.frame = NSRect(x: 0, y: 3, width: 20, height: 20)
+        iconView.frame = NSRect(x: 4, y: 4, width: 14, height: 14)
+        badgeView.frame = NSRect(x: 0, y: 3, width: 22, height: 22)
         badgeView.addSubview(iconView)
 
         titleLabel.stringValue = title
@@ -121,11 +195,11 @@ private final class ToolIdentityView: NSView {
         titleLabel.textColor = .labelColor
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.sizeToFit()
-        titleLabel.frame.origin = NSPoint(x: 27, y: ((26 - titleLabel.frame.height) / 2).rounded())
+        titleLabel.frame.origin = NSPoint(x: 29, y: ((28 - titleLabel.frame.height) / 2).rounded())
 
         addSubview(badgeView)
         addSubview(titleLabel)
-        frame = NSRect(x: 0, y: 0, width: 27 + min(titleLabel.frame.width, 130), height: 26)
+        frame = NSRect(x: 0, y: 0, width: 29 + min(titleLabel.frame.width, 134), height: 28)
         updateColors()
     }
 
@@ -145,8 +219,9 @@ private final class ToolIdentityView: NSView {
     }
 }
 
-/// The native toolbar above a view: pin button, tool identity badge, tool
-/// parameters, and right-aligned command groups with overflow menu + bottom hairline.
+/// The native Liquid Glass toolbar above a view: circular pin pill, tool
+/// identity badge, tool parameters, and right-aligned command capsules with
+/// overflow menu. No full-width hard divider so the toolbar flows over glass.
 final class ToolbarView: NSView {
     var onPin: (Bool) -> Void = { _ in }
     private(set) var pinned = false
@@ -156,19 +231,18 @@ final class ToolbarView: NSView {
     private let strings: Strings
     private let pinButton = ToolbarButton()
     private let identityView: ToolIdentityView?
-    private let paramSeparator = NSView()
     private let moreButton = ToolbarButton()
-    private let bottomHairline = NSView()
-    private var groups: [[(command: ToolbarCommand, button: ToolbarButton)]] = []
+    private var groups: [(pill: ToolbarPillGroup?, items: [(command: ToolbarCommand, button: ToolbarButton)])] = []
     private var overflow: [ToolbarCommand] = []
     private var paramNames: [String] = []
     private var paramViews: [(field: ParamField, views: [NSView], control: NSControl)] = []
     private var values: [String: JSONValue] = [:]
 
-    private static let margin: CGFloat = 10
+    private static let margin: CGFloat = 12
     private static let spacing: CGFloat = 4
-    private static let groupGap: CGFloat = 10
-    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+    private static let pillPadding: CGFloat = 2
+    private static let groupGap: CGFloat = 7
+    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .medium)
 
     init(strings: Strings, toolTitle: String? = nil, badge: ToolBadge? = nil) {
         self.strings = strings
@@ -180,6 +254,7 @@ final class ToolbarView: NSView {
         super.init(frame: NSRect(x: 0, y: 0, width: PanelGeometry.width, height: PanelGeometry.toolbarHeight))
         wantsLayer = true
 
+        pinButton.isPillFramed = true
         configureIconButton(pinButton, symbol: "pin", label: strings.pin)
         pinButton.toolTip = strings.pin
         pinButton.target = self
@@ -188,20 +263,13 @@ final class ToolbarView: NSView {
 
         if let identityView { addSubview(identityView) }
 
-        paramSeparator.wantsLayer = true
-        paramSeparator.isHidden = true
-        addSubview(paramSeparator)
-
-        configureIconButton(moreButton, symbol: "ellipsis.circle", label: strings.more)
+        moreButton.isPillFramed = true
+        configureIconButton(moreButton, symbol: "ellipsis", label: strings.more)
         moreButton.toolTip = strings.more
         moreButton.target = self
         moreButton.action = #selector(moreClicked)
         moreButton.isHidden = true
         addSubview(moreButton)
-
-        bottomHairline.wantsLayer = true
-        addSubview(bottomHairline)
-        updateHairlines()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -211,13 +279,21 @@ final class ToolbarView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updateHairlines()
+        updateParamAppearance()
     }
 
-    private func updateHairlines() {
+    private func updateParamAppearance() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            bottomHairline.layer?.backgroundColor = NSColor.separatorColor.cgColor
-            paramSeparator.layer?.backgroundColor = NSColor.separatorColor.cgColor
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let bg = (dark ? NSColor.white.withAlphaComponent(0.095) : NSColor.white.withAlphaComponent(0.62)).cgColor
+            let border = (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.10)).cgColor
+            for item in paramViews {
+                if let popup = item.control as? NSPopUpButton {
+                    popup.layer?.backgroundColor = bg
+                    popup.layer?.borderWidth = 0.5
+                    popup.layer?.borderColor = border
+                }
+            }
         }
     }
 
@@ -231,19 +307,32 @@ final class ToolbarView: NSView {
     }
 
     func update(_ spec: ToolbarSpec, fields: [String: ParamField]) {
-        for group in groups { for item in group { item.button.removeFromSuperview() } }
-        groups = ToolbarLayout.groups(spec.commands.filter(\.toolbar)).map { group in
-            group.map { command in
-                let button = makeButton(command)
-                addSubview(button)
+        for group in groups {
+            group.pill?.removeFromSuperview()
+            for item in group.items { item.button.removeFromSuperview() }
+        }
+        groups = ToolbarLayout.groups(spec.commands.filter(\.toolbar)).map { commands in
+            // Cluster 2+ non-primary icon commands into one shared glass pill.
+            let clusterInPill = commands.count > 1 && commands.allSatisfy { !$0.primary && CommandIcons.image(for: $0.icon, label: $0.label) != nil }
+            let pill: ToolbarPillGroup? = clusterInPill ? ToolbarPillGroup() : nil
+            if let pill { addSubview(pill) }
+            let items = commands.map { command -> (ToolbarCommand, ToolbarButton) in
+                let button = makeButton(command, framed: !clusterInPill && !command.primary)
+                if let pill {
+                    pill.addSubview(button)
+                } else {
+                    addSubview(button)
+                }
                 return (command, button)
             }
+            return (pill, items)
         }
         if spec.params != paramNames {
             paramNames = spec.params
             for item in paramViews { item.views.forEach { $0.removeFromSuperview() } }
             paramViews = spec.params.compactMap { name in fields[name].map { makeParamControl($0) } }
             for item in paramViews { item.views.forEach(addSubview) }
+            updateParamAppearance()
             showValues()
         }
         needsLayout = true
@@ -255,9 +344,10 @@ final class ToolbarView: NSView {
         showValues()
     }
 
-    private func makeButton(_ command: ToolbarCommand) -> ToolbarButton {
+    private func makeButton(_ command: ToolbarCommand, framed: Bool) -> ToolbarButton {
         let button = ToolbarButton()
-        // The primary command is a compact accent button with its short label alone, as in a macOS toolbar.
+        button.isPillFramed = framed
+        // The primary command is a compact accent pill with its short label alone.
         let image = command.primary ? nil : CommandIcons.image(for: command.icon, label: command.label)?.withSymbolConfiguration(Self.symbolConfig)
         button.image = image
         if image == nil {
@@ -287,8 +377,8 @@ final class ToolbarView: NSView {
             let popup = NSPopUpButton(frame: .zero, pullsDown: false)
             popup.isBordered = false
             popup.wantsLayer = true
-            popup.layer?.cornerRadius = 6
-            popup.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.055).cgColor
+            popup.layer?.cornerRadius = 14
+            popup.layer?.masksToBounds = true
             popup.font = .systemFont(ofSize: 12, weight: .medium)
             for option in options {
                 popup.addItem(withTitle: option.label)
@@ -314,7 +404,7 @@ final class ToolbarView: NSView {
             input.placeholderString = field.label
             input.toolTip = field.label
             input.font = .systemFont(ofSize: 12)
-            input.frame.size = NSSize(width: field.kind == .text ? 110 : 64, height: 22)
+            input.frame.size = NSSize(width: field.kind == .text ? 110 : 64, height: 24)
             input.action = #selector(textChanged(_:))
             control = input
         }
@@ -348,13 +438,13 @@ final class ToolbarView: NSView {
     private func fitToSelection(_ popup: NSPopUpButton) {
         let title = (popup.titleOfSelectedItem ?? "") as NSString
         let width = title.size(withAttributes: [.font: popup.font ?? NSFont.systemFont(ofSize: 12, weight: .medium)]).width
-        popup.setFrameSize(NSSize(width: (width + 28).rounded(.up), height: 24))
+        popup.setFrameSize(NSSize(width: (width + 30).rounded(.up), height: 28))
+        popup.layer?.cornerRadius = 14
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        bottomHairline.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 0.5)
 
         func place(_ view: NSView, x: CGFloat) {
             view.setFrameOrigin(NSPoint(x: x, y: ((bounds.height - view.frame.height) / 2).rounded()))
@@ -362,17 +452,14 @@ final class ToolbarView: NSView {
 
         var left = Self.margin
         place(pinButton, x: left)
-        left += pinButton.frame.width + 6
+        left += pinButton.frame.width + 7
 
         if let identityView {
             place(identityView, x: left)
-            left += identityView.frame.width + 6
+            left += identityView.frame.width + 8
         }
 
         if !paramViews.isEmpty {
-            paramSeparator.isHidden = false
-            paramSeparator.frame = NSRect(x: left, y: ((bounds.height - 16) / 2).rounded(), width: 0.5, height: 16)
-            left += 8
             for item in paramViews {
                 for view in item.views {
                     place(view, x: left)
@@ -380,16 +467,18 @@ final class ToolbarView: NSView {
                 }
                 left += Self.groupGap - Self.spacing
             }
-        } else {
-            paramSeparator.isHidden = true
         }
 
-        let widths = groups.map { group in
-            group.reduce(0) { $0 + $1.button.frame.width } + Self.spacing * CGFloat(max(group.count - 1, 0))
+        let widths: [CGFloat] = groups.map { group in
+            let inner = group.items.reduce(0) { $0 + $1.button.frame.width }
+            if group.pill != nil {
+                return inner + 2 * Self.pillPadding + CGFloat(max(group.items.count - 1, 0))
+            }
+            return inner + Self.spacing * CGFloat(max(group.items.count - 1, 0))
         }
         let available = bounds.width - Self.margin - left
         let visible = ToolbarLayout.visibleGroups(widths: widths, gap: Self.groupGap, available: available, overflowWidth: moreButton.frame.width)
-        overflow = groups.dropFirst(visible).flatMap { $0.map(\.command) }
+        overflow = groups.dropFirst(visible).flatMap { $0.items.map(\.command) }
         moreButton.isHidden = overflow.isEmpty
 
         var right = bounds.width - Self.margin
@@ -400,14 +489,28 @@ final class ToolbarView: NSView {
         }
         for (index, group) in groups.enumerated().reversed() {
             let shown = index < visible
-            for item in group { item.button.isHidden = !shown }
+            group.pill?.isHidden = !shown
+            for item in group.items { item.button.isHidden = !shown }
             guard shown else { continue }
-            for item in group.reversed() {
-                right -= item.button.frame.width
-                place(item.button, x: right)
-                right -= Self.spacing
+            if let pill = group.pill {
+                let pillWidth = widths[index]
+                let pillHeight: CGFloat = 28
+                right -= pillWidth
+                pill.frame = NSRect(x: right, y: ((bounds.height - pillHeight) / 2).rounded(), width: pillWidth, height: pillHeight)
+                var x = Self.pillPadding
+                for item in group.items {
+                    item.button.setFrameOrigin(NSPoint(x: x, y: ((pillHeight - item.button.frame.height) / 2).rounded()))
+                    x += item.button.frame.width + 1
+                }
+                right -= Self.groupGap
+            } else {
+                for item in group.items.reversed() {
+                    right -= item.button.frame.width
+                    place(item.button, x: right)
+                    right -= Self.spacing
+                }
+                right -= Self.groupGap - Self.spacing
             }
-            right -= Self.groupGap - Self.spacing
         }
     }
 

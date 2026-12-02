@@ -2,29 +2,25 @@ import { pickStrings } from "@toolery/view-kit/page";
 
 /** The strings of this view; the shared ones (Copy, Cancel, errors…) come from view-kit's `t`. */
 const en = {
-  latexSource: "LaTeX source",
-  preview: "Preview",
+  latexSource: "LaTeX",
   previewError: "The formula cannot be rendered:",
   sourceImage: "Screenshot",
   copyInlineShort: "Inline $…$",
   copyDisplayShort: "Display $$…$$",
   copyPlainShort: "Plain LaTeX",
   moreCopyFormats: "More copy formats",
-  editableRenderHint: "Editable · ↩ render",
   showSourceImage: "Source image",
   hideSourceImage: "Hide image",
 };
 
 const zh: typeof en = {
-  latexSource: "LaTeX 源码",
-  preview: "预览",
+  latexSource: "LaTeX",
   previewError: "公式无法渲染：",
   sourceImage: "截图",
   copyInlineShort: "行内 $…$",
   copyDisplayShort: "独立 $$…$$",
   copyPlainShort: "纯源码",
   moreCopyFormats: "其他复制格式",
-  editableRenderHint: "可编辑 · ↩ 渲染",
   showSourceImage: "原图",
   hideSourceImage: "隐藏原图",
 };

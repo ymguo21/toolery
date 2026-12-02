@@ -120,6 +120,7 @@ class ThreadItem {
  */
 export class FollowUpThread {
   readonly element = el("section", { class: "tb-thread", attrs: { hidden: "" } });
+  private readonly divider = el("div", { class: "tb-thread-divider", attrs: { "aria-hidden": "true" } });
   private items: ThreadItem[] = [];
   private pending: ThreadItem | null = null;
   private readonly renderAnswer: (element: HTMLElement) => AnswerRenderer;
@@ -160,6 +161,7 @@ export class FollowUpThread {
     const pending = snapshot.followUp?.pending ?? null;
     const { locale } = snapshot;
     this.element.setAttribute("aria-label", t(locale, "followUps"));
+    this.divider.textContent = t(locale, "followUpDivider");
 
     const items: ThreadItem[] = [];
     turns.forEach((turn, index) => {
@@ -194,9 +196,15 @@ export class FollowUpThread {
       this.pending = null;
     }
     const children = this.pending ? [...items, this.pending] : items;
-    children.forEach((item, index) => {
-      if (this.element.children[index] !== item.element) this.element.insertBefore(item.element, this.element.children[index] ?? null);
-    });
+    if (children.length === 0) {
+      this.divider.remove();
+    } else {
+      if (this.element.firstChild !== this.divider) this.element.insertBefore(this.divider, this.element.firstChild);
+      children.forEach((item, index) => {
+        const slot = index + 1;
+        if (this.element.children[slot] !== item.element) this.element.insertBefore(item.element, this.element.children[slot] ?? null);
+      });
+    }
     this.element.hidden = children.length === 0;
     // A new message: follow the conversation from here, so its answer is seen as it streams.
     if (appeared) this.following = true;
