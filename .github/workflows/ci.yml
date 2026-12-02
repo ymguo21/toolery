@@ -47,7 +47,7 @@ jobs:
             ps -axo pid,ppid,etime,command | grep -E 'xctest|swiftpm-testing|swift-test|TooleryPackage' | grep -v grep
             for p in $(pgrep -f 'xctest|swiftpm-testing-helper|TooleryPackageTests'); do
               echo "===== threads of $p: $(ps -o command= -p "$p" | cut -c1-200)"
-              sudo lldb -p "$p" --batch -o "thread backtrace all" 2>&1 | grep -vE '^\s*$' | head -600
+              sudo lldb -p "$p" --batch -o "thread backtrace all" 2>&1 | grep -vE '^\s*$' | head -4000
             done
             pkill -f 'xctest|swiftpm-testing-helper|TooleryPackageTests'; kill "$PID"
             exit 1
