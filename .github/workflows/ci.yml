@@ -32,8 +32,29 @@ jobs:
       - run: apps/macos/scripts/bundle-resources.sh
       - run: swift build
         working-directory: apps/macos
-      - run: swift test
+      # TEMPORARY hang diagnostics (remove before merging): after 3 minutes,
+      # dump every thread of the test processes, then kill them.
+      - name: swift test (with hang watchdog)
         working-directory: apps/macos
+        run: |
+          set +e
+          script -q test.log swift test &
+          PID=$!
+          for i in $(seq 180); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "::error::swift test still running after 3 minutes"
+            echo "===== last test output"; tail -60 test.log
+            ps -axo pid,ppid,etime,command | grep -E 'xctest|swiftpm-testing|swift-test|TooleryPackage' | grep -v grep
+            for p in $(pgrep -f 'xctest|swiftpm-testing-helper|TooleryPackageTests'); do
+              echo "===== threads of $p: $(ps -o command= -p "$p" | cut -c1-200)"
+              sudo lldb -p "$p" --batch -o "thread backtrace all" 2>&1 | grep -vE '^\s*$' | head -600
+            done
+            pkill -f 'xctest|swiftpm-testing-helper|TooleryPackageTests'; kill "$PID"
+            exit 1
+          fi
+          wait "$PID"; status=$?
+          tail -5 test.log
+          exit $status
       - name: Build Toolery.app (ad-hoc signed)
         run: TOOLERY_ARCHS=arm64 apps/macos/scripts/build-app.sh release
       - name: Package Toolery.app
