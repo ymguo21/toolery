@@ -74,7 +74,7 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
         // not active when its menu item is chosen, and the window would open
         // behind the app the user was in.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -97,7 +97,7 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
         let window = guideWindow ?? makeGuideWindow()
         guide?.startWatching()
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
 

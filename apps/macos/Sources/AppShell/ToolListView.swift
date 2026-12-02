@@ -103,10 +103,10 @@ struct ToolListView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.system(size: 13))
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                     Text(message)
                         .font(.callout)
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -118,7 +118,7 @@ struct ToolListView: View {
             VStack(spacing: ToolListModel.rowSpacing) {
                 if model.rows.isEmpty {
                     Text(model.strings.noTools)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: ToolListModel.rowHeight, maxHeight: ToolListModel.rowHeight)
                 }
                 ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
@@ -143,7 +143,7 @@ struct ToolListView: View {
             } else {
                 Text(model.input ?? model.strings.noSelection)
                     .font(.system(size: 14))
-                    .foregroundColor(model.input == nil ? .secondary : .primary)
+                    .foregroundStyle(model.input == nil ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -151,7 +151,7 @@ struct ToolListView: View {
                 Text(meta)
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(Color.primary.opacity(0.06)))
@@ -165,7 +165,7 @@ struct ToolListView: View {
                     Text(model.strings.screenshot)
                         .font(.system(size: 12, weight: .medium))
                 }
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(Capsule().fill(Color.primary.opacity(0.065)))
@@ -203,7 +203,7 @@ struct ToolListView: View {
                     .fill(model.inputKind == .image ? tint.opacity(0.16) : Color.primary.opacity(0.055))
                 Image(systemName: symbol)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(tint)
+                    .foregroundStyle(tint)
             }
             .frame(width: 26, height: 26)
         }
@@ -213,7 +213,7 @@ struct ToolListView: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 12))
-                .foregroundColor(.orange)
+                .foregroundStyle(.orange)
             Text(text)
                 .font(.system(size: 12))
                 .lineLimit(1)
@@ -235,19 +235,19 @@ struct ToolListView: View {
                 Image(systemName: row.badge.symbol)
                     .symbolRenderingMode(.hierarchical)
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundColor(row.badge.color)
+                    .foregroundStyle(row.badge.color)
             }
             .frame(width: 28, height: 28)
 
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(row.name)
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 if !row.subtitle.isEmpty {
                     Text(row.subtitle)
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -278,7 +278,7 @@ struct ToolListView: View {
         Text(text)
             .font(.system(size: 11, weight: .medium))
             .monospacedDigit()
-            .foregroundColor(selected ? .white : .secondary)
+            .foregroundStyle(selected ? Color.white : Color.secondary)
             .frame(minWidth: 22, minHeight: 20)
             .padding(.horizontal, 5)
             .background(
@@ -309,7 +309,7 @@ struct ToolListView: View {
         HStack(spacing: 4) {
             Text(key)
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 1)
                 .background(
@@ -318,7 +318,7 @@ struct ToolListView: View {
                 )
             Text(label)
                 .font(.system(size: 11))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
         }
     }
 }

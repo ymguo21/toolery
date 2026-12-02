@@ -723,7 +723,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             let alert = NSAlert()
             alert.messageText = "Toolery could not start"
             alert.informativeText = "\(error)"
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             alert.runModal()
             NSApp.terminate(nil)
         }

@@ -50,7 +50,7 @@ final class ShellPanel: NSPanel {
         guard !NSApp.isActive else { return }
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { appBeforeTyping = front }
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 
     /// Gives the front back to the app the user was in, if typing made Toolery
