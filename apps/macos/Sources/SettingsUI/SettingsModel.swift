@@ -40,6 +40,8 @@ final class SettingsModel: ObservableObject {
     var changed: () -> Void = {}
     /// Opens the setup guide (the controller sets it).
     var showSetupGuide: () -> Void = {}
+    /// Asks for permissions, for the setup guide and the Settings page alike.
+    lazy var permissions = PermissionRequests(hint: { [unowned self] in self.strings.guideDragHint })
 
     init(store: SettingsStore, keys: ProviderKeyStore, toolStore: ToolListStore, defaults: UserDefaults = .standard) {
         self.store = store

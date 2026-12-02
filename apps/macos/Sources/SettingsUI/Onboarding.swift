@@ -55,157 +55,6 @@ enum AppLocation {
     }
 }
 
-// MARK: - Permissions
-
-enum Permission {
-    case accessibility
-    case screenRecording
-
-    var isGranted: Bool {
-        switch self {
-        case .accessibility: return AXIsProcessTrusted()
-        case .screenRecording: return CGPreflightScreenCaptureAccess()
-        }
-    }
-
-    var settingsURL: URL? {
-        switch self {
-        case .accessibility: return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-        case .screenRecording: return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-        }
-    }
-}
-
-// MARK: - The icon to drag into System Settings
-
-/// The app icon as a drag source: dropping it on a privacy list in System
-/// Settings adds the app there.
-private final class DraggableAppIcon: NSImageView, NSDraggingSource {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var mouseDownCanMoveWindow: Bool { false }
-
-    override func mouseDown(with event: NSEvent) {
-        let item = NSDraggingItem(pasteboardWriter: AppLocation.bundleURL as NSURL)
-        item.setDraggingFrame(bounds, contents: image)
-        beginDraggingSession(with: [item], event: event, source: self)
-    }
-
-    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        context == .outsideApplication ? [.copy, .link, .generic] : []
-    }
-}
-
-/// A small floating panel with the app icon, shown under System Settings
-/// while the user grants a permission, as other Mac apps do.
-final class PermissionDragHelper {
-    private var panel: NSPanel?
-    private var timer: Timer?
-    private var placedAt: CGRect?
-    private var ticks = 0
-
-    private func tick() {
-        ticks += 1
-        place()
-        if ticks > 40 {
-            timer?.invalidate()
-            timer = nil
-        }
-    }
-
-    func show(hint: String) {
-        close()
-        let size = NSSize(width: 300, height: 76)
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
-        panel.level = .floating
-        panel.isFloatingPanel = true
-        panel.hidesOnDeactivate = false
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.isMovableByWindowBackground = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-
-        let material = Self.makeContent(hint: hint, size: size)
-        panel.contentView = material
-        self.panel = panel
-        place()
-        panel.orderFrontRegardless()
-        // System Settings opens and moves after the helper appears: follow it for a while.
-        ticks = 0
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
-    }
-
-    /// The panel's content: Liquid Glass with the draggable icon, the hint and an arrow up to the list.
-    static func makeContent(hint: String, size: NSSize = NSSize(width: 300, height: 76)) -> NSView {
-        let host = NSView(frame: NSRect(origin: .zero, size: size))
-        let icon = DraggableAppIcon(frame: NSRect(x: 14, y: 12, width: 52, height: 52))
-        icon.image = NSApp.applicationIconImage
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        let label = NSTextField(wrappingLabelWithString: hint)
-        label.font = .systemFont(ofSize: 13, weight: .medium)
-        // Room for the arrow on the right; the text centred beside the icon.
-        let labelWidth = size.width - 76 - 38
-        let labelHeight = min(size.height - 20, label.sizeThatFits(NSSize(width: labelWidth, height: 48)).height.rounded(.up))
-        label.frame = NSRect(x: 76, y: ((size.height - labelHeight) / 2).rounded(), width: labelWidth, height: labelHeight)
-        let arrow = NSImageView(frame: NSRect(x: size.width - 28, y: ((size.height - 16) / 2).rounded(), width: 16, height: 16))
-        arrow.image = NSImage(systemSymbolName: "arrow.up", accessibilityDescription: nil)
-        arrow.contentTintColor = .secondaryLabelColor
-        host.addSubview(icon)
-        host.addSubview(label)
-        host.addSubview(arrow)
-
-        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
-        glass.style = .regular
-        glass.cornerRadius = 18
-        glass.contentView = host
-        return glass
-    }
-
-    func close() {
-        timer?.invalidate()
-        timer = nil
-        panel?.orderOut(nil)
-        panel = nil
-        placedAt = nil
-    }
-
-    /// Under the System Settings window, or at the bottom of the screen when it cannot be found.
-    private func place() {
-        guard let panel, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let size = panel.frame.size
-        let target = Self.systemSettingsFrame()
-        guard target != placedAt || placedAt == nil else { return }
-        placedAt = target
-        var origin: NSPoint
-        if let frame = target {
-            origin = NSPoint(x: frame.midX - size.width / 2, y: frame.minY - size.height - 10)
-            if origin.y < screen.visibleFrame.minY { origin.y = frame.minY + 10 }
-        } else {
-            let visible = screen.visibleFrame
-            origin = NSPoint(x: visible.midX - size.width / 2, y: visible.minY + 40)
-        }
-        panel.setFrameOrigin(origin)
-    }
-
-    /// The frame of System Settings' front window in AppKit coordinates. Window
-    /// bounds are readable without Screen Recording; names are not needed.
-    private static func systemSettingsFrame() -> CGRect? {
-        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first?.processIdentifier,
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-        else { return nil }
-        for window in windows {
-            guard (window[kCGWindowOwnerPID as String] as? pid_t) == pid,
-                  (window[kCGWindowLayer as String] as? Int) == 0,
-                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), rect.width > 200
-            else { continue }
-            let mainHeight = NSScreen.screens.first?.frame.height ?? 0
-            return CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
-        }
-        return nil
-    }
-}
-
 // MARK: - The guide's state
 
 final class SetupGuideModel: ObservableObject {
@@ -229,8 +78,8 @@ final class SetupGuideModel: ObservableObject {
     let settings: SettingsModel
     let defaults: UserDefaults
     var finish: () -> Void = {}
-    private let helper = PermissionDragHelper()
     private var timer: Timer?
+    private var permissions: PermissionRequests { settings.permissions }
 
     init(settings: SettingsModel, defaults: UserDefaults) {
         self.settings = settings
@@ -256,18 +105,17 @@ final class SetupGuideModel: ObservableObject {
 
     func next() {
         guard canContinue, let following = Step(rawValue: step.rawValue + 1) else { return complete() }
-        helper.close()
+        permissions.stop()
         step = following
     }
 
     func back() {
         guard let previous = Step(rawValue: step.rawValue - 1) else { return }
-        helper.close()
+        permissions.stop()
         step = previous
     }
 
     func complete() {
-        helper.close()
         stopWatching()
         defaults.set(true, forKey: Self.completedKey)
         defaults.set(Step.welcome.rawValue, forKey: Self.stepKey)
@@ -282,19 +130,14 @@ final class SetupGuideModel: ObservableObject {
         }
     }
 
-    /// Opens the permission's page in System Settings, with the icon to drag beside it.
+    /// Asks for the permission (see `PermissionRequests`). Screen Recording
+    /// takes effect when Toolery is opened again, so the guide then offers that.
     func grant(_ permission: Permission) {
         if permission == .screenRecording {
-            // Puts Toolery in the list (the system asks once per process).
-            _ = CGRequestScreenCaptureAccess()
             screenRequested = true
             defaults.set(true, forKey: Self.screenRequestedKey)
         }
-        if let url = permission.settingsURL { NSWorkspace.shared.open(url) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self, !permission.isGranted else { return }
-            self.helper.show(hint: self.strings.guideDragHint)
-        }
+        permissions.ask(permission)
     }
 
     /// Checks the permissions every second while the guide is open.
@@ -307,7 +150,7 @@ final class SetupGuideModel: ObservableObject {
     func stopWatching() {
         timer?.invalidate()
         timer = nil
-        helper.close()
+        permissions.stop()
     }
 
     private func refresh() {
@@ -315,10 +158,10 @@ final class SetupGuideModel: ObservableObject {
         let nowScreen = Permission.screenRecording.isGranted
         if nowAccessibility && !accessibility {
             // Granted in System Settings: put the guide back in front.
-            helper.close()
+            permissions.stop()
             NSApp.forceActivate()
         }
-        if nowScreen && !screenRecording { helper.close() }
+        if nowScreen && !screenRecording { permissions.stop() }
         if nowAccessibility != accessibility { accessibility = nowAccessibility }
         if nowScreen != screenRecording { screenRecording = nowScreen }
     }
@@ -492,7 +335,7 @@ struct SetupGuideView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.green)
             } else {
-                Button(s.guideGrant, action: grant)
+                Button(s.grantAccess, action: grant)
             }
         }
     }

@@ -148,7 +148,7 @@ struct Strings {
     var permScreen: String { t("屏幕录制", "Screen Recording") }
     var permScreenHint: String { t("用于区域截图识别公式或文字 OCR。", "Needed for region screenshots of formulas and OCR.") }
     var permGranted: String { t("已授权", "Granted") }
-    var openSystemSettings: String { t("打开设置…", "Open Settings…") }
+    var grantAccess: String { t("授权…", "Grant…") }
     var launchAtLogin: String { t("登录时打开", "Open at login") }
     var launchAtLoginFailed: String { t("无法更改登录时打开：", "Could not change Open at login: ") }
     var setupGuide: String { t("设置向导", "Setup guide") }
@@ -198,7 +198,6 @@ struct Strings {
     var guidePermissionsText: String { t("点“授权”会打开系统设置，并弹出一个 Toolery 图标：把它拖进列表，或者打开列表里 Toolery 的开关。", "“Grant” opens System Settings with a Toolery icon next to it: drag the icon into the list, or turn on Toolery in the list.") }
     var guideRequired: String { t("必需", "Required") }
     var guideOptional: String { t("可选", "Optional") }
-    var guideGrant: String { t("授权…", "Grant…") }
     var guideRelaunch: String { t("重新打开 Toolery", "Reopen Toolery") }
     var guideRelaunchHint: String { t("授权屏幕录制后，需要重新打开 Toolery 才能生效。", "Screen Recording takes effect after Toolery is reopened.") }
     var guideAccessibilityNeeded: String { t("需要先授权辅助功能才能继续。", "Accessibility is needed to continue.") }
