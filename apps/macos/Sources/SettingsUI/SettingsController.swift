@@ -248,9 +248,7 @@ private final class MainWindowToolbar: NSObject, NSToolbarDelegate {
         if segmented.selectedSegment != index { segmented.selectedSegment = index }
         let showAdd = page != .settings
         addItem?.isEnabled = showAdd
-        if #available(macOS 15.0, *) {
-            addItem?.isHidden = !showAdd
-        }
+        addItem?.isHidden = !showAdd
         syncAddTooltip()
     }
 

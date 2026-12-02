@@ -479,7 +479,7 @@ module.exports = defineStep({
 });
 ```
 
-Step code runs in JavaScriptCore in the app and in a Node `vm` context in the development host. It can rely on the ECMAScript 2022 standard library and on what `context` provides, nothing else: there is no `fetch`, `setTimeout`, `TextDecoder`, `AbortController` or DOM, and `Intl` may be missing. The syntax level is ES2022 (Safari 16); `toolery build` lowers newer syntax or refuses to build. A step file is evaluated once and kept until its text changes, so module-level variables live across runs; do not keep run state in them.
+Step code runs in JavaScriptCore in the app and in a Node `vm` context in the development host. It can rely on the ECMAScript 2022 standard library and on what `context` provides, nothing else: there is no `fetch`, `setTimeout`, `TextDecoder`, `AbortController` or DOM, and `Intl` may be missing. The syntax level is ES2022; `toolery build` lowers newer syntax or refuses to build. A step file is evaluated once and kept until its text changes, so module-level variables live across runs; do not keep run state in them.
 
 ### `StepContext`
 

@@ -85,7 +85,7 @@ describe("the bundle", () => {
 
   it("records what it was built from", () => {
     const info = JSON.parse(readFileSync(report.infoFile, "utf8")) as { target: string[]; sha256: string };
-    expect(info.target).toEqual(["es2022", "safari16"]);
+    expect(info.target).toEqual(["es2022"]);
     expect(info.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 

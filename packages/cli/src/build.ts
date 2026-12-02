@@ -16,11 +16,15 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, relative, resolve } from "node:path";
 import { inside, isTypeScript, outputOf, readManifest, sourceOf, toolFiles } from "./tool-files.ts";
 
-/** Syntax level of step scripts and of core.js: what the JavaScriptCore of macOS 13 (Safari 16) runs. */
-export const STEP_TARGET = ["es2022", "safari16"];
+/**
+ * Syntax level of step scripts and of core.js: ES2022, which every engine the
+ * core runs in understands (the app's JavaScriptCore, Node's `vm` in the
+ * development host, the jsc shell of the JavaScriptCore check).
+ */
+export const STEP_TARGET = ["es2022"];
 
-/** Syntax level of view bundles, for WKWebView. */
-export const VIEW_TARGET = ["safari15"];
+/** Syntax level of view bundles: the WKWebView of macOS 26. */
+export const VIEW_TARGET = ["safari26"];
 
 function describe(error: unknown): string {
   const failure = error as { errors?: esbuild.Message[] };

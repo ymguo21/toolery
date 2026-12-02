@@ -10,7 +10,7 @@ Toolery 是一个开放的 macOS AI 小工具平台。<br>
 每个工具都是一条流水线：**输入 → AI → 渲染好的结果**。它装在一个文件夹里，任何人都能写、能装、能分享。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey.svg)](#下载使用)
+[![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)](#下载使用)
 [![Release](https://img.shields.io/github/v/release/ymguo21/toolery?include_prereleases)](https://github.com/ymguo21/toolery/releases)
 
 [English](README.md) · [写一个工具](#五分钟写一个工具) · [分享出去](#分享出去) · [社区工具](docs/community-tools.md) · [下载](#下载使用) · [文档](#文档)
@@ -134,14 +134,14 @@ Toolery 自带三个工具。它们没有任何特权：加载方式和你的工
 
 ## 为 Mac 而生
 
-- **原生菜单栏应用**，用 Swift 编写。通用二进制，同时支持 Apple Silicon 与 Intel，macOS 13 及以上可用。
+- **原生菜单栏应用**，用 Swift 编写，支持搭载 Apple 芯片、运行 macOS 26 及以上的 Mac。
 - **在任何应用里都能用**：Safari、邮件、备忘录、预览、你的编辑器……只要能选中文字就行。选不中的就截图，OCR 在本机完成。
 - **鼠标旁的面板**，配原生工具栏，按 Esc 关闭。
 - **你的 AI、你的账单、你的数据。** 不用注册账号，没有订阅，中间也没有 Toolery 的服务器。请求直接从你的 Mac 发到你的服务商。
 
 ## 下载使用
 
-预编译的通用安装包可在 [GitHub Releases](https://github.com/ymguo21/toolery/releases) 下载；每次推送到 `main` 也会在 [GitHub Actions](https://github.com/ymguo21/toolery/actions) 自动构建并上传。
+预编译的安装包可在 [GitHub Releases](https://github.com/ymguo21/toolery/releases) 下载；每次推送到 `main` 也会在 [GitHub Actions](https://github.com/ymguo21/toolery/actions) 自动构建并上传。
 
 打开磁盘映像（`Toolery-<版本>.dmg`），把 **Toolery** 拖进“**应用程序**”文件夹。
 
@@ -153,7 +153,7 @@ Toolery 自带三个工具。它们没有任何特权：加载方式和你的工
 
 ## 从源码构建
 
-需要 macOS 13+、Xcode 16+ 和 Node.js 22.18+。
+需要搭载 Apple 芯片的 macOS 26+、Xcode 26+ 和 Node.js 22.18+。
 
 ```sh
 git clone https://github.com/ymguo21/toolery.git

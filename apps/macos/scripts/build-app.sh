@@ -12,7 +12,8 @@
 # Run scripts/bundle-resources.sh first.
 # Usage: scripts/build-app.sh [debug|release] [output .app path, default build/Toolery.app]
 # Optional environment variables:
-#   TOOLERY_ARCHS    Space-separated architectures, e.g. "arm64 x86_64" for a universal binary.
+#   TOOLERY_ARCHS    Space-separated architectures (default: the build machine's).
+#                    Releases are arm64 only: Toolery runs on Apple silicon.
 #   TOOLERY_VERSION  CFBundleShortVersionString (default 0.1).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,18 +33,10 @@ fi
 
 swift build -c "$CONFIG" ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"} --product TooleryApp
 BIN="$(swift build -c "$CONFIG" ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"} --show-bin-path)"
-SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version 2>/dev/null || true)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/TooleryApp" "$APP/Contents/MacOS/TooleryApp"
-# SwiftPM stamps LC_BUILD_VERSION sdk to the deployment target (13.0), which
-# forces macOS 26+ into legacy Ventura compatibility mode (no Liquid Glass).
-# Stamp the actual macOS SDK version so macOS 26/27 renders native Liquid Glass
-# while keeping minos 13.0 compatibility.
-if [ -n "$SDK_VERSION" ] && command -v vtool >/dev/null 2>&1; then
-  vtool -set-build-version macos 13.0 "$SDK_VERSION" -replace -output "$APP/Contents/MacOS/TooleryApp" "$APP/Contents/MacOS/TooleryApp"
-fi
 cp "Assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 for bundle in "$BIN"/*.bundle; do
   cp -R "$bundle" "$APP/Contents/Resources/"
@@ -63,7 +56,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>

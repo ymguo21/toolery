@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,10 +45,10 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Build Toolery.app (ad-hoc signed, universal)
+      - name: Build Toolery.app (ad-hoc signed, Apple silicon)
         env:
           TOOLERY_VERSION: ${{ steps.version.outputs.version }}
-          TOOLERY_ARCHS: "arm64 x86_64"
+          TOOLERY_ARCHS: arm64
         run: apps/macos/scripts/build-app.sh release
 
       - uses: astral-sh/setup-uv@v6
@@ -59,11 +59,11 @@ jobs:
         run: |
           mkdir -p release-assets
           DMG="release-assets/Toolery-${VERSION}.dmg"
-          ZIP="release-assets/Toolery-${VERSION}-macos-universal.zip"
+          ZIP="release-assets/Toolery-${VERSION}.zip"
           apps/macos/scripts/make-dmg.sh build/Toolery.app "../../$DMG"
           ditto -c -k --sequesterRsrc --keepParent apps/macos/build/Toolery.app "$ZIP"
           (cd release-assets && shasum -a 256 "Toolery-${VERSION}.dmg" > "Toolery-${VERSION}.dmg.sha256")
-          (cd release-assets && shasum -a 256 "Toolery-${VERSION}-macos-universal.zip" > "Toolery-${VERSION}-macos-universal.zip.sha256")
+          (cd release-assets && shasum -a 256 "Toolery-${VERSION}.zip" > "Toolery-${VERSION}.zip.sha256")
 
       - name: Publish GitHub Release
         env:
@@ -72,7 +72,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           ASSETS=(release-assets/*)
-          NOTES=$'### Install (macOS 13+, Apple Silicon & Intel)\n\n1. Open `Toolery-'"${VERSION}"$'.dmg` and drag **Toolery** into **Applications**.\n2. Open Toolery. This build is **ad-hoc signed** (not notarized with an Apple Developer ID), so macOS blocks it the first time: open **System Settings → Privacy & Security** and click **Open Anyway** next to the note about Toolery. Or run once:\n   ```sh\n   xattr -cr /Applications/Toolery.app\n   ```\n3. The setup guide then asks for **Accessibility** (required) and **Screen Recording** (optional, for screenshots), and helps you connect an AI provider.\n\nThe zip holds the same app for those who prefer it.'
+          NOTES=$'### Install (macOS 26 or later, Apple silicon)\n\n1. Open `Toolery-'"${VERSION}"$'.dmg` and drag **Toolery** into **Applications**.\n2. Open Toolery. This build is **ad-hoc signed** (not notarized with an Apple Developer ID), so macOS blocks it the first time: open **System Settings → Privacy & Security** and click **Open Anyway** next to the note about Toolery. Or run once:\n   ```sh\n   xattr -cr /Applications/Toolery.app\n   ```\n3. The setup guide then asks for **Accessibility** (required) and **Screen Recording** (optional, for screenshots), and helps you connect an AI provider.\n\nThe zip holds the same app for those who prefer it.'
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else

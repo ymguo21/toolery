@@ -10,7 +10,7 @@ Toolery is an open platform for small AI tools on macOS.<br>
 Every tool is one pipeline, **input → AI → rendered result**, packed into a folder that anyone can write, install and share.
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey.svg)](#download)
+[![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)](#download)
 [![Release](https://img.shields.io/github/v/release/ymguo21/toolery?include_prereleases)](https://github.com/ymguo21/toolery/releases)
 
 [简体中文](README.zh-CN.md) · [Build a tool](#build-a-tool-in-five-minutes) · [Share it](#share-it) · [Community tools](docs/community-tools.md) · [Download](#download) · [Docs](#documentation)
@@ -134,14 +134,14 @@ You can copy any of them, give the copy a new `id`, and change it however you li
 
 ## Made for the Mac
 
-- **A native menu-bar app** written in Swift. Universal build for Apple Silicon and Intel, macOS 13 and later.
+- **A native menu-bar app** written in Swift, for macOS 26 and later on Apple silicon.
 - **Works in every app** where you can select text, from Safari, Mail and Notes to Preview and your editor. Screenshots cover everything else, with on-device OCR.
 - **A panel next to your pointer** with a native toolbar. Press Esc to close it.
 - **Your AI, your bill, your data.** No account, no subscription, no Toolery server in between. Requests go straight from your Mac to your provider.
 
 ## Download
 
-Prebuilt universal builds are on [GitHub Releases](https://github.com/ymguo21/toolery/releases). Every push to `main` also uploads a build to [GitHub Actions](https://github.com/ymguo21/toolery/actions).
+Prebuilt builds are on [GitHub Releases](https://github.com/ymguo21/toolery/releases). Every push to `main` also uploads a build to [GitHub Actions](https://github.com/ymguo21/toolery/actions).
 
 Open the disk image (`Toolery-<version>.dmg`) and drag **Toolery** into **Applications**.
 
@@ -153,7 +153,7 @@ On first launch a setup guide walks you through the rest: moving the app to Appl
 
 ## Build from source
 
-You need macOS 13+, Xcode 16+ and Node.js 22.18+.
+You need macOS 26+ on Apple silicon, Xcode 26+ and Node.js 22.18+.
 
 ```sh
 git clone https://github.com/ymguo21/toolery.git

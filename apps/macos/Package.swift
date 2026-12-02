@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 //
 // The macOS app of Toolery, as one SwiftPM package.
 //
@@ -24,7 +24,7 @@ let swift5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
 
 let package = Package(
     name: "Toolery",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "TooleryCore", targets: ["TooleryCore"]),
         .executable(name: "toolery-run", targets: ["toolery-run"]),

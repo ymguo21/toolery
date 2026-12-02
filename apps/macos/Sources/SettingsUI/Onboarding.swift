@@ -134,7 +134,7 @@ final class PermissionDragHelper {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
 
-    /// The panel's content: the Liquid Glass / popover material, the draggable icon, the hint and an arrow up to the list.
+    /// The panel's content: Liquid Glass with the draggable icon, the hint and an arrow up to the list.
     static func makeContent(hint: String, size: NSSize = NSSize(width: 300, height: 76)) -> NSView {
         let host = NSView(frame: NSRect(origin: .zero, size: size))
         let icon = DraggableAppIcon(frame: NSRect(x: 14, y: 12, width: 52, height: 52))
@@ -153,27 +153,11 @@ final class PermissionDragHelper {
         host.addSubview(label)
         host.addSubview(arrow)
 
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
-            glass.style = .regular
-            glass.cornerRadius = 18
-            glass.contentView = host
-            return glass
-        }
-
-        let material = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        material.material = .popover
-        material.state = .active
-        material.blendingMode = .behindWindow
-        material.wantsLayer = true
-        material.layer?.cornerRadius = 14
-        material.layer?.masksToBounds = true
-        material.layer?.borderWidth = 0.5
-        material.effectiveAppearance.performAsCurrentDrawingAppearance {
-            material.layer?.borderColor = NSColor.separatorColor.cgColor
-        }
-        material.addSubview(host)
-        return material
+        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+        glass.style = .regular
+        glass.cornerRadius = 18
+        glass.contentView = host
+        return glass
     }
 
     func close() {
