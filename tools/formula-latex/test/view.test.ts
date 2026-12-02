@@ -144,13 +144,13 @@ describe("the LaTeX preview view", () => {
     expect(h.sent.filter((m) => m.type === "image")).toHaveLength(1);
   });
 
-  it("switches layout with the panel width and closes on Escape", () => {
-    vi.stubGlobal("innerWidth", 800);
+  it("keeps the preview above the source however wide the panel is, and closes on Escape", () => {
+    vi.stubGlobal("innerWidth", 900);
     const h = mount(startLatexPreviewView);
-    expect(root.querySelector<HTMLElement>(".tb-latex-view")?.dataset.layout).toBe("wide");
-    vi.stubGlobal("innerWidth", 400);
     window.dispatchEvent(new Event("resize"));
-    expect(root.querySelector<HTMLElement>(".tb-latex-view")?.dataset.layout).toBe("stacked");
+    const panes = [...root.querySelector(".tb-latex-panes")!.children].map((pane) => pane.className);
+    expect(panes).toEqual([expect.stringContaining("tb-latex-result"), expect.stringContaining("tb-latex-source")]);
+    expect(root.querySelector<HTMLElement>(".tb-latex-view")?.dataset.layout).toBeUndefined();
     vi.unstubAllGlobals();
     h.push(snapshot({ props: { latex: "x" } }));
     key("Escape");

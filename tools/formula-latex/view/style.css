@@ -5,14 +5,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.tb-latex-view[data-layout="wide"] .tb-latex-panes {
-  flex-direction: row;
-  align-items: stretch;
-}
-.tb-latex-view[data-layout="wide"] .tb-pane {
-  flex: 1 1 0;
-  min-width: 0;
-}
 
 .tb-latex-source {
   padding: 10px 13px 11px;
