@@ -32,6 +32,27 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
     return data as Data
 }
 
+/// Whether Vision's text recognition answers at all on this machine.
+///
+/// On GitHub's macOS runners it sometimes never returns: it waits inside the
+/// TextRecognition framework (for its models) and holds Vision's detector
+/// queue, so every later request waits too and `swift test` never ends. The
+/// tests that run real recognition ask this first and are skipped, with a
+/// reason, when one probe gets no answer within 30 seconds. The probe runs
+/// on a thread of its own, so a hang leaves the test threads free.
+enum VisionProbe {
+    static let answers: Bool = {
+        let done = DispatchSemaphore(value: 0)
+        Thread {
+            _ = try? TextRecognizer.recognize(renderText(["probe"]))
+            done.signal()
+        }.start()
+        return done.wait(timeout: .now() + 30) == .success
+    }()
+
+    static let skipReason: Comment = "Vision's text recognition did not answer within 30 seconds on this machine"
+}
+
 @Suite struct ScreenshotTests {
     @Test func cancelledPickerGivesNilAndLeavesNothingBehind() throws {
         var directory: URL?
@@ -84,7 +105,8 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
         String(text.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).lowercased()
     }
 
-    @Test func recognisesChineseAndEnglishLinesInOrder() throws {
+    @Test(.enabled(if: VisionProbe.answers, VisionProbe.skipReason))
+    func recognisesChineseAndEnglishLinesInOrder() throws {
         let expected = ["Hello World 2026", "今天天气很好", "The quick brown fox"]
         let result = try TextRecognizer.recognize(renderText(expected))
         #expect(result.lines.map { squeeze($0.text) } == expected.map(squeeze))
@@ -103,13 +125,15 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
         #expect(try #require(tops.first) < 0.34)
     }
 
-    @Test func blankImageGivesNoLines() throws {
+    @Test(.enabled(if: VisionProbe.answers, VisionProbe.skipReason))
+    func blankImageGivesNoLines() throws {
         let result = try TextRecognizer.recognize(renderText([]))
         #expect(result.lines.isEmpty)
         #expect(result.text == "")
     }
 
-    @Test func dataThatIsNotAnImageFails() {
+    @Test(.enabled(if: VisionProbe.answers, VisionProbe.skipReason))
+    func dataThatIsNotAnImageFails() {
         #expect(throws: OcrError.self) { try TextRecognizer.recognize(Data("nope".utf8)) }
     }
 
