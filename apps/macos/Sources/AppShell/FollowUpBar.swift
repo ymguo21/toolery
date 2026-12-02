@@ -186,6 +186,8 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     private var shownButton: FollowUpInput.Button?
     private(set) var isFieldEnabled = false
     private var fontSize: CGFloat = 13
+    /// The height last passed to `onHeightChange`.
+    private var reportedHeight = PanelGeometry.followUpBarHeight
 
     private static let margin: CGFloat = 10
     private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
@@ -390,8 +392,12 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     private func textChanged() {
         updateButton()
         textView.needsDisplay = true
+        // Compared with the last height asked for, not the frame: the panel may give less (at most half its height).
         let height = wantedHeight
-        if abs(height - bounds.height) > 0.5 { onHeightChange(height) }
+        if abs(height - reportedHeight) > 0.5 {
+            reportedHeight = height
+            onHeightChange(height)
+        }
         needsLayout = true
     }
 
