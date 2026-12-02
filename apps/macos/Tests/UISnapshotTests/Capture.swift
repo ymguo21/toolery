@@ -21,10 +21,25 @@ enum Snapshot {
             throw XCTSkip("the UI snapshots need Screen Recording for the app that runs the tests")
         }
         _ = NSApplication.shared
+        // While the screen is locked, windows cannot become active: they are drawn inactive.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        print("Snapshot: screen locked: \((session?["CGSSessionScreenIsLocked"] as? Bool) ?? false)")
         let url = URL(fileURLWithPath: path, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
+
+    /// The interface languages to draw: TOOLERY_UI_SNAPSHOTS_LOCALES (comma-separated), else Chinese and English.
+    static var locales: [String] {
+        let value = ProcessInfo.processInfo.environment["TOOLERY_UI_SNAPSHOTS_LOCALES"] ?? ""
+        let listed = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return listed.isEmpty ? ["zh-Hans", "en"] : listed
+    }
+
+    static func isChinese(_ locale: String) -> Bool { locale.hasPrefix("zh") }
+
+    /// The language in file names: "zh" or "en".
+    static func code(_ locale: String) -> String { isChinese(locale) ? "zh" : "en" }
 
     /// The part of the main screen the snapshots use, in screen coordinates:
     /// the top left of its visible frame (below the menu bar, beside the Dock).

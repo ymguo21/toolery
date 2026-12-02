@@ -26,7 +26,6 @@ final class WindowSnapshots: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         scratch = ScratchDefaults()
         let settingsURL = directory.appendingPathComponent("settings.json")
-        try Data(Self.settings.utf8).write(to: settingsURL)
         let keys = MemoryKeyStore()
         keys.keys["ai-1a2b3c4d"] = "sk-snapshot"
         let host = try CoreHost.bundled(settings: { HostSettings() }, credentials: MemoryCredentialStore(), logger: RecordingLogger())
@@ -37,45 +36,52 @@ final class WindowSnapshots: XCTestCase {
         let previousPage = UserDefaults.standard.string(forKey: "mainWindowPage")
         defer { UserDefaults.standard.set(previousPage, forKey: "mainWindowPage") }
 
-        for dark in [false, true] {
-            let suffix = dark ? "dark" : "light"
-            NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            let backdrop = Snapshot.backdrop(dark: dark)
-            defer { backdrop.orderOut(nil) }
+        for locale in Snapshot.locales {
+            // The interface language comes from the settings file.
+            let settingsText = Self.settings.replacingOccurrences(of: #""locale": "zh-Hans""#, with: #""locale": "\#(locale)""#)
+            try Data(settingsText.utf8).write(to: settingsURL)
+            let prefix = Snapshot.code(locale)
 
-            // The page shown comes from the defaults when the window's state is made.
-            for page in MainPage.allCases {
-                UserDefaults.standard.set(page.rawValue, forKey: "mainWindowPage")
-                let controller = SettingsController(store: SettingsStore(url: settingsURL), keys: keys, defaults: scratch.defaults, hotkeys: SilentHotkeys())
-                controller.library = library
-                controller.model.reload()
-                let window = controller.makeWindow()
-                try show(window, name: "window-\(page.rawValue)-\(suffix)", backdrop: backdrop, into: folder, settle: 1.2)
+            for dark in [false, true] {
+                let suffix = dark ? "dark" : "light"
+                NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                let backdrop = Snapshot.backdrop(dark: dark)
+                defer { backdrop.orderOut(nil) }
+
+                // The page shown comes from the defaults when the window's state is made.
+                for page in MainPage.allCases {
+                    UserDefaults.standard.set(page.rawValue, forKey: "mainWindowPage")
+                    let controller = SettingsController(store: SettingsStore(url: settingsURL), keys: keys, defaults: scratch.defaults, hotkeys: SilentHotkeys())
+                    controller.library = library
+                    controller.model.reload()
+                    let window = controller.makeWindow()
+                    try show(window, name: "window-\(prefix)-\(page.rawValue)-\(suffix)", backdrop: backdrop, into: folder, settle: 1.2)
+                }
+
+                let settings = SettingsController(store: SettingsStore(url: settingsURL), keys: keys, defaults: scratch.defaults, hotkeys: SilentHotkeys())
+                settings.library = library
+                settings.model.reload()
+                for step in SetupGuideModel.Step.allCases {
+                    let guide = SetupGuideModel(settings: settings.model, defaults: scratch.defaults)
+                    guide.step = step
+                    // Like the guide's window in SettingsController.
+                    let window = NSWindow(contentViewController: NSHostingController(rootView: SetupGuideView(model: guide)))
+                    window.styleMask = [.titled, .closable, .fullSizeContentView]
+                    window.titlebarAppearsTransparent = true
+                    window.titleVisibility = .hidden
+                    window.isReleasedWhenClosed = false
+                    try show(window, name: "guide-\(prefix)-\(step.rawValue)-\(step)-\(suffix)", backdrop: backdrop, into: folder, settle: 0.8)
+                }
+
+                // Like PermissionDragHelper.show.
+                let helper = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 76), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+                helper.backgroundColor = .clear
+                helper.isOpaque = false
+                helper.hasShadow = true
+                helper.isReleasedWhenClosed = false
+                helper.contentView = PermissionDragHelper.makeContent(hint: Strings(language: locale).guideDragHint)
+                try show(helper, name: "draghelper-\(prefix)-\(suffix)", backdrop: backdrop, into: folder, settle: 0.6)
             }
-
-            let settings = SettingsController(store: SettingsStore(url: settingsURL), keys: keys, defaults: scratch.defaults, hotkeys: SilentHotkeys())
-            settings.library = library
-            settings.model.reload()
-            for step in SetupGuideModel.Step.allCases {
-                let guide = SetupGuideModel(settings: settings.model, defaults: scratch.defaults)
-                guide.step = step
-                // Like the guide's window in SettingsController.
-                let window = NSWindow(contentViewController: NSHostingController(rootView: SetupGuideView(model: guide)))
-                window.styleMask = [.titled, .closable, .fullSizeContentView]
-                window.titlebarAppearsTransparent = true
-                window.titleVisibility = .hidden
-                window.isReleasedWhenClosed = false
-                try show(window, name: "guide-\(step.rawValue)-\(step)-\(suffix)", backdrop: backdrop, into: folder, settle: 0.8)
-            }
-
-            // Like PermissionDragHelper.show.
-            let helper = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 76), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
-            helper.backgroundColor = .clear
-            helper.isOpaque = false
-            helper.hasShadow = true
-            helper.isReleasedWhenClosed = false
-            helper.contentView = PermissionDragHelper.makeContent(hint: Strings(language: "zh-Hans").guideDragHint)
-            try show(helper, name: "draghelper-\(suffix)", backdrop: backdrop, into: folder, settle: 0.6)
         }
     }
 
