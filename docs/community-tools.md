@@ -2,7 +2,7 @@
 
 Tools written by people outside the project. Each lives in its author's own repository; the project does not review, build or host them. Read [SECURITY.md](../SECURITY.md) for what installing a tool means, and check the actions a tool declares before you install it.
 
-To install one, download its installable folder (the repository itself for tools that need no build, otherwise the built folder the author publishes) and choose it with **Install Tool…** (the **+** under the tool list) on the Tools page of Toolery's main window. The app refuses a folder that lacks a file the manifest names, such as an unbuilt source folder.
+To install one, download its installable folder (the repository itself for tools that need no build, otherwise the built folder the author publishes) and choose it with **Install Tool…** (the **+** in the toolbar) on the Tools page of Toolery's main window. The app refuses a folder that lacks a file the manifest names, such as an unbuilt source folder.
 
 ## Adding your tool
 

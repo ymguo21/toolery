@@ -7,7 +7,7 @@
 **为 Mac 打造你自己的 AI 工具，再分享给所有人。**
 
 Toolery 是一个开放的 macOS AI 小工具平台。<br>
-每个工具都是一条流水线：**输入 → AI → 渲染好的结果**。它装在一个文件夹里，任何人都能写、能装、能分享。
+每个工具都跑同一条流水线：**输入 → AI → 结果 → 追问**。它装在一个文件夹里，任何人都能写、能装、能分享。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)](#下载使用)
@@ -17,7 +17,12 @@ Toolery 是一个开放的 macOS AI 小工具平台。<br>
 
 </div>
 
-<p align="center"><img src="docs/images/how-it-works.jpg" width="860" alt="每个 Toolery 工具都是一条流水线：来自 Mac 的输入、你自己的 AI、出现在鼠标旁的渲染结果。工具就是文件夹，由大家编写和分享。"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+    <img src="docs/images/how-it-works-light.svg" width="100%" alt="Toolery 核心让每个工具都走同一条流水线：输入（文字或截图）、AI（你自己的服务商）、结果（显示在面板里）、追问（提问、修改、撤销），追问又回到结果。核心四周是社区的工具：示例工具翻译、英语语法检查、公式转 LaTeX，以及你自己的工具，每个都是一个带 tool.json 的文件夹。">
+  </picture>
+</p>
 
 每个人手头都有几件总要粘进聊天框的小事：总结一下、润色一下、解释这个报错、把表格转成 Markdown、把参考文献转成 BibTeX……它们都值得变成一个工具，在 Mac 的任何应用里，一个快捷键就能调出来。
 
@@ -25,18 +30,51 @@ Toolery 不去猜你需要哪些工具。它给你一套造工具的机器，让
 
 ## 每个工具都是一条流水线
 
-```
-   输入              →             AI              →            渲染好的结果
-选中的文字、               你自己的服务商，                 Markdown、公式、代码、
-截图、                     由用户给每个工具                 修订模式的逐条审阅，
-或手动输入的文字           单独指定                         或你自己设计的界面
-```
+| 输入 | AI | 结果 | 追问 |
+|---|---|---|---|
+| 任何应用里选中的文字、手动输入的文字，或框选的截图 | 你自己的服务商，每个工具单独指定 | 显示在鼠标旁的面板里 | 就结果提问，或提出修改 |
 
 - **输入。** 任何应用里选中的文字、在面板里输入的文字，或者框选的一块截图。文字工具天然支持截图：Toolery 会先做 OCR，也可以把图片一并交给模型。
 - **AI。** 任何兼容 OpenAI 接口的服务、Anthropic 或 Gemini，也可以通过 Ollama 用本地模型。每个工具用哪个服务商、哪个模型，由用户决定。工具永远接触不到 API Key。
-- **渲染好的结果。** 结果实时流式显示在鼠标旁弹出的面板里，可以是带公式和代码的 Markdown、修订模式的逐条审阅，也可以是你自己写的 HTML 界面。点一下就能复制，或者直接替换掉选中的原文。
+- **结果。** 实时流式显示在鼠标旁弹出的面板里，可以是带公式和代码的 Markdown、修订模式的逐条审阅，也可以是你自己写的 HTML 界面。点一下就能复制，或者直接替换掉选中的原文。
+- **追问。** 在结果下方直接提问（“为什么改这个词？”），或提出修改（“更口语一些”）。修改会生成新版本的结果，并标出改动的地方，可以撤销。
 
-流水线里的其他部分都由 Toolery 负责：快捷键、读取选区、截图、面板、流式输出、各家服务商的适配，以及沙盒隔离。你只需要带来想法。
+流水线里的其他部分都由 Toolery 负责：快捷键、读取选区、截图、面板、流式输出、追问对话、各家服务商的适配，以及沙盒隔离。你只需要带来想法。
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/zh/list-dark.webp">
+        <img src="docs/images/screenshots/zh/list-light.webp" width="100%" alt="选中文字旁的 Toolery 面板，列出公式转 LaTeX、英语语法检查、翻译和总结，各自带有快捷键">
+      </picture>
+      <br><sub>一个快捷键，在鼠标旁打开你的所有工具。</sub>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/zh/translate-dark.webp">
+        <img src="docs/images/screenshots/zh/translate-light.webp" width="100%" alt="翻译：一句中文译成英文，追问“更口语一些”后改写，改动的词被标出">
+      </picture>
+      <br><sub>翻译后说一句“更口语一些”：改动的地方会标出来，一键就能撤销。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/zh/grammar-dark.webp">
+        <img src="docs/images/screenshots/zh/grammar-light.webp" width="100%" alt="英语语法检查：原文里标出四处编号的修改，下方逐条接受、拒绝或解释">
+      </picture>
+      <br><sub>英语语法检查：像修订模式一样，逐条接受或拒绝。</sub>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/zh/formula-dark.webp">
+        <img src="docs/images/screenshots/zh/formula-light.webp" width="100%" alt="公式转 LaTeX：渲染好的积分公式在上，可编辑的 LaTeX 源码在下，追问“上限改成 b”后已更新">
+      </picture>
+      <br><sub>公式转 LaTeX：实时预览，追问一句就能改。</sub>
+    </td>
+  </tr>
+</table>
 
 ## 一个工具就是一个文件夹
 
@@ -69,9 +107,17 @@ summarize/
     }
   ],
   "view": { "use": "core/markdown", "with": { "text": "$steps.answer.text" } },
-  "actions": ["copy", "close"]
+  "actions": ["copy", "close"],
+  "followUp": { "step": "answer" }
 }
 ```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/zh/markdown-dark.webp">
+  <img align="right" width="380" src="docs/images/screenshots/zh/markdown-light.webp" alt="只由两份提示词组成的工具：Markdown 回答里有列表、代码块和公式，下方是一次追问和它的回答">
+</picture>
+
+这就是一个完整的工具。它得到的就是右边这个面板：回答按 Markdown 渲染，代码和公式都能显示；下方是追问对话，因为 `followUp` 会把用户在那里输入的内容交回给 `answer` 这一步。
 
 需要更多能力时，同一个文件夹可以继续扩展：
 
@@ -79,10 +125,11 @@ summarize/
 |---|---|---|
 | **参数** | 用户在设置里或面板工具栏上直接调整的选项 | 翻译的目标语言 |
 | **图片** | 把截图直接交给视觉模型 | 公式转 LaTeX |
-| **追问** | 结果出来后在下方提问或提出修改，不必离开面板；修改可以撤销 | 三个工具都有：问翻译某个词什么意思，或说“更自然一点”；问英语语法检查为什么改这个词，或说“这里用 whereas”；问公式转 LaTeX 某个符号，或说“在等号处对齐” |
 | **自己的步骤** | 在调用 AI 之前、之间或之后运行的 TypeScript / JavaScript | 翻译的提示词选择 |
-| **事件** | 从界面里触发后续的 AI 调用 | 英语语法检查的“解释” |
+| **事件** | 由界面发起的 AI 调用，例如按需给出解释 | 英语语法检查的“解释” |
 | **自己的界面** | 任意 HTML 页面，显示在面板里 | 翻译、公式转 LaTeX |
+
+<br clear="right">
 
 ## 五分钟写一个工具
 
@@ -97,9 +144,21 @@ npm run dev
 
 打开 <http://127.0.0.1:5317/>，在页面上选中一段文字，点 **Summarize**。开发宿主运行的是和应用相同的核心，每个流水线步骤、每一次 AI 请求和日志都看得见。没配置 Key 时，会由一个假的 AI 来回答，所以可以立刻开始调试。
 
-调好之后，打开 Toolery 主窗口，点工具列表下方的 **+**，选这个文件夹。它就有了自己的快捷键，在所有应用里都能用。
+调好之后，打开 Toolery 主窗口，点工具栏上的 **+**（**安装工具…**），选这个文件夹。它就有了自己的快捷键，在所有应用里都能用。
 
 → [Creating tools](docs/creating-tools.md)（英文）会一级一级带你从一份提示词做到自定义界面。
+
+### 让编程 Agent 来写
+
+仓库里写好了给编程 Agent 的说明，告诉它怎样正确地写一个工具：要守的规则（只改工具自己的文件夹、优先用核心提供的步骤和界面、不联网）、开发流程，以及每个细节在哪份文档里。把对应的说明复制到 `my-tools/`（Git 会忽略这个文件夹），然后在那里启动 Agent：
+
+```sh
+mkdir -p my-tools
+cp docs/AGENTS.md my-tools/    # Codex、Cursor 等 Agent
+cp docs/CLAUDE.md my-tools/    # Claude Code
+```
+
+然后描述你想要的工具，比如“一个把表格截图转成 Markdown 的工具”。
 
 ## 分享出去
 
@@ -134,7 +193,7 @@ Toolery 自带三个工具。它们没有任何特权：加载方式和你的工
 
 ## 为 Mac 而生
 
-- **原生菜单栏应用**，用 Swift 编写，支持搭载 Apple 芯片、运行 macOS 26 及以上的 Mac。
+- **原生菜单栏应用**，用 Swift 编写，支持搭载 Apple 芯片、运行 macOS 26 及以上的 Mac，界面全面采用 Liquid Glass。
 - **在任何应用里都能用**：Safari、邮件、备忘录、预览、你的编辑器……只要能选中文字就行。选不中的就截图，OCR 在本机完成。
 - **鼠标旁的面板**，配原生工具栏，按 Esc 关闭。
 - **你的 AI、你的账单、你的数据。** 不用注册账号，没有订阅，中间也没有 Toolery 的服务器。请求直接从你的 Mac 发到你的服务商。
@@ -147,7 +206,7 @@ Toolery 自带三个工具。它们没有任何特权：加载方式和你的工
 
 预编译版本使用**临时签名（ad-hoc）**，未经过 Apple 公证，第一次打开时会被 macOS 拦下。打开“**系统设置 → 隐私与安全性**”，找到 Toolery 被阻止的提示，点“**仍要打开**”即可。（也可以在终端里执行一次 `xattr -cr /Applications/Toolery.app`。）
 
-首次启动时会出现设置向导，带你完成剩下的步骤：如果还不在“应用程序”文件夹里就先移过去；授予**辅助功能**权限（必需，用来读取选中的文字并写回结果）和**屏幕录制**权限（可选，用来截图；较新的系统里叫“录屏与系统录音”）；连接一个 AI Provider；设一个打开面板的快捷键。之后可以在“设置 → 通用”里再次打开向导。
+首次启动时会出现设置向导，带你完成剩下的步骤：如果还不在“应用程序”文件夹里就先移过去；授予**辅助功能**权限（必需，用来读取选中的文字并写回结果）和**屏幕录制**权限（可选，用来截图；较新的系统里叫“录屏与系统录音”）；连接一个 AI Provider；设一个打开面板的快捷键。之后可以在“设置 → 通用”里再次打开向导，也可以在“设置 → 系统权限”里补上授权。
 
 所有快捷键见 [Keyboard shortcuts](docs/shortcuts.md)。
 
@@ -169,19 +228,21 @@ open build/Toolery.app
 
 ## 项目结构
 
+核心和应用由项目维护，工具由大家来写、来分享。核心是模块化的，工具只通过工具格式和界面库与它打交道，所以写工具从来不需要改核心。
+
 | 路径 | 内容 |
 |---|---|
 | `packages/` | 核心：各方之间的约定（`protocol`）、流水线运行器（`runtime`）、AI 服务商适配（`gateway`）、核心步骤（`steps-text`、`steps-diff`）、界面用的库和核心视图（`view-bridge`、`view-kit`）、应用实际运行的脚本（`core`），以及命令行工具 `toolery`（`cli`）。 |
 | `tools/` | 三个自带的示例工具。 |
 | `apps/macos/` | macOS 应用（Swift）。 |
 | `apps/dev-host/` | 开发宿主：在 Node 里运行同一套核心，用浏览器页面代替应用。 |
-| `docs/` | 文档。 |
+| `docs/` | 文档，以及给编程 Agent 的说明。 |
 
-[Architecture](docs/architecture.md) 完整走了一遍从按下快捷键到显示结果的过程。
+[Architecture](docs/architecture.md) 完整走了一遍从按下快捷键到显示结果、再到追问的过程。
 
 ## 状态
 
-Toolery 还很年轻，正是参与塑造它的好时候。工具格式目前是 API 版本 0，在 1.0 之前可能会有不兼容的修改，到时工具需要跟着更新。应用目前只支持 macOS。
+Toolery 还很年轻，正是参与塑造它的好时候。工具格式目前是 API 版本 0，在 1.0 之前可能会有不兼容的修改，到时工具需要跟着更新。应用支持搭载 Apple 芯片、运行 macOS 26 及以上的 Mac。每个版本的变化见 [Changes](CHANGELOG.md)。
 
 欢迎贡献新工具、反馈、报告 bug 和提交 Pull Request，参见 [Contributing](CONTRIBUTING.md)。
 
@@ -192,6 +253,7 @@ Toolery 还很年轻，正是参与塑造它的好时候。工具格式目前是
 - [Creating tools](docs/creating-tools.md)：写工具的指南
 - [Tool reference](docs/tool-reference.md)：清单字段、引用、核心步骤和视图、步骤接口
 - [Views](docs/views.md)：给工具写自己的界面
+- [给编程 Agent 的说明](docs/AGENTS.md)（[Claude Code 版](docs/CLAUDE.md)）：Agent 怎样正确地写一个工具
 - [Community tools](docs/community-tools.md)：其他作者写的工具，以及怎样把你的工具加进列表
 - [Architecture](docs/architecture.md)：核心和应用是怎么组织起来的
 - [Keyboard shortcuts](docs/shortcuts.md)：应用里的所有快捷键

@@ -1,0 +1,37 @@
+# Changes
+
+## 0.2.0
+
+Toolery now needs **macOS 26 or later on Apple silicon** (0.1.0 ran on macOS 13 and on Intel Macs).
+
+### Follow-up, part of every tool's pipeline
+
+- Below a finished result, ask about it or ask for a change. The model decides which it is: a question is answered in a conversation under the result; a change gives a new version of the result, with what changed marked against the version before. Undo goes back up to five versions, also with its own shortcut (⌥⌘Z, recordable).
+- The follow-up field is native and grows from one line to five, like Messages: ↩ sends, ⇧↩ or ⌥↩ starts a new line.
+- A tool turns it on with `"followUp": { "step": "<its AI step>" }`; `toolery new` writes it, `core/llm` handles it, and a step of its own can take follow-ups too. All three bundled tools have it.
+
+### Tools
+
+- Grammar review became **English grammar**: it fixes English for non-native writers and turns anything in another language into English, with explanations in the user's language. The id stays `grammar-review`, so hotkeys and settings carry over.
+- English grammar opens one change at a time and numbers them; E explains the current change; Reject all is gone.
+- Formula → LaTeX keeps the preview above the source at any width, and copies in a default form chosen in its settings.
+- Translate follows the translation as it streams in, and says so when a screenshot's image is translated because no text was recognised.
+
+### The app
+
+- Liquid Glass throughout: the panel, its toolbar and follow-up field, the main window and the setup guide.
+- A setup guide on first launch: moving the app to Applications, Accessibility and Screen Recording with a helper to drag Toolery into System Settings, an AI provider, the panel's hotkey. Settings → Permissions asks for access the same way.
+- The same keys in every tool (⌘C copy, ⌘↩ replace, ⌘R again, Esc close); see [Keyboard shortcuts](docs/shortcuts.md). The menu bar menu lists the tools with their hotkeys.
+- Settings for the result's text size and for marking what a follow-up changed; Open at login.
+- Input methods (Chinese pinyin and others) work in the panel's text fields.
+- Releases come as a disk image to drag into Applications, and a zip.
+
+### For tool authors and contributors
+
+- [docs/AGENTS.md](docs/AGENTS.md) and [docs/CLAUDE.md](docs/CLAUDE.md): a guide for coding agents that build tools.
+- Views are built for Safari 26 (the web view of macOS 26); the main result sits on the panel in `.tb-card-open`. Text boxes in views grow with their text.
+- `UISnapshotTests` draws the app's interface to PNG files for design reviews, with Liquid Glass as on screen.
+
+## 0.1.0 (2026-12-01)
+
+The first release: the core and its tool format (api version 0), the macOS app, the development host, and three bundled tools (Translate, Grammar review, Formula → LaTeX).

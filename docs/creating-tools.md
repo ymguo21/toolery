@@ -21,7 +21,7 @@ npm install
 npm run build:views
 ```
 
-`build:views` builds the two core views; the development host needs them. To install your tool in the app you also need Toolery itself, built from source as described in the [README](../README.md#build-and-run-from-source).
+`build:views` builds the two core views; the development host needs them. To install your tool in the app you also need Toolery itself, built from source as described in the [README](../README.md#build-from-source). Working with a coding agent? Give it [the guide for coding agents](AGENTS.md) first.
 
 Run every command in this guide from the repository folder. `npm run toolery -- <command>` runs the `toolery` command line tool, and paths you give it are relative to the repository folder. The guide keeps the tool in `my-tools/`, the folder where the development host looks for your tools. Git ignores `my-tools/`, so the tool folder can become a repository of its own when you share it.
 
@@ -165,9 +165,9 @@ Open **Settings**. Under AI providers, enter a JSON list, for example:
 
 ### Install it in the app
 
-In Toolery, open the main window (**Settings…** in the menu bar item's menu) and go to the Tools page. Click **+** under the tool list (**Install Tool…**) and choose the folder `my-tools/summarize`. The app checks the folder and asks **Install “Summarize”?**, listing the version, the description, what the tool works on and what it may do (its actions); click **Install**, and it copies the folder into `~/Library/Application Support/Toolery/Tools/summarize/`. The tool appears in the list, in the panel and among the hotkeys at once. On the same page you can check that it is enabled, give it a hotkey, and choose which AI provider it uses (without a choice it uses the first one).
+In Toolery, open the main window (**Settings…** in the menu bar item's menu) and go to the Tools page. Click **+** in the window's toolbar (**Install Tool…**) and choose the folder `my-tools/summarize`. The app checks the folder and asks **Install “Summarize”?**, listing the version, the description, what the tool works on and what it may do (its actions); click **Install**, and it copies the folder into `~/Library/Application Support/Toolery/Tools/summarize/`. The tool appears in the list, in the panel and among the hotkeys at once. On the same page you can check that it is enabled, give it a hotkey, and choose which AI provider it uses (without a choice it uses the first one).
 
-Installing copies the folder. After you change the tool, select it on the Tools page, click **−** to remove it (this deletes the installed copy, not your folder) and install it again. **Show in Finder** on the tool's page opens the installed copy.
+Installing copies the folder. After you change the tool, select it on the Tools page, click **Remove** next to **Show in Finder** (this deletes the installed copy, not your folder) and install it again. **Show in Finder** on the tool's page opens the installed copy.
 
 ## 2. Parameters
 
@@ -623,7 +623,7 @@ To share a tool:
 2. If it needs a build, also publish the built folder, for example as a zip attached to a release, so people can install it without Node.
 3. Before each release: `npm run toolery -- check` and `npm run toolery -- build` without problems, try it in the development host and in the app, list only the actions the view uses, and raise `version`.
 
-To install a shared tool, a user downloads the installable folder (unzipping it if needed) and chooses it with **Install Tool…** (the **+** under the tool list) on the Tools page. Installing a tool means trusting its author; [SECURITY.md](../SECURITY.md) says what a tool can and cannot do.
+To install a shared tool, a user downloads the installable folder (unzipping it if needed) and chooses it with **Install Tool…** (the **+** in the toolbar) on the Tools page. Installing a tool means trusting its author; [SECURITY.md](../SECURITY.md) says what a tool can and cannot do.
 
 Two tools cannot share an id. A tool with the id of a bundled tool, or of a tool already installed, is not loaded. To change a bundled tool, copy its folder from `tools/`, give it a new `id`, and install the copy.
 

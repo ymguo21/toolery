@@ -1,6 +1,6 @@
 # formula-latex
 
-Turns a screenshot of a formula into LaTeX source, shown next to a live preview. LaTeX that is selected or typed is rendered as it is, without an AI call. Below the result you can ask about the formula, or ask for any change to it: fix a misread symbol ("the subscript is n, not m"), or change it ("align at the equals signs", "use \frac", "rename x to t"), for a screenshot as for LaTeX you gave; changes can be undone.
+Turns a screenshot of a formula into LaTeX source, shown below a live preview. LaTeX that is selected or typed is rendered as it is, without an AI call. Below the result you can ask about the formula, or ask for any change to it: fix a misread symbol ("the subscript is n, not m"), or change it ("align at the equals signs", "use \frac", "rename x to t"), for a screenshot as for LaTeX you gave; changes can be undone.
 
 As an example it shows: a tool that accepts both images and text, `panel: "screenshot"`, a step that calls the AI itself and streams its answer, a step that cleans up a model's reply, a step of its own that takes follow-ups with `answerFollowUp`, and a view of its own that renders math without Markdown.
 
