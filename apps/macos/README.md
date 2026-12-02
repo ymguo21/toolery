@@ -74,16 +74,17 @@ captured with ScreenCaptureKit, so Liquid Glass looks as it does in use. Only th
 backdrop and the windows under test are captured.
 
 ```sh
-TOOLERY_UI_SNAPSHOTS=/tmp/toolery-snapshots swift test --filter UISnapshotTests
+TOOLERY_UI_SNAPSHOTS=/tmp/toolery-snapshots caffeinate -du swift test --filter UISnapshotTests
 ```
 
 - It is skipped without `TOOLERY_UI_SNAPSHOTS`, and when the app that runs it (your
   terminal) may not record the screen: allow it under System Settings → Privacy &
   Security → Screen & System Audio Recording.
 - `TOOLERY_UI_SNAPSHOTS_LOCALES=en` draws one language (default: `zh-Hans,en`).
-- Its windows come to the front for about a minute; keep the Mac awake. The main window
-  and the setup guide are drawn inactive, because macOS does not let a test process
-  become the active app. The panel looks as in use.
+- Its windows come to the front for a few minutes. `caffeinate -du` keeps the display
+  on: once it sleeps or the screen locks, ScreenCaptureKit has nothing to capture. The
+  main window and the setup guide are drawn inactive, because macOS does not let a test
+  process become the active app. The panel looks as in use.
 - The result panels get recorded snapshots instead of running a tool:
   `Fixtures.swift` holds them, and `FixturesEnglish.swift` the same scenes in English.
 
