@@ -126,28 +126,41 @@ describe("FollowUpThread", () => {
     expect(answer.querySelector("strong")).toBeNull();
   });
 
-  it("scrolls a new message into view when it appears, not on every streamed part", () => {
-    const scrolled: Element[] = [];
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this);
+  it("follows the conversation to the bottom while an answer streams, until the user scrolls up", () => {
+    // A page taller than its window, as in a panel already at its full height.
+    const page = document.scrollingElement as HTMLElement;
+    let top = 0;
+    let height = 1000;
+    Object.defineProperty(page, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(page, "clientHeight", { configurable: true, get: () => 400 });
+    Object.defineProperty(page, "scrollTop", { configurable: true, get: () => top, set: (value: number) => (top = Math.min(value, height - 400)) });
+    const scroll = (to: number): void => {
+      top = to;
+      window.dispatchEvent(new Event("scroll"));
     };
     try {
       const { push } = mountThread();
       const turns = [{ kind: "answer" as const, instruction: "Q1", text: "A1" }];
       push(conversation({ turns }));
-      expect(scrolled).toHaveLength(0);
+      expect(top).toBe(0);
       push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: null } }));
-      expect(scrolled).toHaveLength(1);
-      expect(scrolled[0]?.querySelector(".tb-thread-question")?.textContent).toBe("Q2");
-      push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: "answer", text: "Par" } }));
+      expect(top).toBe(600);
+      // The answer streams in and the page grows: still at the bottom.
+      height = 1300;
       push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: "answer", text: "Partial" } }));
+      expect(top).toBe(900);
+      // The user scrolls up to read: the page stays where they put it.
+      scroll(200);
+      height = 1500;
+      push(conversation({ turns, pending: { instruction: "Q2", status: "running", kind: "answer", text: "Partial answer" } }));
+      expect(top).toBe(200);
+      // Back at the bottom, it follows again.
+      scroll(1100);
+      height = 1700;
       push(conversation({ turns: [...turns, { kind: "answer", instruction: "Q2", text: "Done" }] }));
-      expect(scrolled).toHaveLength(1);
-      push(conversation({ turns: [...turns, { kind: "answer", instruction: "Q2", text: "Done" }], pending: { instruction: "Q3", status: "running", kind: null } }));
-      expect(scrolled).toHaveLength(2);
+      expect(top).toBe(1300);
     } finally {
-      HTMLElement.prototype.scrollIntoView = original;
+      for (const name of ["scrollHeight", "clientHeight", "scrollTop"]) delete (page as unknown as Record<string, unknown>)[name];
     }
   });
 

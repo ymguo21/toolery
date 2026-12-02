@@ -59,6 +59,10 @@ public protocol CaptureService: AnyObject {
     /// Shows the system prompt for Screen Recording access (the system shows it once per process).
     func requestPermission()
 
+    /// Gets the first screenshot ready ahead of time, in the background, when
+    /// the permission is granted. Called once, a moment after launch.
+    func prepare()
+
     /// Lets the user pick a region of the screen with the system's own picker.
     /// PNG data, or `nil` when the user cancelled.
     func captureRegion(completion: @escaping (Result<Data?, ErrorInfo>) -> Void)
@@ -66,6 +70,10 @@ public protocol CaptureService: AnyObject {
     /// Recognises the text in an image. The value is an `OcrResult` of the
     /// protocol (`packages/protocol/src/core.ts`), ready for `PipelineInput.text(ocr:)`.
     func recognizeText(in image: Data, completion: @escaping (Result<JSONValue, ErrorInfo>) -> Void)
+}
+
+extension CaptureService {
+    public func prepare() {}
 }
 
 // MARK: - Tools and hotkeys

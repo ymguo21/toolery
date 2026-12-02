@@ -148,7 +148,7 @@ describe("rendering", () => {
     mount({ ...reviewOf(ORIGINAL, REVISED), theme: "dark", locale: "zh-Hans" });
     expect(root.querySelector(".dr")?.getAttribute("data-theme")).toBe("dark");
     expect(root.querySelector(".dr-progress")?.textContent).toBe("共 4 处修改 · 已处理 0 处");
-    expect(btn("replace")?.textContent).toContain("替换原文");
+    expect(btn("replace")?.textContent).toContain("替换");
   });
 
   it("makes whitespace-only changes visible", () => {

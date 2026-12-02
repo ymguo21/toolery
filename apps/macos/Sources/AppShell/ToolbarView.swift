@@ -53,9 +53,9 @@ final class ToolbarButton: NSButton {
         if imagePosition == .imageOnly {
             size.width = max(size.width + 12, 28)
         } else {
-            size.width += isPrimaryAction ? 20 : 16
+            size.width += isPrimaryAction ? 14 : 16
         }
-        size.height = 26
+        size.height = isPrimaryAction ? 24 : 26
         return size
     }
 
@@ -257,11 +257,12 @@ final class ToolbarView: NSView {
 
     private func makeButton(_ command: ToolbarCommand) -> ToolbarButton {
         let button = ToolbarButton()
-        let image = CommandIcons.image(for: command.icon, label: command.label)?.withSymbolConfiguration(Self.symbolConfig)
+        // The primary command is a compact accent button with its short label alone, as in a macOS toolbar.
+        let image = command.primary ? nil : CommandIcons.image(for: command.icon, label: command.label)?.withSymbolConfiguration(Self.symbolConfig)
         button.image = image
-        if image == nil || command.primary {
+        if image == nil {
             button.title = command.label
-            button.imagePosition = image == nil ? .noImage : .imageLeading
+            button.imagePosition = .noImage
         } else {
             button.title = ""
             button.imagePosition = .imageOnly
