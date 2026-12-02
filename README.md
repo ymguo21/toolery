@@ -143,13 +143,13 @@ You can copy any of them, give the copy a new `id`, and change it however you li
 
 Prebuilt universal builds are on [GitHub Releases](https://github.com/ymguo21/toolery/releases). Every push to `main` also uploads a build to [GitHub Actions](https://github.com/ymguo21/toolery/actions).
 
-The prebuilt app is **ad-hoc signed**, not notarized. After moving `Toolery.app` to `/Applications`, clear the quarantine attribute before the first launch:
+Open the disk image (`Toolery-<version>.dmg`) and drag **Toolery** into **Applications**.
 
-```sh
-xattr -cr /Applications/Toolery.app
-```
+The prebuilt app is **ad-hoc signed**, not notarized, so macOS blocks it the first time you open it. Open **System Settings → Privacy & Security**, find the note that Toolery was blocked and click **Open Anyway**. (Or, in Terminal, once: `xattr -cr /Applications/Toolery.app`.)
 
-On first launch, Toolery opens its main window so you can add an AI provider, turn tools on and set their hotkeys. It needs two permissions in System Settings → Privacy & Security: **Accessibility**, to read the selection and write results back, and **Screen Recording**, for screenshots.
+On first launch a setup guide walks you through the rest: moving the app to Applications if it is not there yet, the **Accessibility** permission (required: it reads the selection and writes results back), the **Screen Recording** permission (optional: for screenshots), connecting an AI provider and picking the panel's hotkey. You can open the guide again from Settings → General.
+
+[Keyboard shortcuts](docs/shortcuts.md) lists every key.
 
 ## Build from source
 
@@ -192,6 +192,7 @@ New tools, feedback, bug reports and pull requests are all welcome. See [Contrib
 - [Views](docs/views.md): writing a tool's own view
 - [Community tools](docs/community-tools.md): tools by other authors, and how to list yours
 - [Architecture](docs/architecture.md): how the core and the app fit together
+- [Keyboard shortcuts](docs/shortcuts.md): every key in the app
 - [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License

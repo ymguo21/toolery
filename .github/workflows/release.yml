@@ -51,13 +51,18 @@ jobs:
           TOOLERY_ARCHS: "arm64 x86_64"
         run: apps/macos/scripts/build-app.sh release
 
-      - name: Package zip and checksum
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Package disk image, zip and checksums
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p release-assets
+          DMG="release-assets/Toolery-${VERSION}.dmg"
           ZIP="release-assets/Toolery-${VERSION}-macos-universal.zip"
+          apps/macos/scripts/make-dmg.sh build/Toolery.app "../../$DMG"
           ditto -c -k --sequesterRsrc --keepParent apps/macos/build/Toolery.app "$ZIP"
+          (cd release-assets && shasum -a 256 "Toolery-${VERSION}.dmg" > "Toolery-${VERSION}.dmg.sha256")
           (cd release-assets && shasum -a 256 "Toolery-${VERSION}-macos-universal.zip" > "Toolery-${VERSION}-macos-universal.zip.sha256")
 
       - name: Publish GitHub Release
@@ -66,13 +71,12 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          ZIP="release-assets/Toolery-${VERSION}-macos-universal.zip"
-          SHA="release-assets/Toolery-${VERSION}-macos-universal.zip.sha256"
-          NOTES=$'### Installation (macOS 13+, Apple Silicon & Intel)\n\n1. Download and unzip `Toolery-'"${VERSION}"$'-macos-universal.zip`, then move `Toolery.app` to `/Applications`.\n2. This build is **ad-hoc signed** (not notarized with an Apple Developer ID). On first launch, clear the quarantine attribute so macOS lets it open:\n   ```sh\n   xattr -cr /Applications/Toolery.app\n   ```\n3. Grant **Accessibility** and **Screen Recording** in System Settings → Privacy & Security.'
+          ASSETS=(release-assets/*)
+          NOTES=$'### Install (macOS 13+, Apple Silicon & Intel)\n\n1. Open `Toolery-'"${VERSION}"$'.dmg` and drag **Toolery** into **Applications**.\n2. Open Toolery. This build is **ad-hoc signed** (not notarized with an Apple Developer ID), so macOS blocks it the first time: open **System Settings → Privacy & Security** and click **Open Anyway** next to the note about Toolery. Or run once:\n   ```sh\n   xattr -cr /Applications/Toolery.app\n   ```\n3. The setup guide then asks for **Accessibility** (required) and **Screen Recording** (optional, for screenshots), and helps you connect an AI provider.\n\nThe zip holds the same app for those who prefer it.'
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" "$SHA" --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" "$ZIP" "$SHA" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Toolery ${TAG}" \
               --notes "$NOTES" \
               --generate-notes
