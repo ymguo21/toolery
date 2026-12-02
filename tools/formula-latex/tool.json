@@ -19,6 +19,39 @@
     "text"
   ],
   "panel": "screenshot",
+  "params": {
+    "copyFormat": {
+      "type": "enum",
+      "label": {
+        "en": "Copy as",
+        "zh-Hans": "默认复制格式"
+      },
+      "default": "plain",
+      "options": [
+        {
+          "value": "plain",
+          "label": {
+            "en": "Plain LaTeX",
+            "zh-Hans": "纯源码"
+          }
+        },
+        {
+          "value": "inline",
+          "label": {
+            "en": "Inline formula $…$",
+            "zh-Hans": "行内公式 $…$"
+          }
+        },
+        {
+          "value": "display",
+          "label": {
+            "en": "Display formula $$…$$",
+            "zh-Hans": "独立公式 $$…$$"
+          }
+        }
+      ]
+    }
+  },
   "steps": [
     {
       "id": "recognize",
@@ -49,5 +82,12 @@
   "actions": [
     "copy",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "recognize",
+    "placeholder": {
+      "en": "Ask, or describe a change, e.g. “align at the equals signs”",
+      "zh-Hans": "提问，或说明要怎么改，例如“在等号处对齐”"
+    }
+  }
 }

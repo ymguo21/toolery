@@ -10,12 +10,12 @@ core (`packages/core`) runs inside it in JavaScriptCore; views run in WKWebView.
 |---|---|
 | `TooleryCore` (library) | Runs `core.js` in JavaScriptCore and implements the native side of the core's boundary: provider transport, credentials, tool folders and discovery, installing tools, images, settings. No AppKit. |
 | `toolery-run` (executable) | Runs one tool headless and prints the final pipeline state as JSON. |
-| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), and `ToolBadge`, the badge drawn for a tool. |
+| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), `DisplaySettings` (text size, revision marks; kept in `UserDefaults`), `KeyCombo` (the follow-up undo shortcut), and `ToolBadge`, the badge drawn for a tool. |
 | `SelectionKit` | Reads the selected text of other apps and writes back (Accessibility, the Copy menu item, ⌘C; AX write or paste). |
 | `CaptureKit` | Region screenshots (the system's `screencapture`) and OCR (Vision). |
 | `HostServices` | SelectionKit and CaptureKit behind the AppContracts protocols. |
-| `SettingsUI` | The main window (Tools, AI Provider, Settings), the tool list, global hotkeys, installing and removing tools. |
-| `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
+| `SettingsUI` | The main window (Tools, AI Provider, Settings), the setup guide (move to Applications, permissions, provider, hotkey), the tool list, global hotkeys and the follow-up undo shortcut, installing and removing tools, Open at login. |
+| `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView, and the follow-up bar below it for tools that have one), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
 | `TooleryApp` (executable) | Plugs the real services into the shell. |
 
 Tests: `TooleryCoreTests`, `SettingsUITests`, `AppShellTests` (XCTest);
@@ -32,6 +32,7 @@ swift build
 TOOLERY_TEST_TMP=/tmp/toolery-tests swift test
 ./scripts/build-app.sh                           # build/Toolery.app (debug; pass "release" for a release build)
 open build/Toolery.app
+./scripts/make-dmg.sh                            # build/Toolery.dmg: drag-to-Applications disk image (needs uv)
 ```
 
 - `bundle-resources.sh` writes the generated resources, which are not checked in.
@@ -113,6 +114,28 @@ A tool's badge in the panel, the panel's toolbar and the main window is `ToolBad
 Symbol and color, `wand.and.stars` on orange when the tool has no `icon`, and
 `wand.and.stars` for a symbol name the system does not have.
 
+## The follow-up bar
+
+A tool whose manifest has `followUp` (`ToolSummary.followUp`) gets an input bar at the
+bottom of its result panel, below the page (`FollowUpBar` in `Sources/AppShell`); other
+tools look as before. The user types a question or asks for a change; the tool decides
+which, per message. The field is disabled until a run of the panel has ended `done`
+(`followUpChanged` reports `available`), and shows the tool's placeholder or the app's
+("Ask, or describe a change…"). Return sends the trimmed text with `CoreHost.followUp`;
+the field is cleared when the core accepts it and keeps the text (the refusal is logged)
+when it does not. Nothing is sent while an input method is composing. The button at the
+right end sends, or stops the running message (`CoreHost.cancel`) while one runs. Left of
+it, an undo button (`arrow.uturn.backward`) shows while `undoable` is above 0 and calls
+`CoreHost.followUpUndo`; it is disabled while a message runs, and has no keyboard
+shortcut (⌘Z belongs to the text field and to the review's own undo). Tab moves the
+keyboard into the field when it is not in the page or another text field; Escape still
+closes the panel, and shortcuts without Command are ignored while typing in the field, as
+in any text field. The first follow-up of a panel pins it, as the pin button does, so that
+clicking into another app keeps the conversation; closing the panel unpins it as before.
+The page shows the result and the conversation: answers below it, and a new version (a
+revision, or an earlier one after undo) in place of the old. All three bundled tools have
+the bar.
+
 ## How the Swift side maps to the boundary
 
 The boundary between Swift and JavaScript is defined in `packages/core/src/native.ts`
@@ -128,12 +151,12 @@ reads; everything else stays `JSONValue`.
 | `readText` | `ToolFolders.readText` on a work queue |
 | `imageData` | `ImageStore` (ImageIO) on a work queue |
 | `performAction` | `ActionPerformer` (the shell's, on the main thread) |
-| `postToView`, `viewResized`, `viewCommandsChanged` | the session's `ViewChannel` |
+| `postToView`, `viewResized`, `viewCommandsChanged`, `followUpChanged` | the session's `ViewChannel` (`followUpChanged` as `FollowUpState`) |
 | `runEnded`, `reportError` | `CoreEventHandler`; `runHeadless` waits on `runEnded` |
 | `providerChecked` | the completion of `CoreHost.checkProvider` |
 | `evaluateScript` | `JSContext.current().evaluateScript`, so step errors carry `toolery-step://<folder>/<path>:<line>` |
 | `loadTools` | `CoreHost.loadTools`, `CoreHost.tryTools` (validate one more without keeping it); `ToolLibrary` drives both |
-| `start`, `cancel`, `close`, `rerun`, `command`, `viewMessage`, `setNativeToolbar`, `setAppearance`, `sessionState` | methods of the same names on `CoreHost` (`state(session:)` for `sessionState`) |
+| `start`, `cancel`, `close`, `rerun`, `command`, `followUp`, `followUpUndo`, `viewMessage`, `setNativeToolbar`, `setAppearance`, `sessionState` | methods of the same names on `CoreHost` (`state(session:)` for `sessionState`) |
 | `checkProvider` | `CoreHost.checkProvider(_:completion:)` |
 | `dispose` | `CoreHost.shutdown()` |
 

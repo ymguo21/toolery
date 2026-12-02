@@ -87,3 +87,52 @@ export function renderError(
     container.append(retry);
   }
 }
+
+/**
+ * Makes a textarea grow with its text, as text fields do in Mac apps (Messages,
+ * Notes): no resize grip, one line more for each line typed, up to the
+ * stylesheet's `max-height`, then it scrolls. Returns `fit`, to call after
+ * setting the value from code (typing calls it by itself).
+ */
+export function autoGrow(area: HTMLTextAreaElement): () => void {
+  area.classList.add("tb-autogrow");
+  let observer: MutationObserver | null = null;
+  let attached = false;
+  const detach = (): void => {
+    globalThis.removeEventListener?.("resize", fit);
+    observer?.disconnect();
+    observer = null;
+    attached = false;
+  };
+  const attach = (): void => {
+    if (attached) return;
+    attached = true;
+    // Another width wraps the text differently.
+    globalThis.addEventListener?.("resize", fit);
+    // Another text size (Settings) changes the line height without a resize.
+    const root = area.ownerDocument?.documentElement;
+    if (root && typeof MutationObserver !== "undefined") {
+      observer = new MutationObserver(fit);
+      observer.observe(root, { attributes: true, attributeFilter: ["data-text-size"] });
+    }
+  };
+  function fit(): void {
+    if (!area.isConnected) {
+      // A textarea that left the page (grammar review's edit box) stops listening.
+      if (attached) detach();
+      return;
+    }
+    attach();
+    // Measuring collapses the box for a moment: keep where a long text was scrolled to.
+    const scrollTop = area.scrollTop;
+    area.style.height = "auto";
+    const height = area.scrollHeight;
+    // No layout (a hidden page, a test DOM): leave the stylesheet's height.
+    if (height > 0) area.style.height = `${height}px`;
+    else area.style.removeProperty("height");
+    area.scrollTop = scrollTop;
+  }
+  area.addEventListener("input", fit);
+  attach();
+  return fit;
+}

@@ -148,13 +148,35 @@ function isActivatable(target: EventTarget | null): boolean {
 }
 
 /**
+ * The standard editing shortcuts (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A, with the same
+ * meaning in every Mac app), which a text field keeps for itself.
+ */
+export function isEditingShortcut(shortcut: CommandShortcut): boolean {
+  if (!shortcut.mod || shortcut.alt) return false;
+  const key = shortcut.key.toLowerCase();
+  if (key === "z") return true;
+  return !shortcut.shift && (key === "x" || key === "c" || key === "v" || key === "a");
+}
+
+/** Whether the page has selected text (outside a text field) that ⌘C should copy. */
+function hasTextSelection(target: EventTarget | null): boolean {
+  const doc = (target as Node | null)?.ownerDocument ?? (target as Document | null);
+  const selection = (doc && typeof (doc as Document).getSelection === "function" ? (doc as Document).getSelection() : null) ?? null;
+  return selection !== null && !selection.isCollapsed && selection.toString() !== "";
+}
+
+/**
  * Whether a shortcut may fire for this event target: in a text field only
- * shortcuts with ⌘/Ctrl, and Escape, fire; on a button, a link or a summary
- * a plain Enter or Space keeps its native meaning.
+ * shortcuts with ⌘/Ctrl, and Escape, fire, and not the standard editing
+ * ones; ⌘C leaves selected text to the system's copy; on a button, a link or
+ * a summary a plain Enter or Space keeps its native meaning.
  */
 function allowedFor(shortcut: CommandShortcut, target: EventTarget | null): boolean {
-  if (shortcut.mod) return true;
-  if (isEditable(target)) return shortcut.key === "Escape";
+  if (isEditable(target)) return shortcut.mod ? !isEditingShortcut(shortcut) : shortcut.key === "Escape";
+  if (shortcut.mod) {
+    const copy = !shortcut.shift && !shortcut.alt && shortcut.key.toLowerCase() === "c";
+    return !(copy && hasTextSelection(target));
+  }
   if (isActivatable(target) && !shortcut.alt && (shortcut.key === "Enter" || shortcut.key === " ")) return false;
   return true;
 }

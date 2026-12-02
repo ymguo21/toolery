@@ -63,6 +63,8 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
     private var appearanceObservation: NSKeyValueObservation?
     /// The interface language the menus and open views were made in.
     private var shownLanguage = ""
+    /// The display settings the core and the open panel were given.
+    private var shownDisplay = DisplaySettings()
 
     /// What this opening of the panel works on; nil while the panel is closed.
     private var invocation: Invocation?
@@ -146,6 +148,8 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         services.hotkeys.setTools(enabledTools.map(\.id))
 
         shownLanguage = language
+        shownDisplay = DisplaySettings.load()
+        core.setAppearance(textSize: shownDisplay.textSize, markRevisions: shownDisplay.markRevisions)
         installMainMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = BrandIcon.menuBarImage()
@@ -154,8 +158,10 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         item.menu = menu
         statusItem = item
 
-        // Nothing works without an AI provider: lead a new user straight to where it is set up.
-        if settings.current().ai.providers.isEmpty { showMainWindow() }
+        // A new user gets the setup guide (moving the app, permissions, an AI
+        // provider); nothing works without a provider, so without one the
+        // main window opens where it is set up.
+        if !services.tools.showSetupGuideIfNeeded(), settings.current().ai.providers.isEmpty { showMainWindow() }
     }
 
     /// Opens the main window (also when the app is opened again while it runs).
@@ -187,19 +193,19 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         let settingsItem = menu.addItem(withTitle: strings.settings, action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     @objc private func openPanelFromMenu() { if invocation == nil { invoke(tool: nil) } }
 
     @objc private func openSettings() { showMainWindow() }
 
-    /// The application menu, an Edit menu, so ⌘C, ⌘V, ⌘A and ⌘Z work in the
-    /// page and the fields, and a Window menu, so a full-screen main window
-    /// can be left with ⌃⌘F or the menu (AppKit renames the item to "Exit
-    /// Full Screen" while it is full screen) and ⌘M minimizes. The menu bar shows only while the main window is
-    /// open (the app is regular then); key equivalents go through it always.
-    /// No ⌘Q: it would also reach the panel, which sits over another app.
+    /// The application menu (Settings ⌘,, Quit ⌘Q) and an Edit menu, so ⌘C,
+    /// ⌘V, ⌘A and ⌘Z work in the page and the fields; what every Mac app has,
+    /// and nothing more (no Window menu). The menu bar shows only while the
+    /// main window is open (the app is regular then); key equivalents go
+    /// through it always. ⌘Q never quits from the panel: the panel sits over
+    /// another app, and the shell swallows it there (`handleKey`).
     private func installMainMenu() {
         let strings = self.strings
         let main = NSMenu()
@@ -207,7 +213,7 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         let appMenu = NSMenu(title: "Toolery")
         appMenu.addItem(withTitle: strings.settings, action: #selector(openSettings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
@@ -221,17 +227,7 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         edit.addItem(withTitle: strings.selectAll, action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
-        let windowItem = NSMenuItem()
-        let windowMenu = NSMenu(title: strings.window)
-        windowMenu.addItem(withTitle: strings.minimize, action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windowMenu.addItem(withTitle: strings.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        windowMenu.addItem(.separator())
-        windowMenu.addItem(withTitle: strings.fullScreen, action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
-            .keyEquivalentModifierMask = [.control, .command]
-        windowItem.submenu = windowMenu
-        main.addItem(windowItem)
         NSApp.mainMenu = main
-        NSApp.windowsMenu = windowMenu
     }
 
     // MARK: - Hotkeys
@@ -274,6 +270,12 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             shownLanguage = now
             installMainMenu()
             core.setAppearance(locale: now)
+        }
+        let display = DisplaySettings.load()
+        if display != shownDisplay {
+            shownDisplay = display
+            core.setAppearance(textSize: display.textSize, markRevisions: display.markRevisions)
+            result?.setTextScale(CGFloat(display.textScale))
         }
         if invocation != nil && result == nil { showList() }
     }
@@ -434,6 +436,7 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             session: session, tool: tool, core: core, schemeHandler: schemeHandler, networkBlock: networkBlock,
             locale: language,
             onPin: { [weak self] in self?.pinned = $0 })
+        controller.setTextScale(CGFloat(shownDisplay.textScale))
         controller.load(page)
         do {
             _ = try core.start(StartRequest(sessionId: session, toolId: tool.id, input: input, view: .init(nativeToolbar: true)), view: controller.channel)
@@ -495,11 +498,27 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
     private func handleKey(_ event: NSEvent) -> Bool {
         guard invocation != nil else { return false }
         let press = KeyPress(event)
+        // ⌘Q in the panel would quit Toolery while the user is in another app: nothing happens.
+        if PanelKeys.isQuit(press) { return true }
         if let result {
             let responder = panel.panel.firstResponder
+            // The follow-up undo has a shortcut of its own (⌥⌘Z unless changed in Settings), apart from ⌘Z.
+            // It works wherever the keyboard is in the panel, the page included.
+            if let undo = services.hotkeys.followUpUndo,
+               undo.matches(keyCode: event.keyCode, modifiers: event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue) {
+                _ = result.undoFollowUp()
+                return true
+            }
             if result.pageHasFocus(responder) { return false }
             let editor = responder as? NSTextView
             if editor?.hasMarkedText() == true { return false }
+            // Tab outside any text field (a field keeps its own key-view loop) goes to the follow-up field.
+            if press.key == "Tab" && !press.hasModifiers && editor == nil, let field = result.followUpFieldToFocus(responder) {
+                panel.panel.makeFirstResponder(field)
+                return true
+            }
+            // In the follow-up field, as in any text field, only shortcuts with Command (and Escape) count,
+            // and the editing ones (⌘Z ⌘C …) stay the field's.
             if let command = ShortcutRouter.command(for: press, in: result.commands, inTextInput: editor != nil) {
                 core.command(session: result.session, id: command.id)
                 return true
@@ -510,18 +529,20 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             }
             return false
         }
-        // In the input field: digits are typed, and nothing is taken from an input method that is composing.
+        // In the input field: nothing is taken from an input method that is composing.
         let editor = panel.panel.firstResponder as? NSTextView
         if editor?.hasMarkedText() == true { return false }
+        // ⌘1 … ⌘9 run the first nine tools, also while typing.
+        if let index = PanelKeys.toolIndex(press) {
+            chooseRow(index)
+            return true
+        }
         if press.command || press.control || press.option { return false }
         switch press.key {
         case "ArrowUp": moveSelection(-1)
         case "ArrowDown": moveSelection(1)
         case "Enter": chooseRow(list.selected)
         case "Escape": closePanel()
-        case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-            if editor != nil { return false }
-            chooseRow(Int(press.key)! - 1)
         default: return false
         }
         return true

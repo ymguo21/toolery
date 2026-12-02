@@ -413,7 +413,13 @@ final class ToolbarView: NSView {
     // MARK: - Actions
 
     @objc private func pinClicked() {
-        pinned.toggle()
+        setPinned(!pinned)
+    }
+
+    /// Pins or unpins as the pin button does, and shows it on the button.
+    func setPinned(_ value: Bool) {
+        guard value != pinned else { return }
+        pinned = value
         pinButton.image = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: pinned ? strings.unpin : strings.pin)?.withSymbolConfiguration(Self.symbolConfig)
         pinButton.isToggledActive = pinned
         pinButton.toolTip = pinned ? strings.unpin : strings.pin

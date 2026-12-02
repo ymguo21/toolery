@@ -47,6 +47,13 @@ describe("tool.json", () => {
     expect(clean.with).toEqual({ text: `$steps.${recognize.id}.text` });
   });
 
+  it("lets the user ask about the formula or change it, on recognize", () => {
+    expect(Object.keys(manifest.followUp ?? {}).sort()).toEqual(["placeholder", "step"]);
+    expect(manifest.followUp?.step).toBe("recognize");
+    const placeholder = manifest.followUp?.placeholder;
+    expect(typeof placeholder === "object" && Object.keys(placeholder).sort()).toEqual(["en", "zh-Hans"]);
+  });
+
   it("uses unique, well-formed step ids", () => {
     const ids = manifest.steps.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);

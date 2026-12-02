@@ -95,6 +95,10 @@ public protocol ToolSettings: AnyObject {
     /// Opens the main window (tools, AI providers, settings) and makes the
     /// app a regular one with a Dock icon until the window closes.
     func showMainWindow()
+    /// Opens the setup guide (moving the app to Applications, permissions,
+    /// an AI provider, the panel's hotkey) when the user has not finished it
+    /// yet. Returns whether it opened.
+    func showSetupGuideIfNeeded() -> Bool
 }
 
 /// Checks that an AI provider answers.
@@ -118,4 +122,8 @@ public protocol HotkeyCenter: AnyObject {
     func label(forTool toolId: String) -> String?
     /// How the panel's hotkey is shown, `nil` when it has none.
     var panelLabel: String? { get }
+    /// The shortcut that undoes the last follow-up revision while the panel
+    /// has the keyboard (⌥⌘Z unless the user recorded another), `nil` when
+    /// the user cleared it. Not a global hotkey: the shell matches it itself.
+    var followUpUndo: KeyCombo? { get }
 }

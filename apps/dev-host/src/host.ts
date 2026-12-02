@@ -20,6 +20,7 @@ import {
   type AiRequest,
   type AiUsage,
   type ErrorInfo,
+  type FollowUpState,
   type HostBridge,
   type HostTimers,
   type Json,
@@ -74,7 +75,9 @@ export type HostEvent =
   | { type: "error"; error: ErrorInfo; runId: string; toolId: string }
   | { type: "resize"; height: number; runId: string; toolId: string }
   /** A view declared its commands and parameter controls (already checked by the runtime). */
-  | { type: "toolbar"; toolbar: ViewToolbar; runId: string; toolId: string };
+  | { type: "toolbar"; toolbar: ViewToolbar; runId: string; toolId: string }
+  /** The follow-up state of a panel changed in a way its input field cares about. */
+  | { type: "follow-up"; followUp: FollowUpState; runId: string; toolId: string };
 
 export interface DevHostOptions {
   paths: DevPaths;
@@ -359,6 +362,13 @@ export class DevHost {
         const commands = toolbar.commands.map((c) => (c.enabled === false ? `${c.id} (disabled)` : c.id)).join(", ") || "(none)";
         this.log("info", `View of ${context.toolId} declared commands: ${commands}${toolbar.params.length ? `; params: ${toolbar.params.join(", ")}` : ""}`);
         this.emit({ type: "toolbar", toolbar, ...context });
+      },
+      followUpChanged: (followUp, context) => {
+        const pending = followUp.pending
+          ? `; "${followUp.pending.instruction}" ${followUp.pending.kind ?? "(kind not known yet)"} ${followUp.pending.status === "running" ? "running" : `failed (${followUp.pending.error?.code ?? "unknown"})`}`
+          : "";
+        this.log("info", `Follow-up of ${context.toolId}: ${followUp.available ? "available" : "not available"}, ${followUp.turns.length} turn(s), ${followUp.undoable} undoable${pending}`);
+        this.emit({ type: "follow-up", followUp, ...context });
       },
       reportError: (error, context) => {
         this.log("error", `Run ${context.runId} of ${context.toolId} failed without a view: ${error.message}`);

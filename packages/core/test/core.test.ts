@@ -144,6 +144,12 @@ describe("createCore", () => {
     api.viewMessage("w", JSON.stringify({ type: "ready" }));
     await settle();
     expect(lastSnapshot(rec, "w").theme).toBe("dark");
+    expect(lastSnapshot(rec, "w").textSize).toBeUndefined();
+    api.setAppearance(JSON.stringify({ textSize: "large", markRevisions: false }));
+    expect(lastSnapshot(rec, "w")).toMatchObject({ theme: "dark", textSize: "large", markRevisions: false });
+    api.setAppearance(JSON.stringify({ textSize: "huge", markRevisions: "yes" }));
+    expect(rec.logs.filter((l) => /ignoring (textSize|markRevisions)/.test(l.message))).toHaveLength(2);
+    expect(lastSnapshot(rec, "w")).toMatchObject({ textSize: "large", markRevisions: false });
     api.setAppearance("[]");
     expect(rec.logs.some((l) => l.level === "error" && l.message.includes("setAppearance needs an object"))).toBe(true);
   });

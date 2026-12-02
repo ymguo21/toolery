@@ -35,15 +35,48 @@ describe("the LaTeX preview view", () => {
     expect(root.querySelector(".tb-preview .katex-display")).not.toBeNull();
     expect(root.querySelector(".tb-preview [data-tb-style]")).toBeNull();
     // Copy buttons are in the source card, not the toolbar.
-    expect(cmd("copy-plain")).toBeNull();
+    expect(cmd("copy")).toBeNull();
     root.querySelector<HTMLButtonElement>(".tb-copy-latex")!.click();
     root.querySelector<HTMLButtonElement>(".tb-split-caret")!.click();
     root.querySelector<HTMLButtonElement>('[data-copy-form="inline"]')!.click();
     root.querySelector<HTMLButtonElement>(".tb-split-caret")!.click();
     root.querySelector<HTMLButtonElement>('[data-copy-form="display"]')!.click();
     expect(h.actions("copy").map((m) => m.payload.text)).toEqual(["\\frac{a}{b}", "$\\frac{a}{b}$", "$$\n\\frac{a}{b}\n$$"]);
+    // ⌘C copies the default form; the other forms have no keys.
+    key("c", { mod: true });
+    expect(h.actions("copy").at(-1)!.payload.text).toBe("\\frac{a}{b}");
     key("i", { mod: true, shift: true });
+    key("d", { mod: true, shift: true });
     expect(h.actions("copy")).toHaveLength(4);
+  });
+
+  it("copies in the form chosen in the tool's settings, and ticks it in the menu", () => {
+    const h = mount(startLatexPreviewView);
+    h.push(snapshot({ props: { latex: "x^2", image: null }, paramValues: { copyFormat: "inline" } }));
+    key("c", { mod: true });
+    root.querySelector<HTMLButtonElement>(".tb-copy-latex")!.click();
+    expect(h.actions("copy").map((m) => m.payload.text)).toEqual(["$x^2$", "$x^2$"]);
+    const ticked = [...root.querySelectorAll("[data-copy-form]")].filter((b) => b.querySelector(".tb-menu-key")?.textContent === "✓");
+    expect(ticked.map((b) => b.getAttribute("data-copy-form"))).toEqual(["inline"]);
+    h.push(snapshot({ props: { latex: "x^2", image: null }, paramValues: { copyFormat: "display" } }));
+    key("c", { mod: true });
+    expect(h.actions("copy").at(-1)!.payload.text).toBe("$$\nx^2\n$$");
+  });
+
+  it("marks what a follow-up revision changed in the source, until the user edits it", () => {
+    const h = mount(startLatexPreviewView);
+    const conversation = { placeholder: null, available: true, turns: [], pending: null, undoable: 0 };
+    h.push(snapshot({ runId: "run-1", props: { latex: "a + b = c" }, followUp: conversation }));
+    h.push(snapshot({ runId: "run-2", status: "running", props: { latex: null, draft: "" }, followUp: { ...conversation, pending: { instruction: "use d", status: "running", kind: "revision" } } }));
+    const revised = { ...conversation, turns: [{ kind: "revision" as const, instruction: "use d", note: null }], undoable: 1 };
+    h.push(snapshot({ runId: "run-2", props: { latex: "a + d = c" }, followUp: revised }));
+    const backdrop = root.querySelector<HTMLElement>(".tb-latex-backdrop")!;
+    expect([...backdrop.querySelectorAll("mark.tb-rev")].map((m) => m.textContent)).toEqual(["d"]);
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "a + d = e";
+    input.dispatchEvent(new Event("input"));
+    expect(backdrop.querySelector("mark")).toBeNull();
+    expect(backdrop.textContent).toBe("");
   });
 
   it("re-renders immediately on Enter and explains errors without blanking the preview", () => {
@@ -124,6 +157,52 @@ describe("the LaTeX preview view", () => {
     expect(h.actions("close")).toHaveLength(1);
   });
 
+  it("shows a revision's new version as a first run, also over a manual edit, and the old one again on undo", () => {
+    const h = mount(startLatexPreviewView);
+    const conversation = { placeholder: null, available: true, turns: [], pending: null, undoable: 0 };
+    const pending = { instruction: "the subscript is n", status: "running" as const, kind: "revision" as const };
+    h.push(snapshot({ props: { latex: "x_m", image: null, draft: "x_m" }, followUp: conversation }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "x_m + edited";
+    input.dispatchEvent(new Event("input"));
+
+    // The revision opens a new run at its first partial: the steps from recognize on run again.
+    h.push(snapshot({ runId: "run-2", status: "running", props: { latex: null, image: null, draft: "x_" }, followUp: { ...conversation, pending } }));
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe("x_");
+    // An unfinished draft leaves the previous version in the preview, dimmed, without an error.
+    expect(root.querySelector(".tb-preview")?.classList.contains("tb-stale")).toBe(true);
+    expect(root.querySelector<HTMLElement>(".tb-preview-error")?.hidden).toBe(true);
+    expect(root.querySelector(".tb-thread")?.textContent).toContain("Revising…");
+    const turns = [{ kind: "revision" as const, instruction: "the subscript is n", note: null }];
+    h.push(snapshot({ runId: "run-2", props: { latex: "x_n", image: null, draft: "x_n" }, followUp: { ...conversation, turns, undoable: 1 } }));
+    expect(input.value).toBe("x_n");
+    expect(input.readOnly).toBe(false);
+    expect(root.querySelector(".tb-preview .katex")).not.toBeNull();
+
+    // Undo, after another edit: the first version replaces the field.
+    input.value = "x_n edited again";
+    input.dispatchEvent(new Event("input"));
+    h.push(snapshot({ runId: "run-1", props: { latex: "x_m", image: null, draft: "x_m" }, followUp: { ...conversation, turns: [{ ...turns[0]!, undone: true }] } }));
+    expect(input.value).toBe("x_m");
+  });
+
+  it("keeps a manual edit while a question is answered, and across a rerun that starts over", () => {
+    const h = mount(startLatexPreviewView);
+    const conversation = { placeholder: null, available: true, turns: [], pending: null, undoable: 0 };
+    h.push(snapshot({ props: { latex: "x", image: null }, followUp: conversation }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
+    input.value = "y";
+    input.dispatchEvent(new Event("input"));
+    const turns = [{ kind: "answer" as const, instruction: "What is x?", text: "A variable, $x$." }];
+    h.push(snapshot({ props: { latex: "x", image: null }, followUp: { ...conversation, turns } }));
+    expect(input.value).toBe("y");
+    // Answers are plain text here: the view renders no Markdown.
+    expect(root.querySelector(".tb-thread-answer")?.textContent?.trim()).toBe("A variable, $x$.");
+    h.push(snapshot({ runId: "run-2", props: { latex: "z", image: null }, followUp: conversation }));
+    expect(input.value).toBe("y");
+  });
+
   it("extracts a rough draft from streaming output", () => {
     expect(draftLatex("$$x^2$$")).toBe("x^2");
     expect(draftLatex("```latex\n\\alpha\n```")).toBe("\\alpha");
@@ -139,21 +218,22 @@ describe("command declarations", () => {
   const find = (h: ReturnType<typeof harness>, id: string): Declared | undefined => declared(h).find((c) => c.id === id);
   const toolbar = (): HTMLElement => root.querySelector<HTMLElement>(".tb-commandbar")!;
 
-  it("keeps copy shortcuts off the toolbar and shows no retry command", () => {
+  it("declares one copy command on ⌘C and ⌘R, none of them on the toolbar", () => {
     const h = mount(startLatexPreviewView);
     h.push(snapshot({ status: "running", props: { latex: null, draft: "" } }));
-    expect(ids(h)).toEqual(["cancel", "copy-plain", "copy-inline", "copy-display", "close"]);
+    expect(ids(h)).toEqual(["cancel", "copy", "close"]);
     expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["cancel"]);
-    expect(declared(h).filter((c) => c.enabled === false).map((c) => c.id)).toEqual(["copy-plain", "copy-inline", "copy-display"]);
+    expect(declared(h).filter((c) => c.enabled === false).map((c) => c.id)).toEqual(["copy"]);
     h.push(snapshot({ props: { latex: "x^2" } }));
-    expect(ids(h)).toEqual(["copy-plain", "copy-inline", "copy-display", "close"]);
+    expect(ids(h)).toEqual(["retry", "copy", "close"]);
     expect(declared(h).filter((c) => c.toolbar !== false)).toEqual([]);
-    expect(find(h, "copy-display")).toMatchObject({ group: "copy", shortcut: { key: "d", mod: true, shift: true } });
-    h.command("copy-display");
-    expect(h.actions("copy")[0]!.payload).toEqual({ text: "$$\nx^2\n$$" });
+    expect(find(h, "copy")).toMatchObject({ group: "copy", shortcut: { key: "c", mod: true } });
+    expect(find(h, "retry")).toMatchObject({ shortcut: { key: "r", mod: true } });
+    h.command("copy");
+    expect(h.actions("copy")[0]!.payload).toEqual({ text: "x^2" });
     const input = root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!;
     input.value = "";
     input.dispatchEvent(new Event("input"));
-    expect(find(h, "copy-plain")?.enabled).toBe(false);
+    expect(find(h, "copy")?.enabled).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ A view is the web page that shows a tool's result in the panel. This document co
 - [The page](#the-page)
 - [The bridge: `@toolery/view-bridge`](#the-bridge-tooleryview-bridge)
 - [The library: `@toolery/view-kit`](#the-library-tooleryview-kit)
+- [Follow-ups](#follow-ups)
 - [Commands and the toolbar](#commands-and-the-toolbar)
 - [Look and layout](#look-and-layout)
 - [Testing a view](#testing-a-view)
@@ -90,7 +91,8 @@ view.subscribe((snapshot) => render(snapshot));
 | `emit(event, payload?, { onProgress? })` | Runs the tool's `on[event]` steps. Resolves with the last step's output; `onProgress` receives its partial output. Rejects with `TooleryError`. |
 | `act(action, payload?)` | Asks the host for an [action](tool-reference.md#actions). Rejects with `permission_denied` when the manifest does not list it. |
 | `rerun({ text?, params? })` | Runs the pipeline again with edited text or changed parameters. |
-| `cancel()` | Stops the current run. |
+| `cancel()` | Stops the current run, or the follow-up answer in flight. |
+| `followUp(instruction)` | Sends a [follow-up](tool-reference.md#follow-up) instruction. The host's input field normally does this; a view calls it only for follow-ups it offers in its own content. |
 | `setCommands(commands, { params? })` | Declares the view's commands and the parameters to offer as controls; see below. |
 | `onCommand(handler)` | Calls `handler(id)` when the host says the user invoked a command. |
 | `imageUrl(image, { maxEdge? })` | Resolves with a data URL for an image of the pipeline, such as the screenshot the input came from. |
@@ -107,6 +109,7 @@ A snapshot is sent whole on every change:
 | `theme` | `"light"` or `"dark"`. |
 | `locale` | The interface language (`en` or `zh-Hans`). |
 | `nativeToolbar` | True when the host draws the view's commands itself. |
+| `followUp` | Present when the tool declares `followUp`: whether a follow-up is possible now, the completed messages (answers and revisions), the pending one, and how many revisions can be undone. See [Follow-ups](#follow-ups). |
 
 The bridge finds its host by itself: in the app it talks to the web view's `toolery` message handler and is called back through `window.__tooleryReceive`; in the development host it uses `postMessage` with the parent frame. Tests pass their own transport (see below).
 
@@ -116,8 +119,8 @@ view-kit holds what views share. Import only the subpath you need, so a view tha
 
 | Import | Contents |
 |---|---|
-| `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
-| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
+| `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `FollowUpThread` and `markdownAnswers`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
+| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `replaceCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `RevisionTracker`, `markRevision`, `revisionEdits`, `markEdits`, `clearMarks`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`: formulas without Markdown. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick` for tests. |
 | `@toolery/view-kit/styles/base.css` | Tokens, controls, cards, Markdown and KaTeX styles. `…/styles/tokens.css` and `…/styles/commandbar.css` on their own. |
@@ -129,6 +132,25 @@ Notes on the pieces most views use:
 - `applyTheme(snapshot)` sets `data-theme` and `color-scheme` on the document from the snapshot. Call it on every snapshot.
 - `t(locale, key)` and `errorText(locale, code)` return view-kit's strings in English or Simplified Chinese: the words of the shared pieces (Copy, Retry, Cancel, Close, …); `errorText` explains an [error code](tool-reference.md#errors) to the user. Keep your view's own words in a table of its own and pick it with `pickStrings(snapshot.locale, { en, zh })`, which chooses as `t` does; `tools/translate/view/strings.ts` is an example.
 - `ErrorArea` shows the run's error with a retry button; `StatusLine` shows "Working…" while nothing has arrived yet.
+
+## Follow-ups
+
+A tool with [`followUp`](tool-reference.md#follow-up) lets the user keep typing after the result is complete: questions, and requests to change the result. The input field and the undo control are the host's, never the view's: the app draws them natively below the page, and the development host below the frame. A view draws neither.
+
+- **A revision, or an undo**, shows as another run, and the version arrives as an ordinary result: the step outputs and props change and `state.runId` is different. The steps before the follow-up step are `done` from the start, so their props keep their values. Most views need nothing for it. A view that keys state on the run id should keep what still applies: `core/diff-review` carries the user's decisions over to the changes that are the same in the new diff (`carryReview` in its `session.ts`). A view that keeps the user's own edits to a result should let a new version replace them: the user asked for it, or went back to it. `tools/formula-latex/view/app.ts` does this when the run changes while the conversation has messages.
+- **An answer** leaves the result and the run as they are; it arrives in `snapshot.followUp`.
+
+`FollowUpThread` from `@toolery/view-kit/page` draws the conversation: each message the user sent, with its answer, or a line saying the result was updated (and the tool's note), dimmed once undone; the pending message as it streams; a failed one explained. Answers are plain text unless you pass a renderer: `markdownAnswers(view)` from `@toolery/view-kit` renders them as Markdown. Put its `element` below the result and call `update(snapshot)` on every snapshot; all four views of the repository do. Keep the element out of anything the view rebuilds on each render, so a streaming answer keeps its place, and do not redraw the rest of the view for a snapshot in which only `followUp` changed: the user's state in it (`core/diff-review`'s decisions, an open explanation) must not move while a question is answered.
+
+```ts
+import { FollowUpThread, markdownAnswers } from "@toolery/view-kit";
+
+const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
+container.append(resultCard, thread.element);
+view.subscribe((snapshot) => thread.update(snapshot));
+```
+
+The view's `cancel()` stops a message in flight, and a retry (`rerun({})`) while a failed or stopped revision is shown repeats that message.
 
 ## Commands and the toolbar
 
@@ -175,11 +197,13 @@ bar.refresh();
 Rules both toolbars follow:
 
 - `icon` names what a command means, not a picture: `copy`, `replace`, `insert`, `accept`, `reject`, `accept-all`, `reject-all`, `undo`, `redo`, `previous`, `next`, `explain`, `explain-all`, `retry`, `cancel`, `close`, `edit`, `swap`. A host that does not know a name shows the label alone.
-- `shortcut` is `{ key, mod?, shift?, alt? }`, with `key` a `KeyboardEvent.key` value; `mod` is ⌘ on macOS and Ctrl elsewhere. Shortcuts without `mod` (other than Escape) are ignored while the focus is in a text field, and every shortcut is ignored while an input method is composing. When two enabled commands share a shortcut, the earlier one gets it.
+- `shortcut` is `{ key, mod?, shift?, alt? }`, with `key` a `KeyboardEvent.key` value; `mod` is ⌘ on macOS and Ctrl elsewhere. Shortcuts without `mod` (other than Escape) are ignored while the focus is in a text field, and so are the standard editing shortcuts (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A), which keep their editing meaning there. ⌘C also leaves selected text to the system's copy. Every shortcut is ignored while an input method is composing. When two enabled commands share a shortcut, the earlier one gets it.
 - At most one command should be `primary`. Commands with the same `group` are drawn together; a host short of room moves the last groups into an overflow menu, so put Close last.
 - Declare the complete list every time; a command that disappears is removed.
 
-`SHORTCUTS` has the shortcuts the bundled views share: copy ⇧⌘C, close Esc, cancel ⌘., retry ⌘R. `cancelCommand`, `retryCommand` and `closeCommand` return the usual commands for a snapshot.
+`SHORTCUTS` has the shortcuts every tool shares, so a key does the same thing in each: copy ⌘C, replace the selection ⌘↩, make the result again ⌘R, close Esc. Stopping a run has no key (Esc closes the panel, which stops it). `cancelCommand`, `retryCommand`, `replaceCommand` and `closeCommand` return the usual commands for a snapshot. Use these rather than keys of your own; a view-specific key should be one without a modifier that only makes sense in that view (grammar review's ↑ ↓ ↩ ⌫).
+
+The snapshot also carries two display settings: `textSize` (`applyTheme` sets it on the page; content sizes in the stylesheet should be written as `calc(<size> * var(--tb-text-scale))`), and `markRevisions`. `RevisionTracker` tells a view which version a follow-up revision replaced, and `markRevision` marks the changed words in rendered content.
 
 ## Look and layout
 

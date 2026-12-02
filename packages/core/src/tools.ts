@@ -87,6 +87,12 @@ function summarize(tool: ResolvedTool, locale: string): ToolSummary {
     actions: [...tool.actions],
     view: { use: tool.view.use },
     files: filesOf(tool),
+    followUp: tool.followUp
+      ? {
+          step: tool.followUp.step,
+          placeholder: tool.followUp.placeholder === undefined ? null : localize(tool.followUp.placeholder, locale),
+        }
+      : null,
   };
   if (tool.description !== undefined) summary.description = tool.description;
   if (tool.icon !== undefined) summary.icon = { ...tool.icon };

@@ -1,3 +1,5 @@
+import AppContracts
+import AppKit
 import Foundation
 import KeyboardShortcuts
 import TooleryCore
@@ -17,6 +19,10 @@ enum HotkeyNames {
     /// One tool's screenshot hotkey: a region screenshot, recognised, for the tool.
     static func screenshot(_ toolId: String) -> String { "shot-" + toolId }
 
+    /// Undo the last follow-up revision, inside the panel. Recorded like the
+    /// hotkeys but never registered with the system: the shell matches it.
+    static let followUpUndo = "followUpUndo"
+
     /// Only tools that take text get a screenshot hotkey: for an image-only
     /// tool the plain hotkey already takes a screenshot when nothing is selected.
     static func hasScreenshot(_ tool: ToolSummary) -> Bool { tool.input.contains("text") }
@@ -32,6 +38,16 @@ protocol HotkeyBackend: AnyObject {
     func stopListening(_ name: String)
     /// The recorded shortcut as text, e.g. "⌥T".
     func label(_ name: String) -> String?
+    /// The recorded shortcut as a key code and modifiers, for shortcuts the shell matches itself.
+    func combo(_ name: String) -> KeyCombo?
+    /// Records ⌥⌘Z for the follow-up undo the first time the app runs; a
+    /// shortcut the user cleared later stays cleared.
+    func installFollowUpUndoDefault(defaults: UserDefaults)
+}
+
+extension HotkeyBackend {
+    func combo(_ name: String) -> KeyCombo? { nil }
+    func installFollowUpUndoDefault(defaults: UserDefaults) {}
 }
 
 /// KeyboardShortcuts is main-actor isolated; every call here comes from the
@@ -53,6 +69,26 @@ final class KeyboardShortcutsBackend: HotkeyBackend {
     func label(_ name: String) -> String? {
         MainActor.assumeIsolated {
             KeyboardShortcuts.getShortcut(for: KeyboardShortcuts.Name(name))?.description
+        }
+    }
+
+    func combo(_ name: String) -> KeyCombo? {
+        MainActor.assumeIsolated {
+            guard let shortcut = KeyboardShortcuts.getShortcut(for: KeyboardShortcuts.Name(name)) else { return nil }
+            let modifiers = shortcut.modifiers.intersection([.command, .option, .control, .shift]).rawValue
+            return KeyCombo(keyCode: UInt16(shortcut.carbonKeyCode), modifiers: modifiers, label: shortcut.description)
+        }
+    }
+
+    func installFollowUpUndoDefault(defaults: UserDefaults) {
+        let flag = "followUpUndo.defaultInstalled"
+        guard !defaults.bool(forKey: flag) else { return }
+        defaults.set(true, forKey: flag)
+        MainActor.assumeIsolated {
+            let name = KeyboardShortcuts.Name(HotkeyNames.followUpUndo)
+            if KeyboardShortcuts.getShortcut(for: name) == nil {
+                KeyboardShortcuts.setShortcut(KeyboardShortcuts.Shortcut(.z, modifiers: [.command, .option]), for: name)
+            }
         }
     }
 }

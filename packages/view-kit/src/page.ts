@@ -14,7 +14,7 @@ import type { CommandBar, CommandSpec } from "./commands.ts";
 import { copyText, el, renderError, requestClose } from "./ui.ts";
 import { t } from "./i18n.ts";
 
-export { el, button, copyText, requestClose, openUrl, renderError } from "./ui.ts";
+export { el, button, copyText, requestClose, openUrl, renderError, autoGrow } from "./ui.ts";
 export {
   createCommandBar,
   formatShortcut,
@@ -28,13 +28,21 @@ export {
 export { applyTheme } from "./theme.ts";
 export { t, pickStrings, errorText, localize, languageName, type MessageKey } from "./i18n.ts";
 export { COPIED_FEEDBACK_MS } from "./constants.ts";
+export { FollowUpThread, type AnswerRenderer, type FollowUpThreadOptions } from "./follow-up.ts";
+export { RevisionTracker, revisionEdits, markEdits, markRevision, clearMarks, readableText, type TextEdit } from "./revision.ts";
 
 /** The shortcuts views use for their usual commands. */
+/**
+ * The shortcuts every tool shares, so a key does the same thing everywhere:
+ * ⌘C copies the result (selected text is copied as usual), ⌘↩ writes it over
+ * the selection, ⌘R makes the result again, Esc closes the panel. Stopping a
+ * run has no shortcut: closing the panel stops it.
+ */
 export const SHORTCUTS = {
-  copy: { key: "c", mod: true, shift: true },
+  copy: { key: "c", mod: true },
+  replace: { key: "Enter", mod: true },
+  rerun: { key: "r", mod: true },
   close: { key: "Escape" },
-  cancel: { key: ".", mod: true },
-  retry: { key: "r", mod: true },
 } satisfies { [name: string]: CommandShortcut };
 
 /** Options of a view's start function. */
@@ -107,7 +115,7 @@ export function closeCommand(view: TooleryView, snapshot: ViewSnapshot): Command
   ];
 }
 
-/** "Cancel" while the run is going. */
+/** "Cancel" while the run is going. A button only: Esc closes the panel, which stops the run too. */
 export function cancelCommand(view: TooleryView, snapshot: ViewSnapshot): CommandSpec[] {
   if (snapshot.state.status !== "running") return [];
   return [
@@ -115,7 +123,6 @@ export function cancelCommand(view: TooleryView, snapshot: ViewSnapshot): Comman
       id: "cancel",
       label: t(snapshot.locale, "cancel"),
       icon: "cancel",
-      shortcut: SHORTCUTS.cancel,
       group: "run",
       run: () => {
         if (view.snapshot?.state.status === "running") view.cancel();
@@ -125,21 +132,50 @@ export function cancelCommand(view: TooleryView, snapshot: ViewSnapshot): Comman
 }
 
 /**
- * "Retry" after an error or a cancellation. After an error the error panel
- * already has a retry button, so the default toolbar leaves it out.
+ * ⌘R: "Retry" after an error or a cancellation, "Regenerate" (keyboard
+ * only) once a result is there. After an error the error panel already has
+ * a retry button, so the default toolbar leaves it out.
  */
 export function retryCommand(view: TooleryView, snapshot: ViewSnapshot): CommandSpec[] {
   const status = snapshot.state.status;
-  if (status !== "error" && status !== "cancelled") return [];
+  if (status === "running") return [];
+  const done = status === "done";
   return [
     {
       id: "retry",
-      label: t(snapshot.locale, "retry"),
+      label: t(snapshot.locale, done ? "regenerate" : "retry"),
       icon: "retry",
-      shortcut: SHORTCUTS.retry,
+      shortcut: SHORTCUTS.rerun,
       group: "run",
+      ...(done ? { toolbar: false } : {}),
       inPageToolbar: status === "cancelled",
       run: () => view.rerun({}),
+    },
+  ];
+}
+
+/**
+ * ⌘↩: writes `text()` over the selection the run started from, the view's
+ * main action. Only for a tool that may replace the selection and a run
+ * whose input is a selection (typed text, the clipboard and screenshots have
+ * nowhere to write back to).
+ */
+export function replaceCommand(
+  view: TooleryView,
+  snapshot: ViewSnapshot,
+  options: { label?: string; enabled: boolean; run: () => void },
+): CommandSpec[] {
+  if (!snapshot.tool.actions.includes("replace-selection") || snapshot.state.input.source !== "selection") return [];
+  return [
+    {
+      id: "replace",
+      label: options.label ?? t(snapshot.locale, "replace"),
+      icon: "replace",
+      primary: true,
+      enabled: options.enabled && snapshot.state.status !== "running",
+      shortcut: SHORTCUTS.replace,
+      group: "output",
+      run: options.run,
     },
   ];
 }

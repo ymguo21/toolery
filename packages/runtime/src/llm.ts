@@ -6,6 +6,7 @@
 
 import {
   TooleryError,
+  answerFollowUp,
   defineStep,
   type AiContentPart,
   type AiFinishReason,
@@ -162,6 +163,8 @@ export const llmStep = defineStep<JsonObject, JsonObject>({
     if (checked.temperature !== undefined) request.temperature = checked.temperature;
     if (checked.maxTokens !== undefined) request.maxTokens = checked.maxTokens;
     if (checked.responseFormat !== undefined) request.responseFormat = checked.responseFormat;
+    // A follow-up: the same request, continued as a conversation (see `answerFollowUp` in @toolery/protocol).
+    if (context.followUp) return { ...(await answerFollowUp(context, request)) };
 
     let streamed = "";
     let reasoning = "";

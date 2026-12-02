@@ -582,10 +582,13 @@ private struct ProviderRow: View {
     }
 }
 
-private struct ProviderForm: View {
+struct ProviderForm: View {
     @ObservedObject var model: SettingsModel
     /// Nil for a new provider.
     let id: String?
+    /// Inside the setup guide: no divider of its own and a plain Save, so the
+    /// guide's Continue stays the one prominent button.
+    let inGuide: Bool
     let created: (String) -> Void
     @State private var draft: ProviderDraft
     @State private var original: ProviderDraft
@@ -593,9 +596,10 @@ private struct ProviderForm: View {
 
     private static let kinds: [ProviderKind] = [.openAICompatible, .anthropic, .gemini]
 
-    init(model: SettingsModel, id: String?, created: @escaping (String) -> Void) {
+    init(model: SettingsModel, id: String?, inGuide: Bool = false, created: @escaping (String) -> Void) {
         self.model = model
         self.id = id
+        self.inGuide = inGuide
         self.created = created
         let draft = id.flatMap { ProviderList.fields($0, in: model.settings.ai) }.map(ProviderDraft.init) ?? ProviderDraft.suggested(.openAICompatible)
         _draft = State(initialValue: draft)
@@ -627,19 +631,24 @@ private struct ProviderForm: View {
                 }
             }
             .formStyle(.grouped)
-            Divider()
+            if !inGuide { Divider() }
             HStack(alignment: .center, spacing: 8) {
                 status(s)
                 Spacer(minLength: 12)
                 Button(s.check) { check() }
                     .disabled(model.checks[id ?? ""] == .running)
-                Button(s.save) { save() }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!dirty)
+                if inGuide {
+                    Button(s.save) { save() }
+                        .disabled(!dirty)
+                } else {
+                    Button(s.save) { save() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!dirty)
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, inGuide ? 8 : 12)
         }
     }
 
@@ -697,21 +706,63 @@ private struct SettingsPage: View {
     @ObservedObject var model: SettingsModel
     @State private var accessibilityGranted = AXIsProcessTrusted()
     @State private var screenGranted = CGPreflightScreenCaptureAccess()
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchError: String?
 
     var body: some View {
         let s = model.strings
         Form {
             Section(s.sectionGeneral) {
+                Picker(s.interfaceLanguage, selection: Binding(get: { model.interfaceChoice }, set: { model.setInterfaceChoice($0) })) {
+                    ForEach(CoreSettings.interfaceChoices, id: \.self) { Text(s.interfaceChoiceName($0)).tag($0) }
+                }
+                Toggle(s.launchAtLogin, isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
+                if let launchError {
+                    Text(s.launchAtLoginFailed + launchError).font(.caption).foregroundColor(.red)
+                }
+                LabeledContent {
+                    Button(s.showSetupGuide) { model.showSetupGuide() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.setupGuide)
+                        Text(s.setupGuideHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            Section {
                 LabeledContent {
                     KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.panel)) { _ in model.hotkeyChanged() }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.panelHotkey)
-                        Text(s.panelHotkeyHint).font(.caption).foregroundColor(.secondary)
+                        Text(s.panelHotkeyHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Picker(s.interfaceLanguage, selection: Binding(get: { model.interfaceChoice }, set: { model.setInterfaceChoice($0) })) {
-                    ForEach(CoreSettings.interfaceChoices, id: \.self) { Text(s.interfaceChoiceName($0)).tag($0) }
+                LabeledContent {
+                    KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.followUpUndo)) { _ in model.hotkeyChanged() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.followUpUndoShortcut)
+                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } header: {
+                Text(s.sectionShortcuts)
+            } footer: {
+                Text(s.shortcutsReference).font(.caption).foregroundColor(.secondary)
+            }
+
+            Section(s.sectionDisplay) {
+                Picker(s.textSize, selection: Binding(get: { model.display.textSize }, set: { model.setTextSize($0) })) {
+                    ForEach(DisplaySettings.textSizes, id: \.self) { Text(s.textSizeName($0)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle(isOn: Binding(get: { model.display.markRevisions }, set: { model.setMarkRevisions($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.markRevisions)
+                        Text(s.markRevisionsHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
 
@@ -748,6 +799,17 @@ private struct SettingsPage: View {
     private func refreshPermissions() {
         accessibilityGranted = AXIsProcessTrusted()
         screenGranted = CGPreflightScreenCaptureAccess()
+        launchAtLogin = LaunchAtLogin.isEnabled
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            try LaunchAtLogin.set(on)
+            launchError = nil
+        } catch {
+            launchError = error.localizedDescription
+        }
+        launchAtLogin = LaunchAtLogin.isEnabled
     }
 
     private func permissionRow(title: String, subtitle: String, granted: Bool, s: Strings, open: @escaping () -> Void) -> some View {
@@ -756,17 +818,13 @@ private struct SettingsPage: View {
                 Label(s.permGranted, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.green)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.green.opacity(0.13)))
             } else {
                 Button(s.openSystemSettings, action: open)
-                    .controlSize(.small)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(subtitle).font(.caption).foregroundColor(.secondary)
+                Text(subtitle).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

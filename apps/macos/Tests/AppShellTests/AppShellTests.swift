@@ -124,6 +124,63 @@ final class ShortcutTests: XCTestCase {
         XCTAssertEqual(ShortcutRouter.command(for: KeyPress(key: "Escape"), in: commands, inTextInput: true)?.id, "close")
         XCTAssertNil(ShortcutRouter.command(for: KeyPress(key: "x"), in: commands, inTextInput: false))
     }
+
+    func testTextFieldsKeepTheEditingShortcuts() {
+        let commands = [
+            ToolbarCommand(id: "undo", label: "", shortcut: Shortcut(key: "z", mod: true)),
+            ToolbarCommand(id: "copy", label: "", shortcut: Shortcut(key: "c", mod: true)),
+            ToolbarCommand(id: "replace", label: "", shortcut: Shortcut(key: "Enter", mod: true)),
+            ToolbarCommand(id: "retry", label: "", shortcut: Shortcut(key: "r", mod: true)),
+        ]
+        let undo = KeyPress(key: "z", command: true)
+        let copy = KeyPress(key: "c", command: true)
+        XCTAssertEqual(ShortcutRouter.command(for: undo, in: commands, inTextInput: false)?.id, "undo")
+        XCTAssertNil(ShortcutRouter.command(for: undo, in: commands, inTextInput: true), "⌘Z in a field undoes typing")
+        XCTAssertEqual(ShortcutRouter.command(for: copy, in: commands, inTextInput: false)?.id, "copy")
+        XCTAssertNil(ShortcutRouter.command(for: copy, in: commands, inTextInput: true), "⌘C in a field copies its selection")
+        XCTAssertEqual(ShortcutRouter.command(for: KeyPress(key: "Enter", command: true), in: commands, inTextInput: true)?.id, "replace")
+        XCTAssertEqual(ShortcutRouter.command(for: KeyPress(key: "r", command: true), in: commands, inTextInput: true)?.id, "retry")
+        XCTAssertTrue(Shortcut(key: "z", mod: true, shift: true).isEditing)
+        XCTAssertFalse(Shortcut(key: "c", mod: true, shift: true).isEditing)
+        XCTAssertFalse(Shortcut(key: "z", mod: true, alt: true).isEditing)
+    }
+
+    func testPanelKeys() {
+        XCTAssertTrue(PanelKeys.isQuit(KeyPress(key: "q", command: true, letter: "q")))
+        XCTAssertFalse(PanelKeys.isQuit(KeyPress(key: "q")))
+        XCTAssertFalse(PanelKeys.isQuit(KeyPress(key: "q", command: true, option: true)))
+        XCTAssertEqual(PanelKeys.toolIndex(KeyPress(key: "1", command: true)), 0)
+        XCTAssertEqual(PanelKeys.toolIndex(KeyPress(key: "9", command: true)), 8)
+        XCTAssertNil(PanelKeys.toolIndex(KeyPress(key: "0", command: true)))
+        XCTAssertNil(PanelKeys.toolIndex(KeyPress(key: "1")), "a plain digit is typed")
+        XCTAssertNil(PanelKeys.toolIndex(KeyPress(key: "1", command: true, shift: true)))
+    }
+}
+
+final class DisplaySettingsTests: XCTestCase {
+    func testDefaultsSavesAndScales() throws {
+        let name = "dev.toolery.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(DisplaySettings.load(defaults), DisplaySettings(textSize: "default", markRevisions: true))
+        DisplaySettings(textSize: "larger", markRevisions: false).save(defaults)
+        XCTAssertEqual(DisplaySettings.load(defaults), DisplaySettings(textSize: "larger", markRevisions: false))
+        XCTAssertEqual(DisplaySettings(textSize: "huge").textSize, "default")
+        XCTAssertEqual(DisplaySettings.textSizes.map { DisplaySettings(textSize: $0).textScale }, [0.9, 1, 1.15, 1.3])
+    }
+
+    func testKeyCombosMatchKeyCodeAndModifiersOnly() {
+        let undo = KeyCombo(keyCode: 6, modifiers: KeyCombo.command | KeyCombo.option, label: "⌥⌘Z")
+        let capsLock: UInt = 1 << 16
+        XCTAssertTrue(undo.matches(keyCode: 6, modifiers: KeyCombo.command | KeyCombo.option | capsLock))
+        XCTAssertFalse(undo.matches(keyCode: 6, modifiers: KeyCombo.command))
+        XCTAssertFalse(undo.matches(keyCode: 7, modifiers: KeyCombo.command | KeyCombo.option))
+        XCTAssertEqual(NSEvent.ModifierFlags.command.rawValue, KeyCombo.command)
+        XCTAssertEqual(NSEvent.ModifierFlags.option.rawValue, KeyCombo.option)
+        XCTAssertEqual(NSEvent.ModifierFlags.control.rawValue, KeyCombo.control)
+        XCTAssertEqual(NSEvent.ModifierFlags.shift.rawValue, KeyCombo.shift)
+        XCTAssertEqual(UInt16(kVK_ANSI_Z), undo.keyCode)
+    }
 }
 
 private extension CGPoint {
@@ -455,6 +512,128 @@ final class ToolsTests: XCTestCase {
         XCTAssertEqual(localizedText(["ja": "こんにちは"], locale: "fr"), "こんにちは")
         XCTAssertEqual(localizedText("plain", locale: "fr"), "plain")
         XCTAssertNil(localizedText(nil, locale: "en"))
+    }
+}
+
+final class FollowUpBarTests: XCTestCase {
+    private let plain = ToolSummary.FollowUp(step: "answer", placeholder: nil)
+    private let declared = ToolSummary.FollowUp(step: "translate", placeholder: "From the manifest")
+
+    func testPlaceholderPrefersTheStateThenTheManifestThenTheAppsOwn() {
+        let en = Strings(locale: "en")
+        let zh = Strings(locale: "zh-Hans")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: plain, strings: en), "Ask, or describe a change…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: plain, strings: zh), "提问，或说明要怎么改…")
+        XCTAssertEqual(FollowUpInput.placeholder(state: nil, declared: declared, strings: en), "From the manifest")
+        XCTAssertEqual(FollowUpInput.placeholder(state: FollowUpState(placeholder: "From the state", available: true), declared: declared, strings: en), "From the state")
+    }
+
+    func testTheButtonSendsWhenThereIsTextAndStopsWhileAMessageRuns() {
+        let available = FollowUpState(available: true)
+        XCTAssertEqual(FollowUpInput.button(state: nil, text: "Why?"), .send(enabled: false), "nothing to build on yet")
+        XCTAssertEqual(FollowUpInput.button(state: available, text: "  "), .send(enabled: false))
+        XCTAssertEqual(FollowUpInput.button(state: available, text: " Why? "), .send(enabled: true))
+        let running = FollowUpState(available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "running"))
+        XCTAssertEqual(FollowUpInput.button(state: running, text: ""), .stop)
+        let failed = FollowUpState(available: true, pending: FollowUpState.Pending(instruction: "Why?", status: "error", kind: "answer", errorCode: "network"))
+        XCTAssertEqual(FollowUpInput.button(state: failed, text: "Again"), .send(enabled: true))
+        XCTAssertEqual(FollowUpInput.instruction(from: "  more formal \n"), "more formal")
+        XCTAssertNil(FollowUpInput.instruction(from: " \n "))
+        XCTAssertFalse(FollowUpInput.fieldEnabled(state: FollowUpState(available: false)))
+    }
+
+    func testTheUndoButtonShowsWhileThereIsSomethingToUndoAndWaitsWhileAMessageRuns() {
+        XCTAssertFalse(FollowUpInput.undo(state: nil).visible)
+        XCTAssertFalse(FollowUpInput.undo(state: FollowUpState(available: true)).visible)
+        let undoable = FollowUpState(available: true, undoable: 2)
+        XCTAssertTrue(FollowUpInput.undo(state: undoable).visible)
+        XCTAssertTrue(FollowUpInput.undo(state: undoable).enabled)
+        let running = FollowUpState(available: true, pending: FollowUpState.Pending(instruction: "x", status: "running", kind: "revision"), undoable: 2)
+        XCTAssertTrue(FollowUpInput.undo(state: running).visible)
+        XCTAssertFalse(FollowUpInput.undo(state: running).enabled)
+
+        let bar = FollowUpBar(declared: plain, strings: Strings(locale: "zh-Hans"))
+        var undos = 0
+        bar.onUndo = { undos += 1 }
+        XCTAssertTrue(bar.undoButton.isHidden)
+        XCTAssertEqual(bar.undoButton.toolTip, "撤销上一次修改")
+        bar.update(undoable)
+        XCTAssertFalse(bar.undoButton.isHidden)
+        XCTAssertTrue(bar.undoButton.isEnabled)
+        bar.undoButton.performClick(nil)
+        XCTAssertEqual(undos, 1)
+        bar.update(running)
+        XCTAssertFalse(bar.undoButton.isEnabled)
+        bar.undoButton.performClick(nil)
+        XCTAssertEqual(undos, 1, "no undo while a message runs")
+        bar.update(FollowUpState(available: true))
+        XCTAssertTrue(bar.undoButton.isHidden)
+    }
+
+    func testReturnSendsTheTrimmedTextAndClearsTheFieldOnlyWhenAccepted() {
+        let bar = FollowUpBar(declared: plain, strings: Strings(locale: "en"))
+        var sent: [String] = []
+        var accept = false
+        bar.onSend = { text in
+            sent.append(text)
+            return accept
+        }
+        let returnKey = #selector(NSResponder.insertNewline(_:))
+        XCTAssertFalse(bar.isFieldEnabled, "disabled until a follow-up is possible")
+        XCTAssertNil(bar.focusTarget)
+        bar.text = "Why?"
+        XCTAssertTrue(bar.textView(bar.textView, doCommandBy: returnKey))
+        XCTAssertEqual(sent, [], "nothing is sent while unavailable")
+
+        bar.update(FollowUpState(available: true))
+        XCTAssertTrue(bar.isFieldEnabled)
+        XCTAssertTrue(bar.focusTarget === bar.textView)
+        XCTAssertEqual(bar.placeholder, "Ask, or describe a change…")
+        _ = bar.textView(bar.textView, doCommandBy: returnKey)
+        XCTAssertEqual(sent, ["Why?"])
+        XCTAssertEqual(bar.text, "Why?", "a refused follow-up keeps its text")
+        accept = true
+        bar.text = "  Why not? "
+        _ = bar.textView(bar.textView, doCommandBy: returnKey)
+        XCTAssertEqual(sent, ["Why?", "Why not?"])
+        XCTAssertEqual(bar.text, "")
+        bar.text = "   "
+        _ = bar.textView(bar.textView, doCommandBy: returnKey)
+        XCTAssertEqual(sent.count, 2, "an empty field sends nothing")
+        XCTAssertFalse(bar.textView(bar.textView, doCommandBy: #selector(NSResponder.moveLeft(_:))), "other keys are the field's")
+    }
+
+    func testShiftOrOptionReturnStartsANewLineAndTheFieldGrowsToFiveLines() {
+        XCTAssertEqual(FollowUpInput.returnKey(modifiers: [], composing: false), .send)
+        XCTAssertEqual(FollowUpInput.returnKey(modifiers: .shift, composing: false), .newLine)
+        XCTAssertEqual(FollowUpInput.returnKey(modifiers: .option, composing: false), .newLine)
+        XCTAssertEqual(FollowUpInput.returnKey(modifiers: [], composing: true), .compose)
+        let line: CGFloat = 16
+        let one = FollowUpInput.fieldHeight(textHeight: 0, lineHeight: line)
+        XCTAssertEqual(one, line + 2 * FollowUpInput.textInset.height)
+        XCTAssertEqual(FollowUpInput.fieldHeight(textHeight: 3 * line, lineHeight: line), 3 * line + 2 * FollowUpInput.textInset.height)
+        XCTAssertEqual(FollowUpInput.fieldHeight(textHeight: 9 * line, lineHeight: line), 5 * line + 2 * FollowUpInput.textInset.height, "then it scrolls")
+        XCTAssertEqual(FollowUpInput.barHeight(fieldHeight: one), PanelGeometry.followUpBarHeight, "one line keeps the bar's height")
+        XCTAssertGreaterThan(FollowUpInput.barHeight(fieldHeight: 3 * line), PanelGeometry.followUpBarHeight)
+
+        let bar = FollowUpBar(declared: plain, strings: Strings(locale: "en"))
+        bar.update(FollowUpState(available: true))
+        var heights: [CGFloat] = []
+        bar.onHeightChange = { heights.append($0) }
+        bar.text = "one\ntwo\nthree"
+        XCTAssertGreaterThan(heights.last ?? 0, PanelGeometry.followUpBarHeight)
+        bar.text = ""
+        XCTAssertEqual(heights.last, PanelGeometry.followUpBarHeight)
+    }
+
+    func testTheUndoShortcutRunsOnlyWhenUndoIsPossible() {
+        let bar = FollowUpBar(declared: plain, strings: Strings(locale: "en"))
+        var undos = 0
+        bar.onUndo = { undos += 1 }
+        XCTAssertFalse(bar.undoIfPossible())
+        bar.update(FollowUpState(available: true, undoable: 1))
+        XCTAssertTrue(bar.undoIfPossible())
+        XCTAssertEqual(undos, 1)
     }
 }
 

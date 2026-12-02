@@ -188,6 +188,38 @@ public final class CoreHost {
     /// The user invoked a command of the session's view on the native toolbar.
     public func command(session: String, id: String) { onQueue { _ = call("command", [session, id]) } }
 
+    /// The user typed a follow-up instruction in the panel's input bar.
+    /// Throws the core's `ErrorInfo` ("bad_request") when it is refused: the
+    /// tool has no follow-up, no run of the session has ended "done" since
+    /// the last rerun, or the instruction is empty after trimming.
+    public func followUp(session: String, instruction: String) throws {
+        try onQueue {
+            struct Accepted: Decodable {}
+            let text = call("followUp", [session, instruction])?.toString() ?? ""
+            do {
+                _ = try decodeJSON(CoreResult<Accepted>.self, from: text).get()
+            } catch {
+                throw (error as? ErrorInfo) ?? ErrorInfo(code: "unknown", message: "followUp returned \(text)")
+            }
+        }
+    }
+
+    /// The user pressed the undo control beside the input bar: the previous
+    /// version of the result becomes the session's run again. Throws the
+    /// core's `ErrorInfo` ("bad_request") when refused: a follow-up is in
+    /// flight, or there is nothing to go back to.
+    public func followUpUndo(session: String) throws {
+        try onQueue {
+            struct Accepted: Decodable {}
+            let text = call("followUpUndo", [session])?.toString() ?? ""
+            do {
+                _ = try decodeJSON(CoreResult<Accepted>.self, from: text).get()
+            } catch {
+                throw (error as? ErrorInfo) ?? ErrorInfo(code: "unknown", message: "followUpUndo returned \(text)")
+            }
+        }
+    }
+
     /// A message from the session's page (`ViewToRuntimeMessage` JSON). May
     /// arrive before `start`; the core holds it.
     public func viewMessage(session: String, json: String) {
@@ -198,11 +230,14 @@ public final class CoreHost {
 
     public func setNativeToolbar(session: String, enabled: Bool) { onQueue { _ = call("setNativeToolbar", [session, enabled]) } }
 
-    /// The system appearance or interface language changed while panels are open.
-    public func setAppearance(theme: Theme? = nil, locale: String? = nil) {
+    /// The system appearance, the interface language or a display setting
+    /// (text size, revision marks) changed; open panels follow at once.
+    public func setAppearance(theme: Theme? = nil, locale: String? = nil, textSize: String? = nil, markRevisions: Bool? = nil) {
         var change: [String: JSONValue] = [:]
         if let theme { change["theme"] = .string(theme.rawValue) }
         if let locale { change["locale"] = .string(locale) }
+        if let textSize { change["textSize"] = .string(textSize) }
+        if let markRevisions { change["markRevisions"] = .bool(markRevisions) }
         onQueue { _ = call("setAppearance", [JSONValue.object(change).jsonText]) }
     }
 
@@ -369,6 +404,7 @@ public final class CoreHost {
         let postToView: @convention(block) (String, String) -> Void = { [weak self] session, json in self?.channels[session]?.deliver(json) }
         let viewResized: @convention(block) (String, Double) -> Void = { [weak self] session, height in self?.channels[session]?.resized(height) }
         let viewCommandsChanged: @convention(block) (String, String) -> Void = { [weak self] session, json in self?.channels[session]?.toolbarChanged(json) }
+        let followUpChanged: @convention(block) (String, String) -> Void = { [weak self] session, json in self?.channels[session]?.followUpChanged(json) }
         let runEnded: @convention(block) (String, String) -> Void = { [weak self] session, state in
             guard let self else { return }
             self.configuration.events?.runEnded(session: session, stateJSON: state)
@@ -404,6 +440,7 @@ public final class CoreHost {
         set("postToView", postToView)
         set("viewResized", viewResized)
         set("viewCommandsChanged", viewCommandsChanged)
+        set("followUpChanged", followUpChanged)
         set("runEnded", runEnded)
         set("reportError", reportError)
         set("providerChecked", providerChecked)

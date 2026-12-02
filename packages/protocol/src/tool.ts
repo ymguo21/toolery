@@ -101,6 +101,20 @@ export interface ToolIcon {
 /** What the view may ask the host to do. Payloads: see ViewToRuntimeMessage in view.ts. */
 export type ActionName = "copy" | "replace-selection" | "insert-after-selection" | "open-url" | "close";
 
+/**
+ * Lets the user keep working on a finished result by typing below it. For
+ * each message the step named here decides whether it is a question (the
+ * answer joins the conversation, the result stays) or a request to change
+ * the result (a revision: the step's new output replaces the old one and the
+ * steps after it run again). Revisions can be undone, up to 5 steps back.
+ */
+export interface FollowUpSpec {
+  /** Id of a step in the main `steps` list (not one under `on`). It gets `context.followUp`. */
+  step: string;
+  /** The hint in the input field. */
+  placeholder?: LocalizedString;
+}
+
 export interface ToolManifest {
   api: typeof API_VERSION;
   /** Lower-case letters, digits and "-". Unique among installed tools. */
@@ -130,6 +144,8 @@ export interface ToolManifest {
   on?: { [event: string]: StepSpec[] };
   /** Actions the view is allowed to request. Anything else is refused. */
   actions?: ActionName[];
+  /** Absent: the tool has no follow-up. */
+  followUp?: FollowUpSpec;
 }
 
 // ───────────────────────────── step API ─────────────────────────────
@@ -158,7 +174,41 @@ export interface StepContext {
    * text. Each call replaces the previous partial output. The view sees it.
    */
   progress(partial: JsonObject): void;
+  /**
+   * Present only for the step named by the manifest's `followUp.step`, and
+   * only while it runs for a follow-up.
+   */
+  followUp?: StepFollowUp;
 }
+
+/** What the follow-up step sees of the follow-up it runs for. */
+export interface StepFollowUp {
+  /** What the user typed for this message, trimmed. */
+  instruction: string;
+  /** This step's output in the version the panel shows now. */
+  current: JsonObject;
+  /** This step's first output: where the conversation starts. */
+  original: JsonObject;
+  /** The conversation so far, oldest first. */
+  turns: StepFollowUpTurn[];
+}
+
+/** One completed follow-up message, as the step sees it. */
+export type StepFollowUpTurn =
+  | { kind: "answer"; instruction: string; text: string }
+  /** `output` is the step's output in the version the revision made; `undone` once the user went back past it. */
+  | { kind: "revision"; instruction: string; output: JsonObject; note: string | null; undone: boolean };
+
+/**
+ * What the follow-up step returns (and publishes as partials with
+ * `context.progress`, in the same shape). Anything else fails the follow-up
+ * with "step_failed". `answerFollowUp` produces it.
+ */
+export type FollowUpResult =
+  /** An answer: it joins the conversation, the result stays. */
+  | { kind: "answer"; text: string }
+  /** A new version: `output` has the shape of the step's ordinary output. `note` says what changed. */
+  | { kind: "revision"; output: JsonObject; note?: string | null };
 
 export interface StepDefinition<I extends JsonObject = JsonObject, O extends JsonObject = JsonObject> {
   /** For error messages and logs. */

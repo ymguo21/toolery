@@ -4,6 +4,8 @@ import CoreGraphics
 enum PanelGeometry {
     static let width: CGFloat = 420
     static let toolbarHeight: CGFloat = 44
+    /// The follow-up input bar below a result whose tool has `followUp`.
+    static let followUpBarHeight: CGFloat = 44
     /// From the mouse pointer to the panel's top-left corner.
     static let cursorOffset = CGSize(width: 12, height: 16)
     static let screenMargin: CGFloat = 8

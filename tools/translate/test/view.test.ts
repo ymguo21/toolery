@@ -48,8 +48,8 @@ describe("the translate view", () => {
     // Shift+Enter does not retranslate.
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
     expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(1);
-    // ⌘↩ also retranslates.
-    key("Enter", { mod: true });
+    // ⌘R also retranslates (the key that makes the result again in every tool).
+    key("r", { mod: true });
     expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(2);
   });
 
@@ -81,7 +81,7 @@ describe("the translate view", () => {
     h.push(snapshot({ props, actions: ["copy", "close", "replace-selection"] }));
     cmd("replace")!.click();
     expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Hello" });
-    key("Enter", { mod: true, shift: true });
+    key("Enter", { mod: true });
     expect(h.actions("replace-selection")).toHaveLength(2);
     root.querySelector<HTMLButtonElement>(".tb-copy-source")!.click();
     expect(h.actions("copy")[0]!.payload).toEqual({ text: "你好" });
@@ -130,7 +130,9 @@ describe("command declarations", () => {
     expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["swap", "replace"]);
     expect(h.commands()?.params).toEqual(["target"]);
     expect(declared(h).filter((c) => c.primary).map((c) => c.id)).toEqual(["replace"]);
-    expect(find(h, "replace")).toMatchObject({ group: "output", shortcut: { key: "Enter", mod: true, shift: true } });
+    expect(find(h, "replace")).toMatchObject({ group: "output", shortcut: { key: "Enter", mod: true } });
+    expect(find(h, "retranslate")?.shortcut).toEqual({ key: "r", mod: true });
+    expect(find(h, "copy")?.shortcut).toEqual({ key: "c", mod: true });
     h.command("replace");
     expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Hello" });
     h.push(snapshot({ status: "running", props: { ...props, translation: "" }, params: { target: TARGET }, actions: ["copy", "close", "replace-selection"] }));
@@ -166,16 +168,17 @@ describe("command declarations", () => {
     expect(select.value).toBe("auto");
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["auto", "English", "Japanese"]);
   });
-  it("shows hint and pill after editing source text", () => {
+  it("shows the pill after editing source text, with the ⇧↩ tip as its tooltip and no hint line", () => {
     const h = mount((r, v) => startTranslateView(r, v, { mac: true }));
     h.push(snapshot({ props: { source: "hello", translation: "你好" }, nativeToolbar: true }));
     const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
-    const hint = root.querySelector<HTMLElement>(".tb-hint")!;
-    expect(hint.hidden).toBe(true);
+    const pill = root.querySelector<HTMLElement>(".tb-retranslate-pill")!;
+    expect(pill.hidden).toBe(true);
     input.value = "hello there";
     input.dispatchEvent(new Event("input"));
-    expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toBe("Press Enter to translate · ⇧↩ new line");
+    expect(pill.hidden).toBe(false);
+    expect(pill.title).toBe("Press Enter to translate · ⇧↩ new line");
+    expect(root.querySelector(".tb-source-pane .tb-hint")).toBeNull();
     input.value = "   ";
     input.dispatchEvent(new Event("input"));
     expect(find(h, "retranslate")?.enabled).toBe(false);
@@ -183,5 +186,76 @@ describe("command declarations", () => {
     expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(0);
     key("c", { target: input });
     expect(h.actions("copy")).toHaveLength(0);
+  });
+});
+
+describe("follow-ups", () => {
+  const conversation = { placeholder: "Ask about the translation, or ask for a change", available: true, turns: [], pending: null, undoable: 0 };
+  const base = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "sentence" };
+  const actions: ("copy" | "close" | "replace-selection")[] = ["copy", "close", "replace-selection"];
+  const thread = (): HTMLElement => root.querySelector<HTMLElement>(".tb-thread")!;
+  const translationText = (): string | undefined => root.querySelector(".tb-target-pane .tb-content")?.textContent?.trim();
+
+  it("answers a question below the translation, which stays as it is", async () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: base, actions, followUp: conversation }));
+    expect(thread().hidden).toBe(true);
+    expect(thread().previousElementSibling?.classList.contains("tb-target-pane")).toBe(true);
+    h.push(snapshot({ props: base, actions, followUp: { ...conversation, pending: { instruction: "What does it mean?", status: "running", kind: "answer", text: "A **greeting**" } } }));
+    await tick(40);
+    expect(thread().hidden).toBe(false);
+    expect(thread().querySelector(".tb-thread-question")?.textContent).toBe("What does it mean?");
+    expect(thread().querySelector(".tb-thread-answer strong")?.textContent).toBe("greeting");
+    expect(translationText()).toBe("Hello");
+    key("c", { mod: true });
+    expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Hello" });
+  });
+
+  it("shows a revision as it streams in, copies and replaces with it, and goes back on undo", async () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: base, actions, followUp: conversation }));
+    // The revision is a new run: the earlier steps are carried over, the translation starts again.
+    const pending = { instruction: "more formal", status: "running" as const, kind: "revision" as const };
+    h.push(snapshot({ runId: "run-2", status: "running", props: { ...base, translation: "Good" }, actions, followUp: { ...conversation, pending } }));
+    await tick(40);
+    expect(root.querySelector<HTMLTextAreaElement>(".tb-source-input")!.value).toBe("你好");
+    expect(translationText()).toBe("Good");
+    expect(cmd("replace")?.disabled).toBe(true);
+    expect(thread().textContent).toContain("Revising…");
+    const turns = [{ kind: "revision" as const, instruction: "more formal", note: "More formal now." }];
+    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: { ...conversation, turns, undoable: 1 } }));
+    await tick(40);
+    expect(translationText()).toBe("Good day");
+    expect(thread().textContent).toContain("Result updated");
+    expect(thread().textContent).toContain("More formal now.");
+    cmd("replace")!.click();
+    expect(h.actions("replace-selection").at(-1)!.payload).toEqual({ text: "Good day" });
+    key("c", { mod: true });
+    expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Good day" });
+    // Undo: the first run again, the revision dimmed.
+    h.push(snapshot({ runId: "run-1", props: base, actions, followUp: { ...conversation, turns: [{ ...turns[0]!, undone: true }] } }));
+    await tick(40);
+    expect(translationText()).toBe("Hello");
+    expect(thread().querySelector(".tb-thread-undone")?.textContent).toContain("Undone");
+  });
+
+  it("keeps a source the user is editing while a revision replaces the translation", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: base, actions, followUp: conversation }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    input.value = "你好吗";
+    input.dispatchEvent(new Event("input"));
+    h.push(snapshot({ runId: "run-2", props: { ...base, translation: "Good day" }, actions, followUp: conversation }));
+    expect(input.value).toBe("你好吗");
+    expect(root.querySelector<HTMLElement>(".tb-retranslate-pill")?.hidden).toBe(false);
+  });
+
+  it("retries a failed revision with an unchanged rerun, which repeats it", () => {
+    const h = mount(startTranslateView);
+    const error = { code: "network" as const, message: "offline", step: "translate" };
+    const pending = { instruction: "more formal", status: "error" as const, kind: "revision" as const, error };
+    h.push(snapshot({ runId: "run-2", status: "error", error, props: { ...base, translation: "Goo" }, actions, followUp: { ...conversation, pending, undoable: 1 } }));
+    root.querySelector<HTMLButtonElement>(".tb-retry")!.click();
+    expect(h.sent.at(-1)).toEqual({ type: "rerun" });
   });
 });

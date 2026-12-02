@@ -267,6 +267,17 @@ function checkActions(value: unknown, path: string, issues: Issues): void {
   });
 }
 
+/** `followUp.step` must name a step of the main list; handler steps never run on a finished result. */
+function checkFollowUp(value: unknown, steps: unknown, issues: Issues): void {
+  if (!expectObject(value, "followUp", issues)) return;
+  checkKeys(value, "followUp", ["step", "placeholder"], issues);
+  if (expectString(value.step, "followUp.step", issues)) {
+    const ids = Array.isArray(steps) ? steps.map((step: unknown) => (isPlainObject(step) ? step.id : undefined)) : [];
+    if (!ids.includes(value.step)) issues.add("followUp.step", `"${value.step}" is not the id of a step in "steps"`);
+  }
+  if (value.placeholder !== undefined) checkLocalized(value.placeholder, "followUp.placeholder", issues);
+}
+
 function fail(subject: string, issues: Issues): never {
   const shown = issues.list.slice(0, 20).map((issue) => `${issue.path}: ${issue.message}`);
   if (issues.list.length > shown.length) shown.push(`… and ${issues.list.length - shown.length} more`);
@@ -284,7 +295,7 @@ function fail(subject: string, issues: Issues): never {
 export function validateManifest(value: unknown, source = "tool manifest"): ToolManifest {
   const issues = new Issues();
   if (!expectObject(value, "", issues)) fail(source, issues);
-  checkKeys(value, "", ["api", "id", "name", "version", "description", "icon", "input", "panel", "params", "steps", "view", "on", "actions"], issues);
+  checkKeys(value, "", ["api", "id", "name", "version", "description", "icon", "input", "panel", "params", "steps", "view", "on", "actions", "followUp"], issues);
   if (value.api !== API_VERSION) issues.add("api", `must be ${API_VERSION}, got ${JSON.stringify(value.api) ?? describeType(value.api)}`);
   if (expectString(value.id, "id", issues) && !ID_PATTERN.test(value.id)) {
     issues.add("id", `"${value.id}" may contain only lower-case letters, digits and "-", starting with a letter or digit`);
@@ -332,6 +343,7 @@ export function validateManifest(value: unknown, source = "tool manifest"): Tool
     }
   }
   if (value.actions !== undefined) checkActions(value.actions, "actions", issues);
+  if (value.followUp !== undefined) checkFollowUp(value.followUp, value.steps, issues);
   if (issues.list.length > 0) fail(source, issues);
   return value as unknown as ToolManifest;
 }

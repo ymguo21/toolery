@@ -190,14 +190,40 @@ extension Shortcut {
     }
 }
 
+extension Shortcut {
+    /// The standard editing shortcuts (⌘Z ⇧⌘Z ⌘X ⌘C ⌘V ⌘A), which a text field keeps for itself.
+    var isEditing: Bool {
+        guard mod, !alt else { return false }
+        let key = self.key.lowercased()
+        if key == "z" { return true }
+        return shift != true && ["x", "c", "v", "a"].contains(key)
+    }
+}
+
 enum ShortcutRouter {
     /// The command a key press runs while keyboard focus is in the panel but
     /// not in the page: the first enabled command whose shortcut matches. In
-    /// a text field only shortcuts with Command, and Escape, count.
+    /// a text field only shortcuts with Command, and Escape, count, and not
+    /// the editing ones: ⌘Z there undoes typing, ⌘C copies the field's selection.
     static func command(for press: KeyPress, in commands: [ToolbarCommand], inTextInput: Bool) -> ToolbarCommand? {
         commands.first { command in
             guard command.enabled, let shortcut = command.shortcut, shortcut.matches(press) else { return false }
-            return !inTextInput || shortcut.mod || shortcut.key == "Escape"
+            return !inTextInput || (shortcut.mod && !shortcut.isEditing) || shortcut.key == "Escape"
         }
+    }
+}
+
+/// Keys the panel handles itself, apart from the commands of a view.
+enum PanelKeys {
+    /// ⌘Q: swallowed while the panel has the keyboard.
+    static func isQuit(_ press: KeyPress) -> Bool {
+        press.command && !press.control && !press.option && !press.shift && (press.letter ?? press.key.lowercased()) == "q"
+    }
+
+    /// ⌘1 … ⌘9 in the tool list: the index of the tool to run.
+    static func toolIndex(_ press: KeyPress) -> Int? {
+        guard press.command, !press.control, !press.option, !press.shift,
+              let digit = Int(press.key), (1...9).contains(digit) else { return nil }
+        return digit - 1
     }
 }

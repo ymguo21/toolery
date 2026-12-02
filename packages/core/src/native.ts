@@ -26,6 +26,7 @@
 import type {
   ActionName,
   ErrorInfo,
+  FollowUpState,
   HostSettings,
   ImageData,
   ImageDataOptions,
@@ -39,6 +40,7 @@ import type {
   PipelineState,
   ProviderHttpRequest,
   RuntimeToViewMessage,
+  TextSize,
   Theme,
   ToolIcon,
   TransportFailure,
@@ -151,6 +153,16 @@ export interface NativeHost {
   viewCommandsChanged?(sessionId: string, toolbarJson: string): void;
 
   /**
+   * The follow-up state of the session changed in a way an input field and
+   * its undo control care about: availability, a message starting, its kind
+   * becoming known, its end, the number of undoable revisions, the
+   * conversation being cleared; not for streamed parts of an answer.
+   * `followUpJson` is a `FollowUpState` (the `followUp` of snapshots). Only
+   * for tools that declare `followUp`; the first call comes during `start`.
+   */
+  followUpChanged?(sessionId: string, followUpJson: string): void;
+
+  /**
    * A run of the session ended (done, error or cancelled). `stateJson` is its
    * final `PipelineState`. A run replaced by a rerun ends as cancelled; its
    * `runId` then differs from the session's current one.
@@ -237,6 +249,25 @@ export interface CoreApi {
   command(sessionId: string, commandId: string): void;
 
   /**
+   * The user typed a follow-up instruction in the host's input field.
+   * Returns `Result<{}>`: "bad_request" for an unknown session, a tool without
+   * `followUp`, a session without a run that ended done since the last rerun,
+   * or an instruction that is empty after trimming. A follow-up still in
+   * flight is stopped. An answer comes in snapshots; a revision shows as a
+   * new run from its first partial on, whose end comes through `runEnded`.
+   */
+  followUp(sessionId: string, instruction: string): string;
+
+  /**
+   * The user pressed the host's undo control: the previous version of the
+   * result becomes the session's run again (its run id and state; a snapshot
+   * goes out at once; no `runEnded`). Returns `Result<{}>`: "bad_request" for
+   * an unknown session, a tool without `followUp`, a follow-up in flight, or
+   * nothing to go back to (`FollowUpState.undoable` is 0).
+   */
+  followUpUndo(sessionId: string): string;
+
+  /**
    * A message from the session's view, as JSON text (`ViewToRuntimeMessage`).
    * Messages that arrive before `start` for that session are held and
    * delivered when it starts.
@@ -250,8 +281,10 @@ export interface CoreApi {
   setNativeToolbar(sessionId: string, enabled: boolean): void;
 
   /**
-   * The user changed the theme or interface language while panels are open.
-   * `appearanceJson` is `{ theme?: "light" | "dark", locale?: string }`. Every
+   * The user changed the theme, the interface language or a display setting.
+   * `appearanceJson` is `{ theme?: "light" | "dark", locale?: string,
+   * textSize?: "small" | "default" | "large" | "larger", markRevisions?: boolean }`;
+   * fields left out keep their value. Every
    * open view gets its last snapshot again with the new values, and later
    * snapshots of the open sessions carry them too.
    */
@@ -379,6 +412,8 @@ export interface ToolSummary {
    */
   files: string[];
   icon?: ToolIcon;
+  /** The manifest's `followUp` with the placeholder in the interface language, or null when the tool has none. */
+  followUp: { step: string; placeholder: string | null } | null;
 }
 
 export interface LoadToolsResult {
@@ -411,11 +446,14 @@ export interface ProviderCheck {
 export interface AppearanceChange {
   theme?: Theme;
   locale?: string;
+  textSize?: TextSize;
+  markRevisions?: boolean;
 }
 
 /** Re-exported for the host documentation: the JSON shapes named above. */
 export type {
   ErrorInfo,
+  FollowUpState,
   HostSettings,
   ImageData,
   ImageDataOptions,

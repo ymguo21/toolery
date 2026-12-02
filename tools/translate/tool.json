@@ -168,5 +168,12 @@
     "copy",
     "replace-selection",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "translate",
+    "placeholder": {
+      "en": "Ask about the translation, or ask for a change, e.g. “more natural”",
+      "zh-Hans": "就译文提问，或提出修改，例如“更自然一点”"
+    }
+  }
 }

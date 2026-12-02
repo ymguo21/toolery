@@ -1,4 +1,4 @@
-export { createRuntime, DEFAULT_SNAPSHOT_INTERVAL_MS } from "./runtime.ts";
+export { createRuntime, DEFAULT_SNAPSHOT_INTERVAL_MS, MAX_UNDO } from "./runtime.ts";
 export type { CoreStepTable, Run, Runtime, RuntimeOptions, StartOptions } from "./runtime.ts";
 export { resolveTool } from "./tool.ts";
 export type { ResolvedTool, ResolvedStep, ResolvedView } from "./tool.ts";

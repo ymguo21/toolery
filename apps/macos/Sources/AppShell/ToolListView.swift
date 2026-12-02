@@ -224,11 +224,11 @@ struct ToolListView: View {
 
             Spacer(minLength: 8)
 
-            // Clean single keycap: ↩ on the selected row, 1–9 on others.
+            // Clean single keycap: ↩ on the selected row, ⌘1–⌘9 on others.
             if selected {
                 keycap("↩", selected: true)
             } else if index < 9 {
-                keycap("\(index + 1)", selected: false)
+                keycap("⌘\(index + 1)", selected: false)
             }
         }
         .padding(.horizontal, 9)

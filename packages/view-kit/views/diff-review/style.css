@@ -45,27 +45,6 @@
   font-size: 12px;
   margin-right: 2px;
 }
-.dr-sum-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-}
-.dr-sum-accepted {
-  background: var(--tb-green-soft);
-  color: var(--tb-green);
-}
-.dr-sum-rejected {
-  background: var(--tb-red-soft);
-  color: var(--tb-red);
-}
-.dr-sum-pending {
-  background: var(--tb-amber-soft);
-  color: var(--tb-amber);
-}
-
 .dr-muted {
   color: var(--tb-muted);
   font-size: var(--tb-size-small);
@@ -76,7 +55,7 @@
 .dr-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--tb-text-scale));
   line-height: 1.72;
 }
 .dr-edit-input {
@@ -86,9 +65,9 @@
   box-shadow: none;
   border-radius: 0;
   padding: 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--tb-text-scale));
   line-height: 1.65;
-  resize: vertical;
+  max-height: 16em;
 }
 .dr-edit-input:focus-visible {
   outline: none;
@@ -208,14 +187,6 @@
   color: var(--tb-amber);
 }
 
-.dr-acc-num {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tb-muted);
-  font-variant-numeric: tabular-nums;
-  min-width: 18px;
-  flex: none;
-}
 
 .dr-acc-preview {
   flex: 1;
@@ -223,7 +194,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--tb-text-scale));
   white-space: nowrap;
   overflow: hidden;
 }
@@ -265,6 +236,16 @@
   align-items: center;
   gap: 2px;
   flex: none;
+  /* On a closed row only while the pointer or the keyboard is on it (as Mail's row actions); always on the open one. */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms ease;
+}
+.dr-acc-item.is-expanded .dr-acc-quick,
+.dr-acc-row:hover .dr-acc-quick,
+.dr-acc-row:focus-within .dr-acc-quick {
+  opacity: 1;
+  pointer-events: auto;
 }
 .dr-acc-mini {
   -webkit-appearance: none;
@@ -327,7 +308,7 @@
   flex-wrap: wrap;
   gap: 7px;
   align-items: baseline;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--tb-text-scale));
 }
 .dr-arrow {
   color: var(--tb-faint);
@@ -373,20 +354,15 @@
 .dr-detail button:disabled {
   opacity: 0.45;
 }
+/* One primary button (Accept, on ↩), the others plain, as in a macOS dialog. */
 .dr-detail button.dr-btn-accept:not(:disabled) {
-  background: var(--tb-green-soft);
-  color: var(--tb-green);
-  box-shadow: inset 0 0 0 0.5px rgba(52, 199, 89, 0.28);
+  background: var(--tb-accent);
+  color: var(--tb-accent-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
 }
-.dr-detail button.dr-btn-reject:not(:disabled) {
-  background: var(--tb-red-soft);
-  color: var(--tb-red);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 59, 48, 0.26);
-}
+.dr-detail button.dr-btn-reject:not(:disabled),
 .dr-detail button.dr-btn-explain:not(:disabled) {
-  background: var(--tb-accent-soft);
-  color: var(--tb-accent);
-  box-shadow: inset 0 0 0 0.5px rgba(0, 122, 255, 0.24);
+  color: var(--tb-fg);
 }
 .dr-detail kbd {
   font: inherit;
@@ -394,9 +370,14 @@
   line-height: 1;
   padding: 2px 4px;
   border-radius: 4px;
-  background: rgba(128, 128, 128, 0.14);
+  background: var(--tb-kbd-bg);
+  box-shadow: inset 0 0 0 0.5px var(--tb-kbd-border);
   color: inherit;
   opacity: 0.85;
+}
+.dr-detail button.dr-btn-accept:not(:disabled) kbd {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
 }
 
 .dr-banner {
@@ -472,7 +453,7 @@
   border-top: 0.5px solid var(--tb-separator);
 }
 .dr-explain-body {
-  font-size: 13px;
+  font-size: calc(13px * var(--tb-text-scale));
   line-height: 1.58;
 }
 .dr-explain-body > :first-child {
@@ -513,4 +494,20 @@
 }
 .dr-status-error {
   color: var(--tb-red);
+}
+
+/* A change the last follow-up revision brought in: a small accent dot in the list, an accent underline in the text. */
+.dr-fresh {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tb-accent);
+}
+.dr-chg[data-fresh] {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--tb-accent) 55%, transparent);
+}
+/* Current and fresh: both the ring and the underline. */
+.dr-chg[data-current][data-fresh] {
+  box-shadow: 0 0 0 1.75px var(--dr-current), inset 0 -2px 0 color-mix(in srgb, var(--tb-accent) 55%, transparent);
 }

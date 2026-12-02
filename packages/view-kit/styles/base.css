@@ -25,8 +25,7 @@
   background: var(--tb-card-elevated);
 }
 
-.tb-content,
-.tb-reasoning-body {
+.tb-content {
   font-size: var(--tb-size-content);
   line-height: var(--tb-leading-content);
 }
@@ -275,7 +274,69 @@
 }
 .tb-reasoning-body {
   padding: 0 12px 10px;
-  font-size: 13px;
+  font-size: calc(13px * var(--tb-text-scale));
+  line-height: var(--tb-leading-content);
+}
+
+/* Follow-up conversation: messages as bubbles, answers as cards, revisions as one line */
+.tb-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tb-thread-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tb-thread-question {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: var(--tb-accent-soft);
+  color: var(--tb-fg);
+  font-size: var(--tb-size-content);
+  line-height: var(--tb-leading-content);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tb-thread-status {
+  padding: 0 2px;
+}
+.tb-thread-status.tb-thread-error {
+  color: var(--tb-danger);
+}
+/* A revision: one compact line under the request, on the right like it. */
+.tb-thread-status.tb-thread-revision {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  max-width: 85%;
+  font-size: var(--tb-size-small);
+  color: var(--tb-muted);
+}
+.tb-thread-mark {
+  font-weight: 500;
+}
+.tb-thread-mark::before {
+  content: "✓ ";
+  color: var(--tb-accent);
+}
+.tb-thread-undone .tb-thread-question,
+.tb-thread-undone .tb-thread-status {
+  opacity: 0.55;
+}
+.tb-thread-undone .tb-thread-mark::before {
+  content: "↶ ";
+  color: var(--tb-muted);
+}
+.tb-thread-plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ───────── Markdown ───────── */
@@ -413,7 +474,7 @@ pre.tb-code > code {
   background: none;
   padding: 9px 11px 10px;
   white-space: pre;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--tb-text-scale));
   line-height: 1.5;
 }
 .tb-code-copy {
@@ -506,4 +567,36 @@ pre.tb-code > code {
 }
 .katex {
   color: inherit;
+}
+
+/* What the last follow-up revision changed (see src/revision.ts): new text on a soft accent
+   background, a removal as a thin accent bar. Hover shows what was removed. */
+mark.tb-rev {
+  background: var(--tb-accent-soft);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1.5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.tb-rev-del {
+  position: relative;
+  display: inline-block;
+  width: 2px;
+  height: 0.78em;
+  margin: 0 1px;
+  border-radius: 1px;
+  background: var(--tb-accent);
+  vertical-align: -0.06em;
+  opacity: 0.65;
+  transition: opacity 110ms ease;
+}
+/* A wider target for the pointer than the bar itself, without moving the text. */
+.tb-rev-del::after {
+  content: "";
+  position: absolute;
+  inset: -3px -5px;
+}
+.tb-rev-del:hover {
+  opacity: 1;
 }

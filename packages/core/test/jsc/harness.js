@@ -115,6 +115,7 @@
       ended: {},
       toolbars: {},
       resized: {},
+      followUps: {},
       errors: {},
       actions: [],
       http: [],
@@ -243,6 +244,9 @@
       },
       viewCommandsChanged: (sessionId, toolbarJson) => {
         (rec.toolbars[sessionId] = rec.toolbars[sessionId] || []).push(JSON.parse(toolbarJson));
+      },
+      followUpChanged: (sessionId, followUpJson) => {
+        (rec.followUps[sessionId] = rec.followUps[sessionId] || []).push(JSON.parse(followUpJson));
       },
       runEnded: (sessionId, stateJson) => {
         const state = JSON.parse(stateJson);
@@ -718,6 +722,198 @@
       equal(p4 && [p4.status, p4.error.code], ["error", "step_not_found"], "a TypeScript user step is refused with step_not_found");
       check(p4 && /TypeScript/.test(p4.error.message) && /toolery build/.test(p4.error.message), "and the message says to run toolery build", p4 && p4.error.message);
       check(rec.reads.includes("user/tools/echo|./steps/echo.js"), "the user step was read from the tool folder", rec.reads.join(","));
+    },
+  );
+
+  scenario(
+    "follow-up",
+    () => {
+      const ctx = { translate: "panel-r", ask: "panel-t", formula: "panel-f", echo: "panel-e", bodies: [], formulaTurns: 0 };
+      const ask = {
+        folder: "user/tools/ask",
+        file: "ask/tool.json",
+        text: JSON.stringify({
+          api: 0,
+          id: "ask",
+          name: "Ask",
+          version: "1",
+          input: ["text"],
+          steps: [{ id: "answer", use: "core/llm", with: { system: "Answer briefly.", prompt: "Q: {{text}}", vars: { text: "$input.text" }, maxTokens: 64 } }],
+          view: { use: "core/markdown", with: { text: "$steps.answer.text" } },
+          followUp: { step: "answer", placeholder: { en: "Ask about it", "zh-Hans": "继续追问" } },
+        }),
+      };
+      const revised = (text, note) => `<revised_result>\n${text}\n</revised_result>\n${note}`;
+      const host = makeHost({
+        respond: (request) => {
+          const body = JSON.parse(request.body);
+          ctx.bodies.push(body);
+          const last = body.messages[body.messages.length - 1];
+          const text = typeof last.content === "string" ? last.content : JSON.stringify(last.content);
+          // The formula tool's own step: its first reply, then its revisions.
+          if (request.providerId === "replay-vision") {
+            if (text === "the subscript is n, not m") return { chunks: openAiStream(["<revis", "ed_result>\nx_n", " - 1\n</revised", "_result>\nFixed."], 4) };
+            if (text === "it is a plus") return { chunks: openAiStream([revised("x_n + 1", "Plus now.")], 4) };
+            return { chunks: openAiStream(["x_m - 1"], 4) };
+          }
+          if (text === "more formal") return { chunks: openAiStream([revised("您好，各位。", "更正式了。")], 5) };
+          if (text === "Why?") return { chunks: openAiStream(["It is ", "polite."], 6) };
+          if (text === "Why so short?") return { chunks: openAiStream(["Because ", "you ", "asked."], 6), gapMs: 20 };
+          if (text.startsWith("Q: ")) return { chunks: openAiStream(["Forty-two."], 6) };
+          return { chunks: openAiStream(TRANSLATION, 7) };
+        },
+        onEnded: (sessionId, state) => {
+          if (sessionId === ctx.translate && !ctx.revised) {
+            ctx.revised = true;
+            schedule(0, () => {
+              ctx.empty = JSON.parse(host.api.followUp(sessionId, "   "));
+              ctx.nothingToUndo = JSON.parse(host.api.followUpUndo(sessionId));
+              ctx.accepted = JSON.parse(host.api.followUp(sessionId, "  more formal "));
+              ctx.inFlight = JSON.parse(host.api.followUpUndo(sessionId));
+            }, "translate revise");
+          } else if (sessionId === ctx.translate && !ctx.asked) {
+            ctx.asked = true;
+            ctx.revisionEnd = state;
+            schedule(0, () => host.api.followUp(sessionId, "Why?"), "translate question");
+          }
+          if (sessionId === ctx.formula && state.status === "done" && ctx.formulaTurns < 2) {
+            const instruction = ctx.formulaTurns === 0 ? "the subscript is n, not m" : "it is a plus";
+            ctx.formulaTurns += 1;
+            schedule(0, () => host.api.followUp(sessionId, instruction), "formula revise");
+          }
+          if (sessionId === ctx.echo && !ctx.echoed) {
+            ctx.echoed = true;
+            schedule(0, () => (ctx.none = JSON.parse(host.api.followUp(sessionId, "more formal"))), "echo follow-up");
+          }
+          if (sessionId === ctx.ask && !ctx.questioned) {
+            ctx.questioned = true;
+            fromView(host.api, sessionId, { type: "follow-up", instruction: "Why so short?" });
+          }
+        },
+        onPost: (sessionId, message) => {
+          // Once the question about the revised translation is answered: undo the revision.
+          const followUp = message.type === "snapshot" && message.snapshot.followUp;
+          if (sessionId !== ctx.translate || ctx.undone || !followUp || followUp.turns.length !== 2) return;
+          ctx.undone = true;
+          schedule(0, () => {
+            ctx.undo = JSON.parse(host.api.followUpUndo(sessionId));
+            ctx.afterUndo = JSON.parse(host.api.sessionState(sessionId));
+            ctx.undoAgain = JSON.parse(host.api.followUpUndo(sessionId));
+          }, "translate undo");
+        },
+      });
+      ctx.host = host;
+      const echo = { folder: "user/tools/echo", file: "echo/tool.json", text: FIXTURE.files["user/tools/echo"]["tool.json"] };
+      ctx.load = JSON.parse(host.api.loadTools(JSON.stringify({ tools: bundledSources().concat([ask, echo]) })));
+      const input = { kind: "text", text: "Hello everyone.", source: "selection" };
+      host.api.start(JSON.stringify({ sessionId: ctx.translate, toolId: "translate", input, view: {} }));
+      host.api.start(JSON.stringify({ sessionId: ctx.ask, toolId: "ask", input: { kind: "text", text: "The answer?", source: "typed" }, view: {} }));
+      host.api.start(JSON.stringify({ sessionId: ctx.echo, toolId: "echo", input, view: {} }));
+      host.api.start(
+        JSON.stringify({ sessionId: ctx.formula, toolId: "formula-latex", input: { kind: "image", image: { id: "img-f", mime: "image/png", width: 64, height: 32 }, source: "screenshot" } }),
+      );
+      ctx.early = JSON.parse(host.api.followUp(ctx.translate, "more formal"));
+      ctx.unknown = JSON.parse(host.api.followUp("nope", "more formal"));
+      ctx.unknownUndo = JSON.parse(host.api.followUpUndo("nope"));
+      fromView(host.api, ctx.translate, { type: "ready" });
+      fromView(host.api, ctx.ask, { type: "ready" });
+      return ctx;
+    },
+    (ctx) => {
+      const { rec, api } = ctx.host;
+      const summary = (id) => ctx.load.tools.find((t) => t.id === id);
+      const refused = (result) => [result && result.ok, result && result.error && result.error.code];
+      const translate = summary("translate").followUp;
+      equal(translate && translate.step, "translate", "ToolSummary.followUp of translate");
+      check(translate && /^Ask about the translation/.test(translate.placeholder) && !("mode" in translate), "its placeholder is in the interface language; no mode", JSON.stringify(translate));
+      equal(summary("echo").followUp, null, "ToolSummary.followUp is null for a tool without one");
+      equal(summary("grammar-review").followUp && summary("grammar-review").followUp.step, "fix", "ToolSummary.followUp of grammar-review");
+      equal(summary("formula-latex").followUp && summary("formula-latex").followUp.step, "recognize", "ToolSummary.followUp of formula-latex");
+      equal(summary("ask").followUp, { step: "answer", placeholder: "Ask about it" }, "ToolSummary.followUp of a tool of the user's");
+      equal(refused(ctx.early), [false, "bad_request"], "a follow-up before the run is done is refused");
+      equal(refused(ctx.none), [false, "bad_request"], "a follow-up for a tool without followUp is refused");
+      check(ctx.none && /declares no followUp/.test(ctx.none.error.message), "because the tool declares none", JSON.stringify(ctx.none));
+      equal(refused(ctx.unknown), [false, "bad_request"], "a follow-up for an unknown session is refused");
+      equal(refused(ctx.unknownUndo), [false, "bad_request"], "an undo for an unknown session is refused");
+      equal(refused(ctx.empty), [false, "bad_request"], "an empty follow-up is refused");
+      equal(refused(ctx.nothingToUndo), [false, "bad_request"], "an undo with nothing to go back to is refused");
+      equal(ctx.accepted, { ok: true }, "followUp answers {ok:true}");
+      equal(refused(ctx.inFlight), [false, "bad_request"], "an undo while a follow-up is in flight is refused");
+
+      // A revision in core/llm: a new run, ended through runEnded.
+      const ends = rec.ended[ctx.translate] || [];
+      equal(ends.map((s) => s.status), ["done", "done"], "the first result and the revision both ended done");
+      const [base, revision] = ends;
+      check(revision && revision.runId !== base.runId, "the revision is a new run", JSON.stringify(ends.map((s) => s.runId)));
+      equal(revision && revision.steps.translate.output, { text: "您好，各位。", reasoning: null, finishReason: "stop" }, "the revised translation, in core/llm's output shape");
+      equal(revision && [revision.steps.normalize, revision.steps.detect, revision.steps.target, revision.steps.prompt], [base.steps.normalize, base.steps.detect, base.steps.target, base.steps.prompt], "earlier steps carried over");
+      const reviseBody = ctx.bodies.find((b) => b.messages[b.messages.length - 1].content === "more formal");
+      equal(reviseBody && reviseBody.messages.map((m) => m.role), ["system", "user", "assistant", "user"], "follow-up request: prompt, first result, message");
+      equal(reviseBody && reviseBody.messages[2].content, TRANSLATION.join(""), "the first result as the assistant's reply");
+      check(reviseBody && reviseBody.messages[0].content.includes("\n\nYou completed the task above for the user"), "the follow-up note after the tool's system prompt", "");
+      const questionBody = ctx.bodies.find((b) => b.messages[b.messages.length - 1].content === "Why?");
+      equal(questionBody && questionBody.messages[4].content, "<revised_result>\n您好，各位。\n</revised_result>\n更正式了。", "the revision replayed in its tags with its note");
+
+      // The question, then the undo.
+      equal(ctx.undo, { ok: true }, "followUpUndo answers {ok:true}");
+      equal(ctx.afterUndo && ctx.afterUndo.runId, base.runId, "after undo the session's run is the first result again");
+      equal(refused(ctx.undoAgain), [false, "bad_request"], "nothing more to undo");
+      const states = rec.followUps[ctx.translate] || [];
+      const last = states[states.length - 1];
+      equal(last, {
+        placeholder: translate.placeholder,
+        available: true,
+        turns: [
+          { kind: "revision", instruction: "more formal", note: "更正式了。", undone: true },
+          { kind: "answer", instruction: "Why?", text: "It is polite." },
+        ],
+        pending: null,
+        undoable: 0,
+      }, "followUpChanged after undo: the revision marked undone, nothing left to undo");
+      check(states.some((s) => s.undoable === 1), "undoable was 1 after the revision", JSON.stringify(states.map((s) => s.undoable)));
+      check(states.some((s) => s.pending && s.pending.kind === "revision"), "the pending message's kind was reported", "");
+      const answering = states.filter((s) => s.pending && s.pending.kind === "answer" && s.pending.status === "running");
+      equal(answering.length, 1, "followUpChanged once when the answer's kind is known, not for every streamed piece");
+      const snaps = snapshotsOf(rec, ctx.translate);
+      equal(snaps[snaps.length - 1].state.runId, base.runId, "the last snapshot shows the first result again");
+
+      // A tool's own step script, with answerFollowUp from require("@toolery/protocol").
+      const formulaEnds = rec.ended[ctx.formula] || [];
+      equal(formulaEnds.map((s) => [s.status, s.steps.clean.output && s.steps.clean.output.latex]), [["done", "x_m - 1"], ["done", "x_n - 1"], ["done", "x_n + 1"]], "the formula and its two revisions");
+      const formulaBodies = ctx.bodies.filter((b) => b.model === "vision-model");
+      equal(formulaBodies.map((b) => b.messages.map((m) => m.role)), [
+        ["system", "user"],
+        ["system", "user", "assistant", "user"],
+        ["system", "user", "assistant", "user", "assistant", "user"],
+      ], "formula requests: the first, then the conversation");
+      const second = formulaBodies[2] && formulaBodies[2].messages;
+      equal(second && second[1], formulaBodies[0].messages[1], "a follow-up sends the same first message, image included");
+      equal(second && [second[2].content, second[4].content], ["x_m - 1", "<revised_result>\nx_n - 1\n</revised_result>\nFixed."], "the first result and the revision");
+      check(second && second[0].content.includes("You completed the task above") && second[0].content.includes("reproduce what is written"), "the step's own note after the follow-up note", second && second[0].content);
+      check(formulaBodies[2] && formulaBodies[2].max_tokens === undefined && formulaBodies[0].max_tokens === 2048, "maxTokens is sent for the result, not for follow-ups", "");
+
+      // A question to a tool of the user's: no new run.
+      const askEnds = rec.ended[ctx.ask] || [];
+      equal(askEnds.map((s) => s.status), ["done"], "a question starts no run");
+      equal(JSON.parse(api.sessionState(ctx.ask)).runId, askEnds[0] && askEnds[0].runId, "the run id stays");
+      const askStates = rec.followUps[ctx.ask] || [];
+      equal(askStates[askStates.length - 1], {
+        placeholder: "Ask about it",
+        available: true,
+        turns: [{ kind: "answer", instruction: "Why so short?", text: "Because you asked." }],
+        pending: null,
+        undoable: 0,
+      }, "the answer joined the turns");
+      const askSnaps = snapshotsOf(rec, ctx.ask);
+      check(askSnaps.some((s) => s.followUp && s.followUp.pending && s.followUp.pending.text && s.followUp.pending.text.length < 18), "snapshots carried the answer as it streamed", "");
+      const askBody = ctx.bodies.find((b) => JSON.stringify(b).includes("Why so short?"));
+      check(askBody && askBody.messages[0].content.startsWith("Answer briefly.\n\nYou completed the task above"), "the follow-up note follows the tool's system prompt", askBody && askBody.messages[0].content);
+      check(askBody && askBody.max_tokens === undefined, "no maxTokens for a follow-up", "");
+      check(!rec.logs.some((l) => l.level === "error"), "no error logs", JSON.stringify(rec.logs.filter((l) => l.level === "error")));
+      api.close(ctx.translate);
+      api.close(ctx.ask);
+      api.close(ctx.formula);
+      api.close(ctx.echo);
     },
   );
 

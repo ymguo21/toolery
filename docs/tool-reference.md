@@ -10,6 +10,7 @@ The complete description of the tool format, api version 0. For a walk-through, 
 - [Input](#input)
 - [`panel`](#panel)
 - [Actions](#actions)
+- [Follow-up](#follow-up)
 - [Core steps](#core-steps)
 - [Core views](#core-views)
 - [The step API](#the-step-api)
@@ -54,6 +55,7 @@ Installable folder (what the app and the development host load): `tool.json`, th
 | `view` | object `{ use, with? }` | yes | What shows the result. |
 | `on` | object: event name → array of steps | no | Handlers run when the view emits the event. |
 | `actions` | array of action names | no | What the view may ask the host to do. Default `[]`. See [Actions](#actions). |
+| `followUp` | object `{ step, placeholder? }` | no | Lets the user keep working on the result by typing below it: questions, and changes that can be undone. See [Follow-up](#follow-up). |
 
 A **localized string** is either a non-empty string or an object that maps BCP 47 language tags to strings, for example `{ "en": "Summarize", "zh-Hans": "摘要" }`. The object needs at least one entry. The host picks the entry for the interface language: the exact tag, then shorter forms of it (`zh-Hans-CN` → `zh-Hans` → `zh`), compared without regard to case; then `en`; then the first entry.
 
@@ -209,6 +211,84 @@ The tool's author decides; it is not a user setting. `formula-latex` uses `"scre
 
 The result of an action is a JSON value, usually `null`, or an error.
 
+## Follow-up
+
+With `followUp`, the panel offers an input field below the result once the run has ended `done`, and an undo control beside it. Both belong to the host (the app draws them natively, the development host in its page); views draw neither.
+
+```json
+"followUp": { "step": "translate", "placeholder": { "en": "Ask, or ask for a change", "zh-Hans": "提问，或提出修改" } }
+```
+
+| Key | Rules |
+|---|---|
+| `step` | Id of a step in `steps` (not one under `on`). That step gets `context.followUp`. |
+| `placeholder` | Optional localized string: the hint in the input field. |
+
+Unknown keys are errors. Without `followUp` the tool has no follow-up.
+
+**One conversation per panel.** Each message the user types runs `step` once more on the version the panel shows, with its `with` resolved as in the main run and with `context.followUp`; no other step runs yet. The step decides what the message is and returns one of two things (and may publish partials of the same shape with `context.progress`):
+
+```ts
+{ kind: "answer", text: string }                                // a question: the answer joins the conversation, the result stays
+{ kind: "revision", output: JsonObject, note?: string | null }  // a change: `output` replaces the step's output, same shape as its ordinary output
+```
+
+Anything else fails the message with `step_failed`.
+
+- **An answer** starts no run: the result and the run id stay as they are. The partial text streams in `snapshot.followUp.pending`, then the answer joins `turns`.
+- **A revision** shows as a new run from its first partial (or its result) on, so a view needs nothing new to show it: a new run id, the input and parameter values of the version it revises, the steps before `step` `done` at once with their earlier outputs, `step` running with the partial `output`, the later steps pending. When the step returns, it is `done` and the later steps run. A run that ends `done` becomes the current version and the revision joins `turns`. If `step` or a later step fails, or the revision is stopped, the run ends `error` or `cancelled`, nothing joins `turns`, and the next message builds on the last good version.
+- **Undo** (the host's control) goes back one version: the run of the previous version becomes the panel's run again, with its run id, its state, its `on` handlers and further follow-ups, as if it had never been replaced. The revision it undoes stays in `turns`, marked `undone`; the conversation is never shortened. Up to 5 versions back; there is no redo. While a failed or stopped revision is shown, undo goes back to the version it tried to revise, without using up a step. Undo is refused while a message is in flight and when there is nothing to go back to.
+- One message at a time: a new one stops the one in flight, whichever kind. `cancel` (the view's, or the host's) stops it too, and leaves the version's `on` handlers working.
+- A message is accepted only when the tool declares `followUp` and the panel has a run that ended `done` since the last rerun; it is trimmed, and an empty one is refused. A rerun with new text or parameters, or a retry of an ordinary run, starts over and clears the conversation and the versions; a retry (`rerun` with nothing changed) while a failed or stopped revision is shown repeats that message. The conversation lives in memory while the panel is open; there is no limit on the number of messages.
+
+What the step sees (`context.followUp`, present only for `step`, only while it runs for a follow-up):
+
+```ts
+interface StepFollowUp {
+  instruction: string;            // what the user typed, trimmed
+  current: JsonObject;            // the step's output in the version the panel shows now
+  original: JsonObject;           // the step's first output, where the conversation starts
+  turns: (                        // the conversation so far, oldest first
+    | { kind: "answer"; instruction: string; text: string }
+    | { kind: "revision"; instruction: string; output: JsonObject; note: string | null; undone: boolean }
+  )[];
+}
+```
+
+[`core/llm`](#corellm) handles follow-ups. A step of your own that calls the AI gets the same behaviour from `answerFollowUp(context, request, options?)` in `@toolery/protocol`: give it the request of an ordinary run (system prompt, first user message, temperature) and return what it returns:
+
+```ts
+import { answerFollowUp, defineStep } from "@toolery/protocol";
+
+// in run(input, context), with `request` built as for the first run:
+if (context.followUp) return { ...(await answerFollowUp(context, request)) };
+```
+
+`options.note` adds sentences of the tool's own to the follow-up note. `tools/formula-latex/steps/recognize.ts` is a complete example: it sends the screenshot again, or the LaTeX the user gave, and adds a note saying that a requested change wins over its prompt's "reproduce what is written". A step that does not call the AI decides with its own logic and returns either kind.
+
+The three bundled tools have follow-up: questions and changes about a translation (Translate), about the review's changes (Grammar review), and about a formula (Formula to LaTeX, in its own step).
+
+What views and hosts see (`snapshot.followUp`, present whenever the tool declares `followUp`):
+
+```ts
+interface FollowUpState {
+  placeholder: string | null;     // in the interface language
+  available: boolean;             // a follow-up would be accepted now
+  turns: (                        // completed messages, oldest first; the current version is in `props`
+    | { kind: "answer"; instruction: string; text: string }
+    | { kind: "revision"; instruction: string; note: string | null; undone?: boolean }
+  )[];
+  pending: {                      // the message in progress, or the last one that failed or was stopped
+    instruction: string;
+    status: "running" | "error";
+    kind: "answer" | "revision" | null;   // null until the step has said which it is
+    text?: string;                // the partial answer; a revision's partial output is in `state`
+    error?: ErrorInfo;            // code "cancelled" when it was stopped
+  } | null;
+  undoable: number;               // how many times undo is possible now, 0 to 5 (one more while a failed or stopped revision is shown)
+}
+```
+
 ## Core steps
 
 All core steps reject input of the wrong type with `step_failed`, naming the key.
@@ -232,6 +312,15 @@ One AI request, sent to the provider the user chose for the tool, streamed into 
 Other keys are rejected. Placeholders are `{{name}}` (spaces inside the braces are allowed; names are letters, digits, `_`, `-` and `.`). They are filled in one pass, so placeholders inside inserted values stay as they are. A value that is not a string is inserted as JSON text. A placeholder without a value in `vars` fails the step. Keep user text in `vars`, never in the template itself.
 
 Output: `{ text: string, reasoning: string | null, finishReason: "stop" | "length" | "content_filter" | "other" }`. While the answer streams, the partial output has the same shape with `finishReason: null`. `reasoning` holds what a model exposed as its reasoning (from a separate field, or from a `<think>` block at the start of the reply), and `text` has it removed.
+
+**On a follow-up** (when it is the tool's `followUp.step`), `core/llm` builds the system prompt and the first user message as for an ordinary run (same files, vars and image) and hands them to `answerFollowUp` from `@toolery/protocol` ([`follow-up.ts`](../packages/protocol/src/follow-up.ts)), which a tool's own step can call too:
+
+- System: the tool's system prompt (if any), a blank line, then a fixed note (`FOLLOW_UP_NOTE`). It tells the model that the user continues the conversation about its result, and to decide per message: to change the result, reply with the complete revised result between `<revised_result>` and `</revised_result>` on lines of their own, following every rule given for the result and its format, changing only what is asked, the later of conflicting requests winning, then optionally one short sentence saying what changed; for anything else, answer directly, without the tags and without the result's formatting rules.
+- Messages: the first user message; the first result (`original.text`) as the assistant's reply; every turn as it happened (the instruction, then the answer, or the revised result in its tags followed by its note); the new instruction. When the version the panel shows is not the last result in that transcript (the user undid something), the new message first says so and restates the current result in the tags.
+- `temperature` stays; `maxTokens` and `responseFormat` are not sent: a reply may be an answer, and a JSON mode would forbid the tags.
+- The reply is a revision exactly when it starts with `<revised_result>` (leading whitespace allowed): the text up to `</revised_result>` (to the end when it never comes) is the new `text`, and what follows is the note. Anything else is an answer, as written. Partials are published once the start of the reply tells which it is; a partial closing tag is held back. A revision's `output` is `{ text, reasoning, finishReason }`, the step's ordinary output.
+
+A first result, earlier revision or current version without a non-empty `text`, an empty reply and an empty revised result fail the message with `step_failed`.
 
 ### `core/normalize-text`
 
@@ -306,12 +395,15 @@ It emits no events. Commands (see [Views](views.md#commands-and-the-toolbar)):
 
 | Command | Shortcut | When |
 |---|---|---|
-| `cancel` | ⌘. | while running |
-| `retry` | ⌘R | after an error (the error panel has the button) or a cancellation |
-| `copy` | ⇧⌘C | primary; enabled when there is text |
+| `cancel` | none (Esc closes the panel, which stops the run) | while running |
+| `retry` | ⌘R | after an error (the error panel has the button) or a cancellation; once there is a result, "Regenerate" with no toolbar button |
+| `copy` | ⌘C (selected text is copied as usual) | primary; enabled when there is text |
+| `replace` | ⌘↩ | when `replace-selection` is allowed and the input came from a selection |
 | `close` | Esc | when `close` is allowed; no toolbar button |
 
-Actions it uses: `copy` (the copy command and the copy button of code blocks), `open-url` (links in the text), `close`. Without `copy` it falls back to the page's clipboard API.
+Actions it uses: `copy` (the copy command and the copy button of code blocks), `replace-selection`, `open-url` (links in the text), `close`. Without `copy` it falls back to the page's clipboard API.
+
+With a [follow-up](#follow-up) it shows the conversation below the result: each message, each answer as Markdown (the pending one as it streams), a line for each revision (dimmed once undone), and why a message failed. A new version from a revision or an undo arrives as `text` like any result; the copy command copies the version shown. Once a revision is done, the words it changed relative to the version before it are marked (new text on a soft blue background, a thin blue bar where text was removed); an undo brings back the marks of the version it returns to. The user can turn the marks off in Settings (`markRevisions` in the snapshot).
 
 ### `core/diff-review`
 
@@ -330,20 +422,24 @@ Commands:
 
 | Command | Shortcut | Toolbar button | When |
 |---|---|---|---|
-| `cancel` | Esc | yes | while the revision streams |
-| `retry` | ⌘R | no (the error panel has it) | after an error or a cancellation |
-| `previous`, `next` | K, J (also ↑ ↓) | no | while reviewing |
-| `accept`, `reject` | A, R (also ↩ Y, ⌫ Delete N) | no (on the change card) | while reviewing |
-| `explain` | E (also ?) | no (on the change card) | while reviewing |
-| `accept-all` | ⇧A | yes | some change is not accepted |
-| `reject-all` | ⇧R | no | some change is not rejected |
-| `explain-all` | ⇧E | yes | some change can be explained |
-| `undo` | ⌘Z (also U) | no | there is something to undo |
+| `cancel` | none | yes | while the revision streams |
+| `retry` | ⌘R | no (the error panel has it) | after an error or a cancellation, and once there is a result |
+| `previous`, `next` | ↑ ↓ | no | while reviewing |
+| `accept` | ↩ | no (on the change card) | while reviewing |
+| `reject` | ⌫ (also Delete) | no (on the change card) | while reviewing |
+| `accept-all` | none | yes | some change is not accepted |
+| `reject-all` | none | yes | some change is not rejected |
+| `explain-all` | none | yes | some change can be explained |
+| `undo` | ⌘Z | no | a decision to undo |
 | `replace` | ⌘↩ | yes, primary | while reviewing, `replace-selection` allowed and the input came from a selection |
-| `copy` | ⇧⌘C | no (on the text card) | while reviewing, or when there are no changes |
+| `copy` | ⌘C | no (on the text card) | while reviewing, or when there are no changes |
 | `close` | Esc | no | when `close` is allowed |
 
+Explaining one change is a button on the change card. One change is open at a time: the first undecided one when the review starts; each decision closes it and opens the next undecided one (wrapping to the top), and none when everything is decided.
+
 Actions it uses: `replace-selection`, `copy`, `close`. Undecided changes count as accepted for replace and copy. Changes that delete a line break start out rejected.
+
+With a [follow-up](#follow-up) it shows the conversation below the review, as `core/markdown` does. An answer starts no run, so the decisions, the current change and open explanations stay as they are while it is answered; `explain` keeps working beside it. When a revision, an undo or a rerun brings a new diff of the same original text, each decision already made carries over to the same change in the new diff (same removed and inserted text, matched in document order); new or altered changes are undecided, and the first undecided change opens. The changes a revision brought in get a blue dot (unless the user turned revision marks off).
 
 ## The step API
 
@@ -398,6 +494,7 @@ Step code runs in JavaScriptCore in the app and in a Node `vm` context in the de
 | `settings` | `{ languages: { primary, secondary }, locale }` | The user's languages and the interface language. |
 | `readText(path)` | `Promise<string>` | Reads a UTF-8 file in the tool folder. The path is relative to the folder, with or without `./`. A path that leaves the folder fails with `permission_denied`; a missing file with `step_failed`. |
 | `progress(partial)` | | Publishes a partial output (a JSON object) while the step runs; each call replaces the previous one. The view sees it as the step's output. Ignored after cancellation. |
+| `followUp` | `StepFollowUp` or absent | Only for the manifest's `followUp.step`, only while it runs for a follow-up: the instruction, the current and the first output of the step, and the conversation so far. The step returns an answer or a revision. See [Follow-up](#follow-up). |
 
 ### AI requests
 
@@ -448,7 +545,7 @@ throw new TooleryError({ code: "unsupported_input", message: "There is no text t
 | `quota` | The account is out of credit or over its quota. |
 | `rate_limit` | Too many requests. |
 | `model_not_found` | The provider does not know the model. |
-| `bad_request` | The provider refused the request, or a request from a view or host was malformed. |
+| `bad_request` | The provider refused the request, a request from a view or host was malformed, or a host's follow-up or undo was refused. |
 | `content_filter` | The provider's content filter blocked the prompt or the answer. |
 | `server` | The provider failed or is overloaded. |
 | `network` | The connection failed, or a stream ended without the provider's end signal. |
@@ -487,6 +584,7 @@ interface PipelineState {
 - Cancelling ends the run as `cancelled` at once. The step that was running becomes `error` with code `cancelled` and keeps its partial output. Late results are dropped.
 - A rerun (from the view or a toolbar control) cancels the current run and starts a new one in the same panel. Parameter changes accumulate. New text replaces `input.text` and drops `input.ocr` and `input.image`, which belong to the screenshot, not to the edited text. Text sent for an image input is ignored.
 - Steps under `on` do not appear in `steps`; their result goes to the view as the answer to its `emit`. Cancelling a run also cancels its handlers.
+- A follow-up that revises the result is a new run whose steps before the follow-up step start `done` with the outputs of the version it revises. A follow-up answered with an answer changes no run state; the answer is in `snapshot.followUp`. Undo makes an earlier run current again, with its run id and state. See [Follow-up](#follow-up).
 
 ## Limits the validator enforces
 
@@ -502,5 +600,6 @@ interface PipelineState {
 - `icon`: an object with a non-empty `symbol` and, optionally, one of the nine `color` names.
 - `with`: JSON values only; references well-formed; `$event` only under `on`.
 - `actions`: only the five known names.
+- `followUp`: only `step` and `placeholder`; `step` is the id of a step in `steps`; `placeholder` a localized string.
 
 `toolery check` also checks that every `./` file the manifest names exists, a step either as its `.js` file or as the `.ts` file it is built from. Installing a tool in the app checks that every `./` file exists in the chosen folder as the app loads it (a step as its `.js` file); a source folder whose steps are still TypeScript is refused with a message that says to run `toolery build` and install the folder it writes. Limits on what a view declares as commands are listed in [Views](views.md#limits).

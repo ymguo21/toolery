@@ -9,9 +9,17 @@ import {
   createCommandBar,
   el,
   ErrorArea,
+  FollowUpThread,
   hostMarkdown,
   languageName,
+  markdownAnswers,
+  markRevision,
+  autoGrow,
   ReasoningBlock,
+  renderMarkdown,
+  RevisionTracker,
+  setHtml,
+  replaceCommand,
   SHORTCUTS,
   StatusLine,
   stringProp,
@@ -20,8 +28,6 @@ import {
   type ViewOptions,
 } from "@toolery/view-kit";
 import { strings } from "./strings.ts";
-
-const RETRANSLATE = { key: "Enter", mod: true };
 
 /**
  * The translate view: editable source card on top, Markdown translation card below.
@@ -44,15 +50,14 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const sourceLang = el("span", { class: "tb-lang tb-pill", attrs: { hidden: "" } });
   const retranslatePill = el("button", { class: "tb-pill-button tb-retranslate-pill", attrs: { type: "button", hidden: "" } });
   const copySourceBtn = el("button", { class: "tb-card-btn tb-copy-source", attrs: { type: "button" } });
-  const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "3", spellcheck: "false" } });
-  const sourceHint = el("p", { class: "tb-hint", attrs: { hidden: "" } });
+  const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "1", spellcheck: "false" } });
+  const fitSource = autoGrow(sourceInput);
   const sourcePane = el("section", { class: "tb-card tb-pane tb-source-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceLang]),
       el("div", { class: "tb-pane-header-right" }, [retranslatePill, copySourceBtn]),
     ]),
     sourceInput,
-    sourceHint,
   ]);
 
   // ── Translation card ──
@@ -62,7 +67,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const reasoning = new ReasoningBlock(view);
   const status = new StatusLine();
   const content = el("div", { class: "tb-content", attrs: { "aria-live": "polite" } });
-  const errors = new ErrorArea(view, SHORTCUTS.retry);
+  const errors = new ErrorArea(view, SHORTCUTS.rerun);
   const targetPane = el("section", { class: "tb-card tb-card-elevated tb-pane tb-target-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [targetTitle, targetLang]),
@@ -74,12 +79,16 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     errors.element,
   ]);
 
-  const container = el("div", { class: "tb-view tb-translate-view" }, [toolbar, sourcePane, targetPane]);
+  // The follow-up conversation (questions, and requests that change the translation), below it.
+  const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
+  const container = el("div", { class: "tb-view tb-translate-view" }, [toolbar, sourcePane, targetPane, thread.element]);
   root.replaceChildren(container);
   const markdown = hostMarkdown(content, view);
 
   let locale = "en";
   let translation = "";
+  const revisions = new RevisionTracker();
+  let markedKey = "";
   let lastSourceProp: string | null = null;
   let dirty = false;
   let sourceCopyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,6 +135,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
       values.find((value) => value !== "auto" && base(value) === base(sourceLanguage)) ??
       (values.includes("auto") ? "auto" : undefined);
     sourceInput.value = text;
+    fitSource();
     dirty = false;
     syncDirtyUI();
     view.rerun(target === undefined ? { text } : { text, params: { target } });
@@ -146,7 +156,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
         icon: "retry",
         toolbar: false,
         enabled: sourceInput.value.trim() !== "",
-        shortcut: RETRANSLATE,
+        shortcut: SHORTCUTS.rerun,
         group: "source",
         run: rerunWithSource,
       },
@@ -171,18 +181,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
       },
     ];
     // Only a selection has a place to write back to (not the clipboard, typed text or a screenshot).
-    if (snapshot.tool.actions.includes("replace-selection") && snapshot.state.input.source === "selection") {
-      list.push({
-        id: "replace",
-        label: strings(loc).replace,
-        icon: "replace",
-        primary: true,
-        enabled: translation !== "" && !running,
-        shortcut: { key: "Enter", mod: true, shift: true },
-        group: "output",
-        run: replaceOriginal,
-      });
-    }
+    list.push(...replaceCommand(view, snapshot, { label: strings(loc).replace, enabled: translation !== "", run: replaceOriginal }));
     return [
       ...list,
       ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
@@ -200,10 +199,10 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   function syncDirtyUI(): void {
     const hasText = sourceInput.value.trim() !== "";
     const show = dirty && hasText;
-    sourceHint.hidden = !show;
-    sourceHint.textContent = strings(locale).retranslateHint;
     retranslatePill.hidden = !show;
     retranslatePill.textContent = strings(locale).enterToRetranslate;
+    // The ⇧↩ tip lives in the pill's tooltip: a hint line under the box would push the translation down.
+    retranslatePill.title = strings(locale).retranslateHint;
     copySourceBtn.disabled = !hasText;
   }
 
@@ -252,6 +251,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     if (source !== lastSourceProp) {
       if (!dirty || sourceInput.value === source) {
         sourceInput.value = source ?? "";
+        fitSource();
         dirty = false;
       }
       lastSourceProp = source;
@@ -273,7 +273,15 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     reasoning.update(stringProp(snapshot, "reasoning"), running && !translation, locale);
     status.update(running && !translation, locale);
     markdown.update(translation, { streaming: running, breaks: true });
+    // What the last follow-up revision changed in the translation, once it is done.
+    const before = revisions.update(snapshot, translation);
+    const markKey = JSON.stringify([state.runId, before, translation, locale]);
+    if (markKey !== markedKey) {
+      markedKey = markKey;
+      markRevision(content, before, (source, into) => setHtml(into, renderMarkdown(source, { breaks: true })), t(locale, "removedPrefix"));
+    }
     errors.update(snapshot);
+    thread.update(snapshot);
     bar.refresh();
   });
   const stopResize = view.autoResize(container);
@@ -283,6 +291,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     bar.destroy();
     stopResize();
     markdown.destroy();
+    thread.destroy();
     if (sourceCopyTimer) clearTimeout(sourceCopyTimer);
     if (translationCopyTimer) clearTimeout(translationCopyTimer);
   };

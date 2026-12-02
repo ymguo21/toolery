@@ -79,6 +79,7 @@ summarize/
 |---|---|---|
 | **参数** | 用户在设置里或面板工具栏上直接调整的选项 | 翻译的目标语言 |
 | **图片** | 把截图直接交给视觉模型 | 公式转 LaTeX |
+| **追问** | 结果出来后在下方提问或提出修改，不必离开面板；修改可以撤销 | 三个工具都有：问翻译某个词什么意思，或说“更自然一点”；问语法纠正为什么改这个词，或说“这里用 whereas”；问公式转 LaTeX 某个符号，或说“在等号处对齐” |
 | **自己的步骤** | 在调用 AI 之前、之间或之后运行的 TypeScript / JavaScript | 翻译的提示词选择 |
 | **事件** | 从界面里触发后续的 AI 调用 | 语法纠正的“解释” |
 | **自己的界面** | 任意 HTML 页面，显示在面板里 | 翻译、公式转 LaTeX |
@@ -126,8 +127,8 @@ Toolery 自带三个工具。它们没有任何特权：加载方式和你的工
 | 工具 | 能做什么 | 能学到什么 |
 |---|---|---|
 | 🌐 **翻译** | 翻译文字或截图，单个词给出词典释义 | 串联核心步骤、TypeScript 步骤、带工具栏参数的自定义界面 |
-| ✅ **语法纠正** | 纠正语法，再像修订模式一样逐条接受或拒绝 | `core/diff-review` 界面，以及用事件触发“解释”，全程不写代码 |
-| ∑ **公式转 LaTeX** | 把公式截图转成 LaTeX，并实时预览 | 图片输入、视觉模型、用 KaTeX 渲染的自定义界面 |
+| ✅ **语法纠正** | 纠正语法，再像修订模式一样逐条接受或拒绝 | `core/diff-review` 界面，用事件触发“解释”，以及保留已做决定的追问，全程不写代码 |
+| ∑ **公式转 LaTeX** | 把公式截图转成 LaTeX，并实时预览 | 图片输入、视觉模型、用 KaTeX 渲染的自定义界面、自己处理追问的步骤 |
 
 任何一个都可以复制一份，换个 `id`，然后随意改成你想要的样子。
 
@@ -142,13 +143,13 @@ Toolery 自带三个工具。它们没有任何特权：加载方式和你的工
 
 预编译的通用安装包可在 [GitHub Releases](https://github.com/ymguo21/toolery/releases) 下载；每次推送到 `main` 也会在 [GitHub Actions](https://github.com/ymguo21/toolery/actions) 自动构建并上传。
 
-预编译版本使用**临时签名（ad-hoc）**，未经过 Apple 公证。将 `Toolery.app` 移入 `/Applications` 后，首次打开前请先清除隔离属性：
+打开磁盘映像（`Toolery-<版本>.dmg`），把 **Toolery** 拖进“**应用程序**”文件夹。
 
-```sh
-xattr -cr /Applications/Toolery.app
-```
+预编译版本使用**临时签名（ad-hoc）**，未经过 Apple 公证，第一次打开时会被 macOS 拦下。打开“**系统设置 → 隐私与安全性**”，找到 Toolery 被阻止的提示，点“**仍要打开**”即可。（也可以在终端里执行一次 `xattr -cr /Applications/Toolery.app`。）
 
-首次启动时，Toolery 会打开主窗口，在那里添加 AI 服务商、启用工具、设置快捷键。应用需要在“系统设置 → 隐私与安全性”里授予两项权限：**辅助功能**，用来读取选中的文字并写回结果；**屏幕录制**（较新的系统里叫“录屏与系统录音”），用来截图。
+首次启动时会出现设置向导，带你完成剩下的步骤：如果还不在“应用程序”文件夹里就先移过去；授予**辅助功能**权限（必需，用来读取选中的文字并写回结果）和**屏幕录制**权限（可选，用来截图；较新的系统里叫“录屏与系统录音”）；连接一个 AI Provider；设一个打开面板的快捷键。之后可以在“设置 → 通用”里再次打开向导。
+
+所有快捷键见 [Keyboard shortcuts](docs/shortcuts.md)。
 
 ## 从源码构建
 
@@ -193,6 +194,7 @@ Toolery 还很年轻，正是参与塑造它的好时候。工具格式目前是
 - [Views](docs/views.md)：给工具写自己的界面
 - [Community tools](docs/community-tools.md)：其他作者写的工具，以及怎样把你的工具加进列表
 - [Architecture](docs/architecture.md)：核心和应用是怎么组织起来的
+- [Keyboard shortcuts](docs/shortcuts.md)：应用里的所有快捷键
 - [Contributing](CONTRIBUTING.md)、[Security](SECURITY.md)、[Code of conduct](CODE_OF_CONDUCT.md)
 
 ## 许可证

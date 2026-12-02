@@ -11,7 +11,7 @@ view.subscribe((snapshot) => render(snapshot));
 
 ## Public API
 
-- `connect(transport?) → TooleryView`: attaches the page to its host and sends `ready`. Call it once per page. The returned object (`TooleryView` in `@toolery/protocol`) has `snapshot`, `subscribe`, `emit`, `act`, `rerun`, `cancel`, `setCommands`, `onCommand`, `imageUrl`, `resize` and `autoResize`; [docs/views.md](../../docs/views.md#the-bridge-tooleryview-bridge) describes each.
+- `connect(transport?) → TooleryView`: attaches the page to its host and sends `ready`. Call it once per page. The returned object (`TooleryView` in `@toolery/protocol`) has `snapshot`, `subscribe`, `emit`, `act`, `rerun`, `cancel`, `followUp`, `setCommands`, `onCommand`, `imageUrl`, `resize` and `autoResize`; [docs/views.md](../../docs/views.md#the-bridge-tooleryview-bridge) describes each.
 - `detectTransport() → ViewTransport`: the transport `connect` uses by default.
 - `ViewTransport`: `{ send(message), listen(receiver) }`, for tests and other hosts.
 - `FRAME_CHANNEL`: the marker of messages in the iframe transport.

@@ -147,6 +147,29 @@ struct Strings {
     var permScreenHint: String { t("用于区域截图识别公式或文字 OCR。", "Needed for region screenshots of formulas and OCR.") }
     var permGranted: String { t("已授权", "Granted") }
     var openSystemSettings: String { t("打开设置…", "Open Settings…") }
+    var launchAtLogin: String { t("登录时打开", "Open at login") }
+    var launchAtLoginFailed: String { t("无法更改登录时打开：", "Could not change Open at login: ") }
+    var setupGuide: String { t("设置向导", "Setup guide") }
+    var setupGuideHint: String { t("重新走一遍安装、授权和 AI Provider 的设置步骤。", "Go through installing, permissions and the AI provider again.") }
+    var showSetupGuide: String { t("打开向导…", "Open Guide…") }
+
+    var sectionShortcuts: String { t("快捷键", "Shortcuts") }
+    var followUpUndoShortcut: String { t("撤销追问修改", "Undo follow-up change") }
+    var followUpUndoShortcutHint: String { t("撤回上一次追问对结果的修改；⌘Z 只撤销打字。", "Takes back the last change a follow-up made. ⌘Z only undoes typing.") }
+    var shortcutsReference: String { t("其他快捷键在所有工具里都一样：⌘C 复制结果，⌘↩ 替换原文，⌘R 重新生成，Esc 关闭。", "The other keys are the same in every tool: ⌘C copies the result, ⌘↩ replaces the original, ⌘R makes it again, Esc closes.") }
+
+    var sectionDisplay: String { t("显示", "Display") }
+    var textSize: String { t("结果文字大小", "Result text size") }
+    func textSizeName(_ size: String) -> String {
+        switch size {
+        case "small": return t("小", "Small")
+        case "large": return t("大", "Large")
+        case "larger": return t("特大", "Extra large")
+        default: return t("默认", "Default")
+        }
+    }
+    var markRevisions: String { t("标出追问带来的修改", "Mark what a follow-up changed") }
+    var markRevisionsHint: String { t("追问修改结果后，用蓝色标出这次改动的地方。", "After a follow-up changes the result, the changed words are shown in blue.") }
     /// A choice of `CoreSettings.interfaceChoices`; the languages are named in themselves.
     func interfaceChoiceName(_ choice: String) -> String {
         switch choice {
@@ -154,6 +177,44 @@ struct Strings {
         case "en": return "English"
         default: return t("跟随系统", "Follow System")
         }
+    }
+
+    // Setup guide
+    var guideTitle: String { t("Toolery 设置向导", "Toolery Setup") }
+    var guideContinue: String { t("继续", "Continue") }
+    var guideBack: String { t("返回", "Back") }
+    var guideDone: String { t("开始使用", "Start Using Toolery") }
+    var guideSkip: String { t("跳过", "Skip") }
+    var guideWelcomeTitle: String { t("欢迎使用 Toolery", "Welcome to Toolery") }
+    var guideWelcomeText: String { t("选中文字或截一块屏幕，按一个快捷键，AI 工具就在指针旁边给出结果。接下来几步把它设置好。", "Select text or a part of the screen, press a shortcut, and an AI tool answers right next to the pointer. A few steps set it up.") }
+    var guideMoveTitle: String { t("移到“应用程序”文件夹", "Move to Applications") }
+    var guideMoveText: String { t("Toolery 现在不在“应用程序”文件夹里。移过去之后，授权和登录时打开才能一直有效。", "Toolery is not in the Applications folder. Move it there so permissions and Open at login keep working.") }
+    var guideMoveButton: String { t("移动并重新打开", "Move and Reopen") }
+    var guideMoveFailed: String { t("无法自动移动，请把 Toolery 拖进“应用程序”文件夹后重新打开：", "Toolery could not be moved. Drag it into the Applications folder and open it from there: ") }
+    var guideInApplications: String { t("已在“应用程序”文件夹中", "In the Applications folder") }
+    var guidePermissionsTitle: String { t("授予权限", "Grant Permissions") }
+    var guidePermissionsText: String { t("点“授权”会打开系统设置，并弹出一个 Toolery 图标：把它拖进列表，或者打开列表里 Toolery 的开关。", "“Grant” opens System Settings with a Toolery icon next to it: drag the icon into the list, or turn on Toolery in the list.") }
+    var guideRequired: String { t("必需", "Required") }
+    var guideOptional: String { t("可选", "Optional") }
+    var guideGrant: String { t("授权…", "Grant…") }
+    var guideRelaunch: String { t("重新打开 Toolery", "Reopen Toolery") }
+    var guideRelaunchHint: String { t("授权屏幕录制后，需要重新打开 Toolery 才能生效。", "Screen Recording takes effect after Toolery is reopened.") }
+    var guideAccessibilityNeeded: String { t("需要先授权辅助功能才能继续。", "Accessibility is needed to continue.") }
+    var guideDragHint: String { t("把 Toolery 拖到上面的列表里", "Drag Toolery into the list above") }
+    var guideProviderTitle: String { t("连接一个 AI Provider", "Connect an AI Provider") }
+    var guideProviderText: String { t("填好后点“检测”，确认能连上。之后也可以在设置里给每个工具选不同的 Provider。", "Fill it in and press Check to make sure it answers. Later you can pick a different provider for each tool in Settings.") }
+    var guideProviderNeeded: String { t("保存一个 Provider 后才能继续。", "Save a provider to continue.") }
+    var guideShortcutTitle: String { t("设一个快捷键", "Pick a Shortcut") }
+    var guideShortcutText: String { t("这个快捷键打开列出所有工具的面板。每个工具也可以有自己的快捷键，在“工具”页里设置。", "This shortcut opens the panel with all your tools. Each tool can also get its own shortcut on the Tools page.") }
+    var guideKeysTitle: String { t("在结果面板里", "In the result panel") }
+    var guideKeys: [(String, String)] {
+        [("⌘C", t("复制结果", "Copy the result")), ("⌘↩", t("替换原文", "Replace the original")),
+         ("⌘R", t("重新生成", "Make it again")), ("Esc", t("关闭", "Close"))]
+    }
+    var guideDoneTitle: String { t("准备好了", "You’re All Set") }
+    func guideDoneText(_ hotkey: String?) -> String {
+        if let hotkey { return t("在任何应用里选中文字，按 \(hotkey) 试试。", "Select some text in any app and press \(hotkey).") }
+        return t("在任何应用里选中文字，从菜单栏的 Toolery 图标打开面板试试。", "Select some text in any app and open the panel from Toolery’s menu bar icon.")
     }
 
     // Saving

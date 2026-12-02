@@ -135,5 +135,12 @@
     "copy",
     "replace-selection",
     "close"
-  ]
+  ],
+  "followUp": {
+    "step": "fix",
+    "placeholder": {
+      "en": "Ask about a change, or ask for another, e.g. “use ‘whereas’ here”",
+      "zh-Hans": "就修改提问，或提出调整，例如“这里用 whereas 更好”"
+    }
+  }
 }

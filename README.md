@@ -79,6 +79,7 @@ When you need more, the same folder grows with you:
 |---|---|---|
 | **Parameters** | Options users set in Settings or right in the panel's toolbar | Translate's target language |
 | **Images** | Screenshots sent straight to a vision model | Formula → LaTeX |
+| **Follow-up** | Questions and changes typed below the result, without leaving the panel; changes can be undone | All three: ask Translate what a term means or say "more natural"; ask Grammar review why a word changed or say "use 'whereas' there"; ask Formula → LaTeX about a symbol or say "align at the equals signs" |
 | **Steps of your own** | TypeScript or JavaScript between, before or after AI calls | Translate's prompt picker |
 | **Events** | Follow-up AI calls triggered from the view | Grammar review's "Explain" |
 | **A view of your own** | Any HTML page, rendered in the panel | Translate, Formula → LaTeX |
@@ -126,8 +127,8 @@ Toolery ships with three tools. They have no special privileges: they load exact
 | Tool | What it does | What it shows you |
 |---|---|---|
 | 🌐 **Translate** | Translates text or a screenshot, with dictionary entries for single words | Chaining core steps, a TypeScript step, a custom view with a toolbar parameter |
-| ✅ **Grammar review** | Fixes grammar, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view and events for follow-up "Explain" calls, all without code |
-| ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX |
+| ✅ **Grammar review** | Fixes grammar, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view, events for "Explain" calls, and follow-ups that keep your decisions, all without code |
+| ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX, a step of its own that takes follow-ups |
 
 You can copy any of them, give the copy a new `id`, and change it however you like.
 
@@ -142,13 +143,13 @@ You can copy any of them, give the copy a new `id`, and change it however you li
 
 Prebuilt universal builds are on [GitHub Releases](https://github.com/ymguo21/toolery/releases). Every push to `main` also uploads a build to [GitHub Actions](https://github.com/ymguo21/toolery/actions).
 
-The prebuilt app is **ad-hoc signed**, not notarized. After moving `Toolery.app` to `/Applications`, clear the quarantine attribute before the first launch:
+Open the disk image (`Toolery-<version>.dmg`) and drag **Toolery** into **Applications**.
 
-```sh
-xattr -cr /Applications/Toolery.app
-```
+The prebuilt app is **ad-hoc signed**, not notarized, so macOS blocks it the first time you open it. Open **System Settings → Privacy & Security**, find the note that Toolery was blocked and click **Open Anyway**. (Or, in Terminal, once: `xattr -cr /Applications/Toolery.app`.)
 
-On first launch, Toolery opens its main window so you can add an AI provider, turn tools on and set their hotkeys. It needs two permissions in System Settings → Privacy & Security: **Accessibility**, to read the selection and write results back, and **Screen Recording**, for screenshots.
+On first launch a setup guide walks you through the rest: moving the app to Applications if it is not there yet, the **Accessibility** permission (required: it reads the selection and writes results back), the **Screen Recording** permission (optional: for screenshots), connecting an AI provider and picking the panel's hotkey. You can open the guide again from Settings → General.
+
+[Keyboard shortcuts](docs/shortcuts.md) lists every key.
 
 ## Build from source
 
@@ -191,6 +192,7 @@ New tools, feedback, bug reports and pull requests are all welcome. See [Contrib
 - [Views](docs/views.md): writing a tool's own view
 - [Community tools](docs/community-tools.md): tools by other authors, and how to list yours
 - [Architecture](docs/architecture.md): how the core and the app fit together
+- [Keyboard shortcuts](docs/shortcuts.md): every key in the app
 - [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License

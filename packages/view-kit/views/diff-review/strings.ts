@@ -4,6 +4,7 @@ import type { ChangeKind, Decision } from "@toolery/steps-diff";
 export interface Strings {
   progress: string; // {total} {done}
   pendingHint: string;
+  freshChange: string;
   working: string;
   noChanges: string;
   cancelled: string;
@@ -23,9 +24,6 @@ export interface Strings {
   edit: string;
   recheck: string;
   editHint: string;
-  acceptedCount: string; // {n}
-  rejectedCount: string; // {n}
-  pendingCount: string; // {n}
   close: string;
   retry: string;
   cancel: string;
@@ -55,6 +53,7 @@ export interface Strings {
 const en: Strings = {
   progress: "{total} changes · {done} decided",
   pendingHint: "Undecided changes are accepted when you replace or copy.",
+  freshChange: "New with the last follow-up",
   working: "Checking the text…",
   noChanges: "No changes needed. Nothing to correct was found.",
   cancelled: "Stopped.",
@@ -74,9 +73,6 @@ const en: Strings = {
   edit: "Edit",
   recheck: "Recheck ↩",
   editHint: "Press Enter to recheck · ⇧↩ new line · Esc cancel",
-  acceptedCount: "{n} accepted",
-  rejectedCount: "{n} rejected",
-  pendingCount: "{n} pending",
   close: "Close",
   retry: "Try again",
   cancel: "Cancel",
@@ -126,6 +122,7 @@ const en: Strings = {
 const zh: Strings = {
   progress: "共 {total} 处修改 · 已处理 {done} 处",
   pendingHint: "未决定的修改在替换或复制时按接受处理",
+  freshChange: "上一次追问带来的新修改",
   working: "正在校对…",
   noChanges: "没有发现需要修改的地方。",
   cancelled: "已停止。",
@@ -145,9 +142,6 @@ const zh: Strings = {
   edit: "编辑",
   recheck: "重新纠正 ↩",
   editHint: "回车重新纠正 · ⇧↩ 换行 · Esc 取消",
-  acceptedCount: "{n} 接受",
-  rejectedCount: "{n} 拒绝",
-  pendingCount: "{n} 待定",
   close: "关闭",
   retry: "重试",
   cancel: "取消",

@@ -9,7 +9,7 @@
 }
 
 .tb-source-input {
-  min-height: 2.6em;
+  min-height: 1.6em;
   max-height: 11em;
   background: transparent;
   box-shadow: none;
@@ -17,14 +17,13 @@
   padding: 0;
   font-size: var(--tb-size-content);
   line-height: var(--tb-leading-content);
-  resize: vertical;
 }
 .tb-source-input:focus-visible {
   outline: none;
 }
 
 .tb-content[data-kind="word"] {
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--tb-text-scale));
 }
 .tb-content[data-kind="word"] p:first-child strong:first-child {
   font-size: 1.18em;

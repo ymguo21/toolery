@@ -60,6 +60,13 @@
           <div class="panel-bar"><span id="panel-name"></span><button id="close-panel" data-t="closePanel"></button></div>
           <div id="native-toolbar" class="native-toolbar" hidden></div>
           <iframe id="frame" sandbox="allow-scripts" title="view"></iframe>
+          <form id="follow-up" class="follow-up" hidden>
+            <input id="follow-up-input" type="text" autocomplete="off" spellcheck="false" />
+            <button type="button" id="follow-up-undo" data-t="followUpUndo" disabled></button>
+            <button type="submit" id="follow-up-send" data-t="followUpSend"></button>
+            <button type="button" id="follow-up-stop" data-t="followUpStop" hidden></button>
+            <span id="follow-up-note" class="hint"></span>
+          </form>
         </div>
         <p id="panel-empty" class="hint" data-t="noPanel"></p>
         <div id="view-problem" class="error" hidden></div>

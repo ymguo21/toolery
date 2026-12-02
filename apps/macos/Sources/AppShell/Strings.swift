@@ -23,10 +23,6 @@ struct Strings {
     var copy: String { t("拷贝", "Copy") }
     var paste: String { t("粘贴", "Paste") }
     var selectAll: String { t("全选", "Select All") }
-    var window: String { t("窗口", "Window") }
-    var minimize: String { t("最小化", "Minimize") }
-    var zoom: String { t("缩放", "Zoom") }
-    var fullScreen: String { t("进入全屏幕", "Enter Full Screen") }
 
     var noSelection: String { t("没有选中文字", "No text is selected") }
     var typePlaceholder: String { t("输入文字，或直接选工具截图…", "Type text, or pick a tool to take a screenshot…") }
@@ -42,6 +38,10 @@ struct Strings {
     var pin: String { t("置顶保留：点别处时不关闭", "Keep on top: stays open when you click elsewhere") }
     var unpin: String { t("取消置顶", "Stop keeping on top") }
     var more: String { t("更多", "More") }
+    var followUpPlaceholder: String { t("提问，或说明要怎么改…", "Ask, or describe a change…") }
+    var followUpSend: String { t("发送", "Send") }
+    var followUpStop: String { t("停止", "Stop") }
+    var followUpUndo: String { t("撤销上一次修改", "Undo the last change") }
     var footerRun: String { t("运行", "Run") }
     var footerQuick: String { t("直达", "Quick pick") }
     var footerClose: String { t("关闭", "Close") }

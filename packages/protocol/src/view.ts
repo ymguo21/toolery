@@ -13,6 +13,10 @@ import type { ActionName, ParamSpec, PipelineState } from "./tool.ts";
 
 export type Theme = "light" | "dark";
 
+/** The size of the result text the user chose in Settings. A view scales its content, not its controls. */
+export type TextSize = "small" | "default" | "large" | "larger";
+export const TEXT_SIZES: readonly TextSize[] = ["small", "default", "large", "larger"];
+
 /**
  * Everything a view needs to draw itself. Sent whole on every update.
  *
@@ -30,6 +34,13 @@ export interface ViewSnapshot {
   theme: Theme;
   /** BCP 47 tag of the user interface language. */
   locale: string;
+  /** The result text size the user chose; absent means "default". Changes while a panel is open, like `theme`. */
+  textSize?: TextSize;
+  /**
+   * Whether to mark what the last follow-up revision changed in the result
+   * (relative to the version before it). Absent means true.
+   */
+  markRevisions?: boolean;
   /**
    * True when the host draws the view's commands and parameter controls itself,
    * outside the page (the macOS app does, as a native toolbar). The view then
@@ -37,6 +48,46 @@ export interface ViewSnapshot {
    * view draws its own toolbar from the same command list.
    */
   nativeToolbar?: boolean;
+  /** Present whenever the tool declares `followUp`. */
+  followUp?: FollowUpState;
+}
+
+/**
+ * The follow-up conversation of a panel. It lives as long as the panel and
+ * is cleared by a `rerun` that starts over. The input field (and the undo
+ * control) belong to the host; a view shows the conversation, and shows the
+ * current version of the result from its props as usual.
+ */
+export interface FollowUpState {
+  /** The manifest's placeholder in the interface language, or null. */
+  placeholder: string | null;
+  /** True when a follow-up would be accepted now: the panel has a result that ended "done" to build on. */
+  available: boolean;
+  /** Completed messages, oldest first. Without the revisions' outputs: the current version is in `props`. */
+  turns: FollowUpTurn[];
+  /**
+   * The message in progress, or the last one that failed or was stopped
+   * (status "error", with the error; code "cancelled" when it was stopped); else null.
+   */
+  pending: FollowUpPending | null;
+  /** How many revisions can be undone now, 0 to 5 (one more while a failed or stopped revision is shown). */
+  undoable: number;
+}
+
+/** One completed follow-up message. */
+export type FollowUpTurn =
+  | { kind: "answer"; instruction: string; text: string }
+  /** The result was replaced; `note` says how. `undone` once the user went back past this version. */
+  | { kind: "revision"; instruction: string; note: string | null; undone?: boolean };
+
+export interface FollowUpPending {
+  instruction: string;
+  status: "running" | "error";
+  /** null until the step has said which it is. */
+  kind: "answer" | "revision" | null;
+  /** The partial answer. A revision's partial output is in `state`, as the follow-up step's output. */
+  text?: string;
+  error?: ErrorInfo;
 }
 
 // ───────────────────────────── commands ─────────────────────────────
@@ -98,8 +149,11 @@ export interface ViewCommand {
    *
    * Either side ignores a shortcut without `mod` (other than Escape) while
    * focus is in a control the user types text into, and any shortcut while an
-   * input method is composing. When two enabled commands in one list declare
-   * the same shortcut, the earlier one gets it.
+   * input method is composing. In such a control the standard editing
+   * shortcuts (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) keep their editing meaning too, and
+   * ⌘C copies the selection instead of running a command whenever text is
+   * selected. When two enabled commands in one list declare the same
+   * shortcut, the earlier one gets it.
    */
   shortcut?: CommandShortcut;
   /**
@@ -164,8 +218,14 @@ export type ViewToRuntimeMessage =
   | { type: "action"; requestId: string; action: ActionName; payload: JsonObject }
   /** Start the pipeline again with changed text or parameters, e.g. after the user edited the source text. */
   | { type: "rerun"; text?: string; params?: JsonObject }
-  /** Stop the current run. */
+  /** Stop the current run, or the follow-up answer in flight. */
   | { type: "cancel" }
+  /**
+   * A follow-up instruction for the tool's `followUp` step. Ignored with a
+   * warning when the tool declares no `followUp`, when there is no finished
+   * result to build on yet, or when the instruction is empty after trimming.
+   */
+  | { type: "follow-up"; instruction: string }
   /** Height of the content in CSS pixels, so the host can size the panel. */
   | { type: "resize"; height: number }
   /** Ask for the bytes of an image as a data URL, to show it. Answered by one "result" whose value is `{ url: string }`. */
@@ -195,6 +255,12 @@ export interface TooleryView {
   act(action: ActionName, payload?: JsonObject): Promise<Json>;
   rerun(change: { text?: string; params?: JsonObject }): void;
   cancel(): void;
+  /**
+   * Sends a follow-up instruction (see `ViewSnapshot.followUp`). Normally the
+   * host's input field sends it; a view calls this only for follow-ups it
+   * offers in its own content.
+   */
+  followUp(instruction: string): void;
   /**
    * Declares the commands of this view and the parameters to offer as controls.
    * Pass the complete list every time; a call that changes nothing sends nothing.
