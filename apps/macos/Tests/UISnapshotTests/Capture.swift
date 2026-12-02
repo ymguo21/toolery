@@ -26,8 +26,13 @@ enum Snapshot {
         return url
     }
 
-    /// The part of the main screen the snapshots use, in screen coordinates.
-    static let stage = NSRect(x: 60, y: 90, width: 1000, height: 860)
+    /// The part of the main screen the snapshots use, in screen coordinates:
+    /// the top left of its visible frame (below the menu bar, beside the Dock).
+    static let stage: NSRect = {
+        let visible = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let size = NSSize(width: min(1000, visible.width - 40), height: min(860, visible.height - 20))
+        return NSRect(x: visible.minX + 20, y: visible.maxY - 10 - size.height, width: size.width, height: size.height)
+    }()
 
     /// Places `window` with its top-left corner `inset` points inside the stage's top-left corner.
     static func place(_ window: NSWindow, inset: CGFloat = 70) {

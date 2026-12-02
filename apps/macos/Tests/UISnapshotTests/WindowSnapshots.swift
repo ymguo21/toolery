@@ -34,7 +34,6 @@ final class WindowSnapshots: XCTestCase {
         let library = ToolLibrary(host: host, discovery: ToolDiscovery(bundledDirectory: CoreHost.Bundled.toolsDirectory, userDirectory: directory.appendingPathComponent("Tools", isDirectory: true)))
 
         NSApp.setActivationPolicy(.accessory)
-        NSApp.forceActivate()
         let previousPage = UserDefaults.standard.string(forKey: "mainWindowPage")
         defer { UserDefaults.standard.set(previousPage, forKey: "mainWindowPage") }
 
@@ -83,10 +82,22 @@ final class WindowSnapshots: XCTestCase {
     /// Shows the window on the stage, waits, captures, hides it.
     private func show(_ window: NSWindow, name: String, backdrop: NSWindow, into folder: URL, settle: TimeInterval) throws {
         Snapshot.place(window)
+        activate()
         window.makeKeyAndOrderFront(nil)
         Snapshot.settle(settle)
+        if !NSApp.isActive || !window.isKeyWindow {
+            print("Snapshot: \(name): drawn inactive (app active: \(NSApp.isActive), key window: \(window.isKeyWindow))")
+        }
         defer { window.orderOut(nil) }
         try Snapshot.capture([window], backdrop: backdrop, area: Snapshot.area(around: window, margin: 48), name: name, into: folder, test: self)
+    }
+
+    /// Makes the test process the active app, as Toolery is while its windows are open; waits up to two seconds.
+    private func activate() {
+        guard !NSApp.isActive else { return }
+        NSApp.forceActivate()
+        let deadline = Date().addingTimeInterval(2)
+        while !NSApp.isActive && Date() < deadline { Snapshot.settle(0.1) }
     }
 
     /// Two providers, Chinese interface.

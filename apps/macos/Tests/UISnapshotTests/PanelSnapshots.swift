@@ -103,9 +103,39 @@ final class PanelSnapshots: XCTestCase {
             Snapshot.settle(0.4)
         }
         Snapshot.settle(0.8)
-        let page = evaluate(webView, "document.body.innerText.trim().length + ' characters, ' + document.documentElement.scrollHeight + ' px'")
+        let page = evaluate(webView, Self.pageReport)
         print("Snapshot: panel-\(scene.name): \(page ?? "the page did not answer")")
+        try savePageSnapshot(webView, name: "page-\(scene.name)", into: folder)
         try show(panel, name: "panel-\(scene.name)", backdrop: backdrop, into: folder, settle: 0.8)
+    }
+
+    /// What the page shows, for the report: its text, size, visibility, and where its view sits.
+    private static let pageReport = """
+        (() => {
+          const view = document.querySelector('.tb-view');
+          const box = view ? view.getBoundingClientRect() : null;
+          const style = view ? getComputedStyle(view) : null;
+          return [
+            document.body.innerText.trim().length + ' characters',
+            innerWidth + '×' + innerHeight + ' window, scroll ' + document.documentElement.scrollTop + '/' + document.documentElement.scrollHeight,
+            document.visibilityState,
+            box ? 'view ' + [box.x, box.y, box.width, box.height].map(Math.round).join(',') : 'no .tb-view',
+            style ? 'opacity ' + style.opacity + ', visibility ' + style.visibility + ', color ' + style.color : '',
+          ].join(' | ');
+        })()
+        """
+
+    /// WebKit's own picture of the page, to tell a page that draws nothing from a capture that misses it.
+    private func savePageSnapshot(_ webView: WKWebView, name: String, into folder: URL) throws {
+        let done = expectation(description: "page snapshot \(name)")
+        let box = PageImage()
+        webView.takeSnapshot(with: nil) { image, _ in
+            box.image = image
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 10)
+        guard let tiff = box.image?.tiffRepresentation, let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+        try data.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
     /// Waits up to ten seconds for the page to set up its side of the bridge.
@@ -194,4 +224,9 @@ final class PanelSnapshots: XCTestCase {
 private final class Answer: @unchecked Sendable {
     var text: String?
     var done = false
+}
+
+/// The page picture WebKit hands back.
+private final class PageImage: @unchecked Sendable {
+    var image: NSImage?
 }
