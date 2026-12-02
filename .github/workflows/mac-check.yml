@@ -1,0 +1,52 @@
+# Temporary: verifies fix/release-resource-bundles on the self-hosted Mac.
+# Remove before merging.
+name: Mac check (temporary)
+
+on:
+  push:
+    branches: [fix/release-resource-bundles]
+
+jobs:
+  app:
+    runs-on: [self-hosted, macOS]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: apps/macos/scripts/bundle-resources.sh
+      - name: Build Toolery.app as the release does
+        env:
+          TOOLERY_ARCHS: arm64
+        run: apps/macos/scripts/build-app.sh release
+      - name: Inspect the bundle
+        run: |
+          APP=apps/macos/build/Toolery.app
+          find "$APP/Contents/Resources" -maxdepth 3 -not -path '*/Views/*' -not -path '*/Tools/*' -not -path '*.lproj*' | sort
+          codesign --verify --deep --strict --verbose=2 "$APP"
+      - name: Launch outside the checkout with .build hidden
+        run: |
+          set -u
+          T="$(mktemp -d)"
+          ditto apps/macos/build/Toolery.app "$T/Toolery.app"
+          mv apps/macos/.build apps/macos/.build-hidden
+          trap 'mv apps/macos/.build-hidden apps/macos/.build; rm -rf "$T"' EXIT
+          check() {
+            local app="$1" home="$T/home-$2"
+            mkdir -p "$home"
+            CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/TooleryApp" >"$T/$2.log" 2>&1 &
+            local pid=$!
+            sleep 10
+            if kill -0 "$pid" 2>/dev/null; then
+              kill "$pid"; wait "$pid" 2>/dev/null || true
+              echo "$2: still running after 10 s"
+              return 0
+            fi
+            wait "$pid"; local status=$?
+            echo "$2: exited with status $status"; cat "$T/$2.log"
+            return 1
+          }
+          # Negative control: the published v0.2.0 zip.
+          mkdir "$T/old" && gh release download v0.2.0 -p 'Toolery-0.2.0.zip' -D "$T/old" && (cd "$T/old" && ditto -x -k Toolery-0.2.0.zip .)
+          check "$T/old/Toolery.app" v020 || true
+          check "$T/Toolery.app" fixed
+        env:
+          GH_TOKEN: ${{ github.token }}
