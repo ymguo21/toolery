@@ -29,9 +29,6 @@ import { strings } from "./strings.ts";
 /** Delay after the last keystroke before the preview re-renders, in ms. */
 const PREVIEW_DEBOUNCE_MS = 150;
 
-/** Panel width in CSS px at which the view switches from stacked to side-by-side. */
-const WIDE_LAYOUT_MIN_WIDTH = 560;
-
 /** Longest edge, in px, of the source screenshot shown next to the preview. */
 const SOURCE_IMAGE_MAX_EDGE = 800;
 
@@ -341,13 +338,6 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
       });
   }
 
-  function layout(): void {
-    const width = (globalThis as { innerWidth?: number }).innerWidth ?? 0;
-    container.dataset.layout = width >= WIDE_LAYOUT_MIN_WIDTH ? "wide" : "stacked";
-  }
-  layout();
-  globalThis.addEventListener?.("resize", layout);
-
   const unsubscribe = view.subscribe((snapshot: ViewSnapshot) => {
     applyTheme(snapshot);
     locale = snapshot.locale;
@@ -411,7 +401,6 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     if (timer) clearTimeout(timer);
     if (copyTimer) clearTimeout(copyTimer);
     if (flashTimer) clearTimeout(flashTimer);
-    globalThis.removeEventListener?.("resize", layout);
   };
 }
 

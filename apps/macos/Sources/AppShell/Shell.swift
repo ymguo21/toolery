@@ -194,23 +194,21 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         let open = menu.addItem(withTitle: strings.openPanel, action: #selector(openPanelFromMenu), keyEquivalent: "")
         open.target = self
         open.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig)
-        if let label = services.hotkeys.panelLabel { open.title += "  \(label)" }
+        services.hotkeys.showHotkey(forTool: nil, in: open)
 
         let activeTools = enabledTools
         if !activeTools.isEmpty {
             menu.addItem(.separator())
-            let header = NSMenuItem(title: strings.quickLaunch, action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            menu.addItem(header)
+            menu.addItem(.sectionHeader(title: strings.quickLaunch))
             let lang = language
             for tool in activeTools {
                 let name = localizedText(tool.name, locale: lang) ?? tool.displayName
                 let badge = ToolBadge(tool)
-                let title = services.hotkeys.label(forTool: tool.id).map { "\(name)  \($0)" } ?? name
-                let item = menu.addItem(withTitle: title, action: #selector(openToolFromMenu(_:)), keyEquivalent: "")
+                let item = menu.addItem(withTitle: name, action: #selector(openToolFromMenu(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = tool.id
                 item.image = NSImage(systemSymbolName: badge.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(symbolConfig)
+                services.hotkeys.showHotkey(forTool: tool.id, in: item)
             }
         }
 

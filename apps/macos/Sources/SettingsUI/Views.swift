@@ -733,6 +733,8 @@ private struct SettingsPage: View {
     @ObservedObject var model: SettingsModel
     @State private var accessibilityGranted = AXIsProcessTrusted()
     @State private var screenGranted = CGPreflightScreenCaptureAccess()
+    /// Screen Recording was asked for: it takes effect when Toolery is opened again, so offer that.
+    @State private var screenRequested = false
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchError: String?
 
@@ -794,14 +796,18 @@ private struct SettingsPage: View {
             }
 
             Section(s.sectionPermissions) {
+                // Asked for as in the setup guide: System Settings opens at the
+                // permission, with Toolery's icon to drag into its list.
                 permissionRow(
                     title: s.permAccessibility,
                     subtitle: s.permAccessibilityHint,
                     granted: accessibilityGranted,
                     s: s
                 ) {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(url)
+                    model.permissions.ask(.accessibility) {
+                        refreshPermissions()
+                        // Back to the window the user asked from.
+                        NSApp.forceActivate()
                     }
                 }
                 permissionRow(
@@ -810,8 +816,15 @@ private struct SettingsPage: View {
                     granted: screenGranted,
                     s: s
                 ) {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-                        NSWorkspace.shared.open(url)
+                    model.defaults.set(true, forKey: SetupGuideModel.screenRequestedKey)
+                    screenRequested = true
+                    model.permissions.ask(.screenRecording) { refreshPermissions() }
+                }
+                if screenRequested && !screenGranted {
+                    LabeledContent {
+                        Button(s.guideRelaunch) { AppLocation.relaunch() }
+                    } label: {
+                        Text(s.guideRelaunchHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -820,6 +833,7 @@ private struct SettingsPage: View {
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity)
         .onAppear(perform: refreshPermissions)
+        .onDisappear { model.permissions.stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshPermissions()
         }
@@ -828,6 +842,7 @@ private struct SettingsPage: View {
     private func refreshPermissions() {
         accessibilityGranted = AXIsProcessTrusted()
         screenGranted = CGPreflightScreenCaptureAccess()
+        screenRequested = model.defaults.bool(forKey: SetupGuideModel.screenRequestedKey)
         launchAtLogin = LaunchAtLogin.isEnabled
     }
 
@@ -841,14 +856,14 @@ private struct SettingsPage: View {
         launchAtLogin = LaunchAtLogin.isEnabled
     }
 
-    private func permissionRow(title: String, subtitle: String, granted: Bool, s: Strings, open: @escaping () -> Void) -> some View {
+    private func permissionRow(title: String, subtitle: String, granted: Bool, s: Strings, grant: @escaping () -> Void) -> some View {
         LabeledContent {
             if granted {
                 Label(s.permGranted, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.green)
             } else {
-                Button(s.openSystemSettings, action: open)
+                Button(s.grantAccess, action: grant)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {

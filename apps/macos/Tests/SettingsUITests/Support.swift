@@ -1,4 +1,5 @@
 import AppContracts
+import AppKit
 import Foundation
 import TooleryCore
 @testable import SettingsUI
@@ -62,7 +63,8 @@ final class MemoryKeyStore: ProviderKeyStore {
 final class RecordingHotkeys: HotkeyBackend {
     var actions: [String: () -> Void] = [:]
     var log: [String] = []
-    var labels: [String: String] = [:]
+    /// The names shown on menu items, in order.
+    var shown: [String] = []
 
     func listen(_ name: String, action: @escaping () -> Void) {
         actions[name] = action
@@ -74,7 +76,7 @@ final class RecordingHotkeys: HotkeyBackend {
         log.append("-\(name)")
     }
 
-    func label(_ name: String) -> String? { labels[name] }
+    func showShortcut(_ name: String, in item: NSMenuItem) { shown.append(name) }
 
     func press(_ name: String) { actions[name]?() }
 }

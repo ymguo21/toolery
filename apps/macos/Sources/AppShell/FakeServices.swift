@@ -153,11 +153,17 @@ public final class FakeHotkeyCenter: NSObject, HotkeyCenter {
         rebuildMenu()
     }
 
-    public func label(forTool toolId: String) -> String? {
-        toolIds.firstIndex(of: toolId).map { "⌃⌥\($0 + 1)" }
+    /// ⌃⌥Space for the panel, ⌃⌥1… for the tools, like the debug menu.
+    public func showHotkey(forTool toolId: String?, in item: NSMenuItem) {
+        guard let toolId else {
+            item.keyEquivalent = " "
+            item.keyEquivalentModifierMask = [.control, .option]
+            return
+        }
+        guard let index = toolIds.firstIndex(of: toolId), index < 9 else { return }
+        item.keyEquivalent = "\(index + 1)"
+        item.keyEquivalentModifierMask = [.control, .option]
     }
-
-    public var panelLabel: String? { "⌃⌥Space" }
 
     /// ⌥⌘Z, the default.
     public var followUpUndo: KeyCombo? { KeyCombo(keyCode: 6, modifiers: KeyCombo.command | KeyCombo.option, label: "⌥⌘Z") }

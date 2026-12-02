@@ -36,10 +36,10 @@ protocol HotkeyBackend: AnyObject {
     /// recorded, and follows later recordings by itself.
     func listen(_ name: String, action: @escaping () -> Void)
     func stopListening(_ name: String)
-    /// The recorded shortcut as text, e.g. "⌥T".
-    func label(_ name: String) -> String?
     /// The recorded shortcut as a key code and modifiers, for shortcuts the shell matches itself.
     func combo(_ name: String) -> KeyCombo?
+    /// Shows the shortcut recorded under `name` on a menu item, as its key equivalent, and keeps it up to date.
+    func showShortcut(_ name: String, in item: NSMenuItem)
     /// Records ⌥⌘Z for the follow-up undo the first time the app runs; a
     /// shortcut the user cleared later stays cleared.
     func installFollowUpUndoDefault(defaults: UserDefaults)
@@ -47,6 +47,7 @@ protocol HotkeyBackend: AnyObject {
 
 extension HotkeyBackend {
     func combo(_ name: String) -> KeyCombo? { nil }
+    func showShortcut(_ name: String, in item: NSMenuItem) {}
     func installFollowUpUndoDefault(defaults: UserDefaults) {}
 }
 
@@ -66,9 +67,9 @@ final class KeyboardShortcutsBackend: HotkeyBackend {
         }
     }
 
-    func label(_ name: String) -> String? {
+    func showShortcut(_ name: String, in item: NSMenuItem) {
         MainActor.assumeIsolated {
-            KeyboardShortcuts.getShortcut(for: KeyboardShortcuts.Name(name))?.description
+            item.setShortcut(for: KeyboardShortcuts.Name(name))
         }
     }
 
