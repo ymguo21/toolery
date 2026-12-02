@@ -43,7 +43,18 @@ jobs:
           plutil -extract LSMinimumSystemVersion raw apps/macos/build/Toolery.app/Contents/Info.plist
       - name: Compiler warnings
         if: success() || failure()
-        run: grep -E "warning:" "$RUNNER_TEMP/swift-build.log" | sed -E 's#^.*/apps/macos/##' | sort -u || true
+        run: grep -E ": warning: " "$RUNNER_TEMP/swift-build.log" | sed -E 's#^.*/apps/macos/##' | sort -u || true
+      - name: Who runs the jobs (for the Screen Recording permission; checks only, asks nothing)
+        if: success() || failure()
+        run: |
+          pid=$$
+          while [ "${pid:-1}" -gt 1 ]; do
+            ps -o pid=,ppid=,comm= -p "$pid"
+            pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+          done
+          launchctl print "gui/$(id -u)" 2>/dev/null | grep -i "actions\.runner" || echo "no runner LaunchAgent in the GUI session"
+          printf 'import CoreGraphics\nprint("Screen Recording granted:", CGPreflightScreenCaptureAccess())\n' > "$RUNNER_TEMP/preflight.swift"
+          swift "$RUNNER_TEMP/preflight.swift"
       - name: Where the app is
         if: success() || failure()
         run: ls -d "$GITHUB_WORKSPACE/apps/macos/build/Toolery.app"
