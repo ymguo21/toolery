@@ -158,6 +158,9 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         item.menu = menu
         statusItem = item
 
+        // The first screenshot's crosshair would otherwise wait for `screencapture` to start up.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.services.capture.prepare() }
+
         // A new user gets the setup guide (moving the app, permissions, an AI
         // provider); nothing works without a provider, so without one the
         // main window opens where it is set up.

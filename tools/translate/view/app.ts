@@ -257,6 +257,9 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
       lastSourceProp = source;
     }
     sourceTitle.textContent = strings(locale).source;
+    // A screenshot with no recognised text goes to the model as an image: say so instead of an empty box.
+    const fromScreenshot = state.input.kind === "text" && state.input.source === "screenshot";
+    sourceInput.placeholder = fromScreenshot && !running && !(source ?? "").trim() ? strings(locale).noTextRecognized : "";
     sourceLang.textContent = sourceLanguage ? languageName(sourceLanguage, locale) : "";
     sourceLang.hidden = !sourceLanguage;
     targetTitle.textContent = strings(locale).translation;

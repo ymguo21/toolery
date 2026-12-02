@@ -64,6 +64,22 @@ public final class RegionScreenshotter {
         }
     }
 
+    /// Runs `screencapture` once on a 1×1-pixel region and throws the image
+    /// away. The first `screencapture` after the app starts is slow (it starts
+    /// up and the system checks the Screen Recording permission), which the
+    /// user would otherwise wait for before the crosshair of their first
+    /// screenshot appears. Blocking; never call it on the main thread, and
+    /// only with the permission granted (it would ask for it otherwise).
+    public static func warmUp() {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("toolery-warmup-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-R", "0,0,1,1", file.path]
+        guard (try? process.run()) != nil else { return }
+        process.waitUntilExit()
+    }
+
     private func makePrivateDirectory() throws -> URL {
         // mkdtemp creates the directory with mode 0700.
         var template = Array((NSTemporaryDirectory() as NSString).appendingPathComponent("toolery-shot-XXXXXX").utf8CString)

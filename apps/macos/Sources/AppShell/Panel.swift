@@ -32,6 +32,37 @@ final class ShellPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// The app that was in front when Toolery became active for typing; it
+    /// gets the front back when the panel closes.
+    private(set) var appBeforeTyping: NSRunningApplication?
+
+    /// The panel opens without activating Toolery, so the app the user was in
+    /// stays in front. Typing needs Toolery active, though: an input method
+    /// (Chinese pinyin, Japanese…) shows its candidate window only for the
+    /// active app, so in an inactive one the pinyin stays as it was typed.
+    /// So Toolery becomes active once a text field gets focus or the user
+    /// clicks into the panel, and hands the front back when the panel closes.
+    func activateForTyping() {
+        guard !NSApp.isActive else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { appBeforeTyping = front }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Gives the front back to the app the user was in, if typing made Toolery
+    /// active and nothing else took the front since.
+    func returnFrontAfterTyping() {
+        defer { appBeforeTyping = nil }
+        guard NSApp.isActive, let app = appBeforeTyping, !app.isTerminated else { return }
+        app.activate(options: [])
+    }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let made = super.makeFirstResponder(responder)
+        if made, responder is NSTextView || responder is NSTextField { activateForTyping() }
+        return made
+    }
+
     // Shortcuts with Command reach the window here before the main menu sees them.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if keyHandler?(event) == true { return true }
@@ -40,6 +71,8 @@ final class ShellPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, keyHandler?(event) == true { return }
+        // A click may go into a text field of the page (translate's source, formula's LaTeX).
+        if event.type == .leftMouseDown { activateForTyping() }
         super.sendEvent(event)
     }
 
@@ -136,10 +169,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.makeFirstResponder(focus ?? sink)
     }
 
-    /// Hides the panel. No activation: the app the user was in stays in front.
+    /// Hides the panel. The app the user was in stays in front, or gets the
+    /// front back if typing made Toolery active.
     func hide() {
         suspended = false
         panel.orderOut(nil)
+        panel.returnFrontAfterTyping()
     }
 
     /// Hides the panel for a moment; `show` brings it back in the same place.

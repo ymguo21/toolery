@@ -109,6 +109,11 @@ class ThreadItem {
  * happened. Hidden while there is nothing to show. The input field and the
  * undo control belong to the host, so this draws neither.
  *
+ * Like a chat, the page follows the conversation: when a message appears it
+ * scrolls to the bottom, and stays there while the answer streams in (and
+ * while Markdown renders it), until the user scrolls up; scrolling back to
+ * the bottom follows again.
+ *
  *     const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
  *     container.append(resultCard, thread.element);
  *     view.subscribe((snapshot) => thread.update(snapshot));
@@ -118,9 +123,36 @@ export class FollowUpThread {
   private items: ThreadItem[] = [];
   private pending: ThreadItem | null = null;
   private readonly renderAnswer: (element: HTMLElement) => AnswerRenderer;
+  /** The page is kept at the bottom as the conversation grows. */
+  private following = false;
+  private readonly observer: ResizeObserver | null;
+  private readonly onScroll = (): void => {
+    this.following = this.atBottom();
+  };
 
   constructor(options: FollowUpThreadOptions = {}) {
     this.renderAnswer = options.renderAnswer ?? plainAnswers;
+    // The answer grows after `update` too (Markdown renders on the next frame): follow the size.
+    const Observer = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    this.observer = Observer ? new Observer(() => this.keepAtBottom()) : null;
+    this.observer?.observe(this.element);
+    globalThis.addEventListener?.("scroll", this.onScroll, { passive: true });
+  }
+
+  /** What scrolls the page. */
+  private scroller(): Element | null {
+    return this.element.ownerDocument?.scrollingElement ?? null;
+  }
+
+  /** At the bottom, give or take a line. */
+  private atBottom(): boolean {
+    const page = this.scroller();
+    return !page || page.scrollHeight - page.scrollTop - page.clientHeight < 48;
+  }
+
+  private keepAtBottom(): void {
+    const page = this.scroller();
+    if (this.following && page) page.scrollTop = page.scrollHeight;
   }
 
   update(snapshot: ViewSnapshot): void {
@@ -166,12 +198,14 @@ export class FollowUpThread {
       if (this.element.children[index] !== item.element) this.element.insertBefore(item.element, this.element.children[index] ?? null);
     });
     this.element.hidden = children.length === 0;
-    // In a panel already at its full height the new message would be below the fold:
-    // show it, so the reply is seen to start. Only when it appears, not on each streamed part.
-    if (appeared && typeof appeared.element.scrollIntoView === "function") appeared.element.scrollIntoView({ block: "nearest" });
+    // A new message: follow the conversation from here, so its answer is seen as it streams.
+    if (appeared) this.following = true;
+    this.keepAtBottom();
   }
 
   destroy(): void {
+    this.observer?.disconnect();
+    globalThis.removeEventListener?.("scroll", this.onScroll);
     for (const item of this.items) item.destroy();
     this.pending?.destroy();
     this.items = [];

@@ -189,6 +189,19 @@ describe("command declarations", () => {
   });
 });
 
+describe("screenshots", () => {
+  it("says so when no text was recognized and the image itself was translated", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: { source: "", translation: "Hello", sourceLanguage: null, targetLanguage: "en", kind: "text" }, source: "screenshot", locale: "zh-Hans" }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    expect(input.placeholder).toBe("截图里没有识别出文字，已直接把图片交给 AI 翻译。");
+    h.push(snapshot({ props: { source: "你好", translation: "Hello", sourceLanguage: "zh-Hans", targetLanguage: "en", kind: "text" }, source: "screenshot" }));
+    expect(input.placeholder).toBe("");
+    h.push(snapshot({ props: { source: "", translation: "", sourceLanguage: null, targetLanguage: "en", kind: "text" }, source: "selection" }));
+    expect(input.placeholder).toBe("");
+  });
+});
+
 describe("follow-ups", () => {
   const conversation = { placeholder: "Ask about the translation, or ask for a change", available: true, turns: [], pending: null, undoable: 0 };
   const base = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "sentence" };

@@ -23,6 +23,11 @@ public final class SystemCaptureService: CaptureService {
 
     public func requestPermission() { RegionScreenshotter.requestPermission() }
 
+    public func prepare() {
+        guard permission() else { return }
+        queue.async { RegionScreenshotter.warmUp() }
+    }
+
     public func captureRegion(completion: @escaping (Result<Data?, ErrorInfo>) -> Void) {
         // Without the permission the picker still runs but the image shows only
         // the desktop, so say so up front.
