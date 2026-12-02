@@ -1,3 +1,4 @@
+import AppContracts
 import AppKit
 import QuartzCore
 
@@ -50,7 +51,7 @@ final class ShellPanel: NSPanel {
         guard !NSApp.isActive else { return }
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { appBeforeTyping = front }
-        NSApp.activate()
+        NSApp.forceActivate()
     }
 
     /// Gives the front back to the app the user was in, if typing made Toolery

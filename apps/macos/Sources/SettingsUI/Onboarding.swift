@@ -1,3 +1,4 @@
+import AppContracts
 import AppKit
 import ApplicationServices
 import CoreGraphics
@@ -315,7 +316,7 @@ final class SetupGuideModel: ObservableObject {
         if nowAccessibility && !accessibility {
             // Granted in System Settings: put the guide back in front.
             helper.close()
-            NSApp.activate()
+            NSApp.forceActivate()
         }
         if nowScreen && !screenRecording { helper.close() }
         if nowAccessibility != accessibility { accessibility = nowAccessibility }
