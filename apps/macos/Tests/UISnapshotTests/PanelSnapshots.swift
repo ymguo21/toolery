@@ -152,6 +152,8 @@ final class PanelSnapshots: XCTestCase {
         panel.panel.orderFrontRegardless()
         panel.panel.makeKey()
         Snapshot.settle(settle)
+        Snapshot.place(panel.panel)
+        Snapshot.settle(0.1)
         defer { panel.panel.orderOut(nil) }
         try Snapshot.capture([panel.panel], backdrop: backdrop, area: Snapshot.area(around: panel.panel), name: name, into: folder, test: self)
     }

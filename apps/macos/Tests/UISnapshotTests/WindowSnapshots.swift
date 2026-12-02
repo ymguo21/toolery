@@ -91,6 +91,9 @@ final class WindowSnapshots: XCTestCase {
         activate()
         window.makeKeyAndOrderFront(nil)
         Snapshot.settle(settle)
+        // SwiftUI sizes a window once it is on screen; place it again at its final size.
+        Snapshot.place(window)
+        Snapshot.settle(0.2)
         if !NSApp.isActive || !window.isKeyWindow {
             print("Snapshot: \(name): drawn inactive (app active: \(NSApp.isActive), key window: \(window.isKeyWindow))")
         }
