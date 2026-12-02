@@ -24,7 +24,7 @@
 }
 
 .tb-content[data-kind="word"] {
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--tb-text-scale));
 }
 .tb-content[data-kind="word"] p:first-child strong:first-child {
   font-size: 1.18em;

@@ -1,6 +1,9 @@
 import type { TooleryView, ViewSnapshot } from "@toolery/protocol";
 import { FollowUpThread } from "../../src/follow-up.ts";
 import { hostMarkdown, markdownAnswers, ReasoningBlock } from "../../src/markdown-parts.ts";
+import { renderMarkdown } from "../../src/markdown.ts";
+import { setHtml } from "../../src/dom.ts";
+import { markRevision, RevisionTracker } from "../../src/revision.ts";
 import {
   applyTheme,
   cancelCommand,
@@ -9,6 +12,7 @@ import {
   createCommandBar,
   el,
   ErrorArea,
+  replaceCommand,
   retryCommand,
   SHORTCUTS,
   StatusLine,
@@ -32,13 +36,15 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
   const reasoning = new ReasoningBlock(view);
   const status = new StatusLine();
   const content = el("div", { class: "tb-content" });
-  const errors = new ErrorArea(view, SHORTCUTS.retry);
+  const errors = new ErrorArea(view, SHORTCUTS.rerun);
   const card = el("section", { class: "tb-card tb-card-elevated tb-markdown-card" }, [status.element, content, errors.element]);
   const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
   const container = el("div", { class: "tb-view tb-markdown-view" }, [toolbar, reasoning.element, card, thread.element]);
   root.replaceChildren(container);
   const markdown = hostMarkdown(content, view);
   let currentText = "";
+  const revisions = new RevisionTracker();
+  let markedKey = "";
 
   const commands = (snapshot: ViewSnapshot): CommandSpec[] => [
     ...cancelCommand(view, snapshot),
@@ -53,6 +59,11 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
       group: "output",
       run: () => void copyWithFeedback(view, bar, "copy", currentText),
     },
+    // A tool that declares "replace-selection" gets ⌘↩ like the built-in tools.
+    ...replaceCommand(view, snapshot, {
+      enabled: currentText !== "",
+      run: () => void view.act("replace-selection", { text: currentText }).catch(() => {}),
+    }).map((c) => ({ ...c, primary: false })),
     ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
   ];
   const params = (snapshot: ViewSnapshot): string[] => stringListProp(snapshot, "params");
@@ -68,6 +79,13 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
     reasoning.update(thought, running && !text, locale);
     status.update(running && !text, locale);
     markdown.update(text, { streaming: running });
+    // What the last follow-up revision changed, once it is done.
+    const before = revisions.update(snapshot, text);
+    const markKey = JSON.stringify([state.runId, before, text, locale]);
+    if (markKey !== markedKey) {
+      markedKey = markKey;
+      markRevision(content, before, (source, into) => setHtml(into, renderMarkdown(source)), t(locale, "removedPrefix"));
+    }
     errors.update(snapshot);
     thread.update(snapshot);
     bar.refresh();

@@ -17,9 +17,13 @@ export interface ReviewMemory {
  * result, so they stay undecided. The current change is the matched one if
  * the user's change matched, otherwise the first new change at or after the
  * place it was (offsets in the original text compare between the two diffs),
- * otherwise the last; null without changes.
+ * otherwise the last; null without changes. `fresh` lists the changes that
+ * were not in the old diff.
  */
-export function carryReview(previous: ReviewMemory, changes: readonly ReviewChange[]): { decisions: Decisions; currentId: string | null } {
+export function carryReview(
+  previous: ReviewMemory,
+  changes: readonly ReviewChange[],
+): { decisions: Decisions; currentId: string | null; fresh: string[] } {
   const decisions: Decisions = {};
   const matched = new Map<string, string>();
   let from = 0;
@@ -39,7 +43,9 @@ export function carryReview(previous: ReviewMemory, changes: readonly ReviewChan
   if (currentId === null && changes.length > 0) {
     currentId = (was ? changes.find((change) => change.beforeStart >= was.beforeStart) : undefined)?.id ?? (was ? changes[changes.length - 1]!.id : changes[0]!.id);
   }
-  return { decisions, currentId };
+  const kept = new Set(matched.values());
+  const fresh = changes.filter((change) => !kept.has(change.id)).map((change) => change.id);
+  return { decisions, currentId, fresh };
 }
 
 interface HistoryEntry {
@@ -87,6 +93,11 @@ export class ReviewSession {
     let count = 0;
     for (const decision of this.decisionMap.values()) if (decision !== "pending") count++;
     return count;
+  }
+
+  /** The first change still to decide, in document order. */
+  get firstPending(): ReviewChange | undefined {
+    return this.changes.find((change) => this.decision(change.id) === "pending");
   }
 
   get canUndo(): boolean {

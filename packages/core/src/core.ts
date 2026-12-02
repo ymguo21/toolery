@@ -10,6 +10,7 @@
 import { createGateway, providerOrigin } from "@toolery/gateway";
 import { createRuntime, localize, type ResolvedTool, type Run } from "@toolery/runtime";
 import {
+  TEXT_SIZES,
   TooleryError,
   type FollowUpState,
   type HostBridge,
@@ -17,7 +18,7 @@ import {
   type PipelineInput,
   type RuntimeToViewMessage,
   type StepDefinition,
-  type Theme,
+  type TextSize,
   type ViewChannel,
   type ViewSnapshot,
   type ViewToRuntimeMessage,
@@ -25,7 +26,7 @@ import {
 import { errorJson, isRecord, messageOf, okJson, parseJson, toJson } from "./json.ts";
 import { NativeLink, checkNativeHost } from "./link.ts";
 import { loadTools, type ToolRegistry } from "./tools.ts";
-import { NATIVE_API_VERSION, type CoreApi, type NativeHost, type StartRequest } from "./native.ts";
+import { NATIVE_API_VERSION, type AppearanceChange, type CoreApi, type NativeHost, type StartRequest } from "./native.ts";
 import { StepLoader } from "./steps.ts";
 
 export interface CoreOptions {
@@ -115,7 +116,7 @@ interface Session {
   root: Run;
   /** Run ids whose end is already being watched. */
   watched: Set<string>;
-  appearance: { theme?: Theme; locale?: string };
+  appearance: AppearanceChange;
   lastSnapshot: ViewSnapshot | null;
   closed: boolean;
 }
@@ -143,7 +144,7 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
   const sessions = new Map<string, Session>();
   const early = new Map<string, unknown[]>();
   const closed: string[] = [];
-  let appearance: { theme?: Theme; locale?: string } = {};
+  let appearance: AppearanceChange = {};
   let runCounter = 0;
   let disposed = false;
 
@@ -190,6 +191,8 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
     const snapshot: ViewSnapshot = { ...message.snapshot };
     if (session.appearance.theme !== undefined) snapshot.theme = session.appearance.theme;
     if (session.appearance.locale !== undefined) snapshot.locale = session.appearance.locale;
+    if (session.appearance.textSize !== undefined) snapshot.textSize = session.appearance.textSize;
+    if (session.appearance.markRevisions !== undefined) snapshot.markRevisions = session.appearance.markRevisions;
     if (snapshot.followUp) snapshot.followUp = localizedFollowUp(session, snapshot.followUp);
     session.lastSnapshot = snapshot;
     return { type: "snapshot", snapshot };
@@ -459,11 +462,15 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
       guard("setAppearance", undefined, () => {
         const value = parseJson(appearanceJson, "setAppearance");
         if (!isRecord(value)) throw new TooleryError({ code: "bad_request", message: "setAppearance needs an object" });
-        const change: { theme?: Theme; locale?: string } = {};
+        const change: AppearanceChange = {};
         if (value.theme === "light" || value.theme === "dark") change.theme = value.theme;
         else if (value.theme !== undefined) warn(`setAppearance: ignoring theme ${JSON.stringify(value.theme)}`);
         if (typeof value.locale === "string" && value.locale !== "") change.locale = value.locale;
         else if (value.locale !== undefined) warn(`setAppearance: ignoring locale ${JSON.stringify(value.locale)}`);
+        if (TEXT_SIZES.includes(value.textSize as TextSize)) change.textSize = value.textSize as TextSize;
+        else if (value.textSize !== undefined) warn(`setAppearance: ignoring textSize ${JSON.stringify(value.textSize)}`);
+        if (typeof value.markRevisions === "boolean") change.markRevisions = value.markRevisions;
+        else if (value.markRevisions !== undefined) warn(`setAppearance: ignoring markRevisions ${JSON.stringify(value.markRevisions)}`);
         appearance = { ...appearance, ...change };
         for (const session of sessions.values()) {
           session.appearance = { ...session.appearance, ...change };

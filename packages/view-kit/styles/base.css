@@ -568,3 +568,22 @@ pre.tb-code > code {
 .katex {
   color: inherit;
 }
+
+/* What the last follow-up revision changed (see src/revision.ts): new text on a soft accent
+   background, a removal as a thin accent bar. Hover shows what was removed. */
+mark.tb-rev {
+  background: var(--tb-accent-soft);
+  color: inherit;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--tb-accent-soft);
+}
+.tb-rev-del {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin: 0 1px;
+  border-radius: 1px;
+  background: var(--tb-accent);
+  vertical-align: -0.12em;
+  opacity: 0.75;
+}

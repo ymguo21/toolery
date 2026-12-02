@@ -395,14 +395,15 @@ It emits no events. Commands (see [Views](views.md#commands-and-the-toolbar)):
 
 | Command | Shortcut | When |
 |---|---|---|
-| `cancel` | ⌘. | while running |
-| `retry` | ⌘R | after an error (the error panel has the button) or a cancellation |
-| `copy` | ⇧⌘C | primary; enabled when there is text |
+| `cancel` | none (Esc closes the panel, which stops the run) | while running |
+| `retry` | ⌘R | after an error (the error panel has the button) or a cancellation; once there is a result, "Regenerate" with no toolbar button |
+| `copy` | ⌘C (selected text is copied as usual) | primary; enabled when there is text |
+| `replace` | ⌘↩ | when `replace-selection` is allowed and the input came from a selection |
 | `close` | Esc | when `close` is allowed; no toolbar button |
 
-Actions it uses: `copy` (the copy command and the copy button of code blocks), `open-url` (links in the text), `close`. Without `copy` it falls back to the page's clipboard API.
+Actions it uses: `copy` (the copy command and the copy button of code blocks), `replace-selection`, `open-url` (links in the text), `close`. Without `copy` it falls back to the page's clipboard API.
 
-With a [follow-up](#follow-up) it shows the conversation below the result: each message, each answer as Markdown (the pending one as it streams), a line for each revision (dimmed once undone), and why a message failed. A new version from a revision or an undo arrives as `text` like any result; the copy command copies the version shown.
+With a [follow-up](#follow-up) it shows the conversation below the result: each message, each answer as Markdown (the pending one as it streams), a line for each revision (dimmed once undone), and why a message failed. A new version from a revision or an undo arrives as `text` like any result; the copy command copies the version shown. Once a revision is done, the words it changed relative to the version before it are marked (new text on a soft blue background, a thin blue bar where text was removed); an undo brings back the marks of the version it returns to. The user can turn the marks off in Settings (`markRevisions` in the snapshot).
 
 ### `core/diff-review`
 
@@ -421,22 +422,24 @@ Commands:
 
 | Command | Shortcut | Toolbar button | When |
 |---|---|---|---|
-| `cancel` | Esc | yes | while the revision streams |
-| `retry` | ⌘R | no (the error panel has it) | after an error or a cancellation |
-| `previous`, `next` | K, J (also ↑ ↓) | no | while reviewing |
-| `accept`, `reject` | A, R (also ↩ Y, ⌫ Delete N) | no (on the change card) | while reviewing |
-| `explain` | E (also ?) | no (on the change card) | while reviewing |
-| `accept-all` | ⇧A | yes | some change is not accepted |
-| `reject-all` | ⇧R | no | some change is not rejected |
-| `explain-all` | ⇧E | yes | some change can be explained |
-| `undo` | ⌘Z (also U) | no | there is something to undo |
+| `cancel` | none | yes | while the revision streams |
+| `retry` | ⌘R | no (the error panel has it) | after an error or a cancellation, and once there is a result |
+| `previous`, `next` | ↑ ↓ | no | while reviewing |
+| `accept` | ↩ | no (on the change card) | while reviewing |
+| `reject` | ⌫ (also Delete) | no (on the change card) | while reviewing |
+| `accept-all` | none | yes | some change is not accepted |
+| `reject-all` | none | yes | some change is not rejected |
+| `explain-all` | none | yes | some change can be explained |
+| `undo` | ⌘Z | no | a decision to undo |
 | `replace` | ⌘↩ | yes, primary | while reviewing, `replace-selection` allowed and the input came from a selection |
-| `copy` | ⇧⌘C | no (on the text card) | while reviewing, or when there are no changes |
+| `copy` | ⌘C | no (on the text card) | while reviewing, or when there are no changes |
 | `close` | Esc | no | when `close` is allowed |
+
+Explaining one change is a button on the change card. One change is open at a time: the first undecided one when the review starts; each decision closes it and opens the next undecided one (wrapping to the top), and none when everything is decided.
 
 Actions it uses: `replace-selection`, `copy`, `close`. Undecided changes count as accepted for replace and copy. Changes that delete a line break start out rejected.
 
-With a [follow-up](#follow-up) it shows the conversation below the review, as `core/markdown` does. An answer starts no run, so the decisions, the current change and open explanations stay as they are while it is answered; `explain` keeps working beside it. When a revision, an undo or a rerun brings a new diff of the same original text, each decision already made carries over to the same change in the new diff (same removed and inserted text, matched in document order); new or altered changes are undecided, and the current change stays where it can.
+With a [follow-up](#follow-up) it shows the conversation below the review, as `core/markdown` does. An answer starts no run, so the decisions, the current change and open explanations stay as they are while it is answered; `explain` keeps working beside it. When a revision, an undo or a rerun brings a new diff of the same original text, each decision already made carries over to the same change in the new diff (same removed and inserted text, matched in document order); new or altered changes are undecided, and the first undecided change opens. The changes a revision brought in get a blue dot (unless the user turned revision marks off).
 
 ## The step API
 

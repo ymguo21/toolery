@@ -94,6 +94,18 @@ describe("carryReview", () => {
     expect(pairs(next.changes)).toEqual(["Their was→There were", "go→went", "recieve→receive", "mesage→message"]);
     const carried = carryReview(memory({ c0: "accepted", c1: "rejected", c2: "rejected", c3: "pending" }), next.changes);
     expect(carried.decisions).toEqual({ [next.changes[0]!.id]: "accepted", [next.changes[2]!.id]: "rejected" });
+    // The altered change is the only new one.
+    expect(carried.fresh).toEqual([next.changes[1]!.id]);
+  });
+
+  it("finds the first change still to decide", () => {
+    const session = new ReviewSession(first.changes);
+    expect(session.firstPending?.id).toBe("c0");
+    session.decide("accepted", "c0");
+    session.decide("rejected", "c2");
+    expect(session.firstPending?.id).toBe("c1");
+    session.decideAll("accepted");
+    expect(session.firstPending).toBeUndefined();
   });
 
   it("matches in document order: a change that moved before one matched earlier is not matched", () => {

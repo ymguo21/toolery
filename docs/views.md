@@ -120,7 +120,7 @@ view-kit holds what views share. Import only the subpath you need, so a view tha
 | Import | Contents |
 |---|---|
 | `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `FollowUpThread` and `markdownAnswers`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
-| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
+| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `replaceCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `RevisionTracker`, `markRevision`, `revisionEdits`, `markEdits`, `clearMarks`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`: formulas without Markdown. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick` for tests. |
 | `@toolery/view-kit/styles/base.css` | Tokens, controls, cards, Markdown and KaTeX styles. `…/styles/tokens.css` and `…/styles/commandbar.css` on their own. |
@@ -197,11 +197,13 @@ bar.refresh();
 Rules both toolbars follow:
 
 - `icon` names what a command means, not a picture: `copy`, `replace`, `insert`, `accept`, `reject`, `accept-all`, `reject-all`, `undo`, `redo`, `previous`, `next`, `explain`, `explain-all`, `retry`, `cancel`, `close`, `edit`, `swap`. A host that does not know a name shows the label alone.
-- `shortcut` is `{ key, mod?, shift?, alt? }`, with `key` a `KeyboardEvent.key` value; `mod` is ⌘ on macOS and Ctrl elsewhere. Shortcuts without `mod` (other than Escape) are ignored while the focus is in a text field, and every shortcut is ignored while an input method is composing. When two enabled commands share a shortcut, the earlier one gets it.
+- `shortcut` is `{ key, mod?, shift?, alt? }`, with `key` a `KeyboardEvent.key` value; `mod` is ⌘ on macOS and Ctrl elsewhere. Shortcuts without `mod` (other than Escape) are ignored while the focus is in a text field, and so are the standard editing shortcuts (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A), which keep their editing meaning there. ⌘C also leaves selected text to the system's copy. Every shortcut is ignored while an input method is composing. When two enabled commands share a shortcut, the earlier one gets it.
 - At most one command should be `primary`. Commands with the same `group` are drawn together; a host short of room moves the last groups into an overflow menu, so put Close last.
 - Declare the complete list every time; a command that disappears is removed.
 
-`SHORTCUTS` has the shortcuts the bundled views share: copy ⇧⌘C, close Esc, cancel ⌘., retry ⌘R. `cancelCommand`, `retryCommand` and `closeCommand` return the usual commands for a snapshot.
+`SHORTCUTS` has the shortcuts every tool shares, so a key does the same thing in each: copy ⌘C, replace the selection ⌘↩, make the result again ⌘R, close Esc. Stopping a run has no key (Esc closes the panel, which stops it). `cancelCommand`, `retryCommand`, `replaceCommand` and `closeCommand` return the usual commands for a snapshot. Use these rather than keys of your own; a view-specific key should be one without a modifier that only makes sense in that view (grammar review's ↑ ↓ ↩ ⌫).
+
+The snapshot also carries two display settings: `textSize` (`applyTheme` sets it on the page; content sizes in the stylesheet should be written as `calc(<size> * var(--tb-text-scale))`), and `markRevisions`. `RevisionTracker` tells a view which version a follow-up revision replaced, and `markRevision` marks the changed words in rendered content.
 
 ## Look and layout
 

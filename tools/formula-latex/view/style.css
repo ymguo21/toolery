@@ -18,15 +18,42 @@
   box-shadow: 0 0 0 2px var(--tb-accent-soft), inset 0 0 0 0.5px var(--tb-accent);
 }
 
-.tb-latex-input {
-  font-family: var(--tb-mono);
-  font-size: 12.5px;
-  line-height: 1.55;
-  min-height: 5.5em;
-  background: var(--tb-code-bg);
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
+/* The field: a backdrop with the revision marks behind a transparent textarea, laid out alike. */
+.tb-latex-field {
+  position: relative;
   border-radius: 8px;
+  background: var(--tb-code-bg);
+}
+.tb-latex-input,
+.tb-latex-backdrop {
+  font-family: var(--tb-mono);
+  font-size: calc(12.5px * var(--tb-text-scale));
+  line-height: 1.55;
   padding: 9px 11px;
+  border-radius: 8px;
+}
+.tb-latex-input {
+  position: relative;
+  display: block;
+  min-height: 5.5em;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
+}
+.tb-latex-backdrop {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+}
+/* No width in the backdrop: the text must wrap exactly as in the textarea. */
+.tb-latex-backdrop .tb-rev-del {
+  width: 0;
+  margin: 0;
+  box-shadow: 0 0 0 1px var(--tb-accent);
 }
 .tb-latex-input:focus-visible {
   outline: none;
@@ -38,7 +65,7 @@
   background: var(--tb-surface);
   border-radius: 8px;
   overflow-x: auto;
-  font-size: 17px;
+  font-size: calc(17px * var(--tb-text-scale));
   display: flex;
   align-items: center;
   justify-content: center;

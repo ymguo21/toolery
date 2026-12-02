@@ -76,8 +76,31 @@ describe("core/markdown", () => {
     expect(h.actions("open-url")[0]!.payload).toEqual({ url: "https://example.com/docs" });
     key("Escape");
     expect(h.actions("close")).toHaveLength(1);
-    key("c", { mod: true, shift: true });
+    key("c", { mod: true });
     expect(h.actions("copy")).toHaveLength(2);
+  });
+
+  it("leaves ⌘C to the system while text in the page is selected", () => {
+    const h = mount(startMarkdownView);
+    h.push(snapshot({ props: { text: "Some result" } }));
+    const range = document.createRange();
+    range.selectNodeContents(root.querySelector(".tb-content p")!);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    key("c", { mod: true });
+    expect(h.actions("copy")).toHaveLength(0);
+    document.getSelection()!.removeAllRanges();
+    key("c", { mod: true });
+    expect(h.actions("copy")).toHaveLength(1);
+  });
+
+  it("offers Replace on ⌘↩ to a tool that may replace the selection", () => {
+    const h = mount(startMarkdownView);
+    h.push(snapshot({ props: { text: "Better" }, actions: ["copy", "replace-selection", "close"], source: "selection" }));
+    key("Enter", { mod: true });
+    expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Better" });
+    h.push(snapshot({ props: { text: "Better" }, actions: ["copy", "replace-selection", "close"], source: "typed" }));
+    expect(h.commands()?.commands.some((c) => c.id === "replace")).toBe(false);
   });
 
   it("offers the parameters its params prop names as toolbar controls, and none by default", () => {
@@ -114,11 +137,14 @@ describe("command declarations", () => {
     const h = mount(startMarkdownView);
     h.push(snapshot({ status: "running", props: { text: null } }));
     expect(ids(h)).toEqual(["cancel", "copy", "close"]);
-    expect(find(h, "copy")).toMatchObject({ primary: true, enabled: false, icon: "copy", shortcut: { key: "c", mod: true, shift: true } });
+    expect(find(h, "copy")).toMatchObject({ primary: true, enabled: false, icon: "copy", shortcut: { key: "c", mod: true } });
+    expect(find(h, "cancel")?.shortcut).toBeUndefined();
     h.command("cancel");
     expect(h.sent.at(-1)).toEqual({ type: "cancel" });
     h.push(snapshot({ props: { text: "Done" } }));
-    expect(ids(h)).toEqual(["copy", "close"]);
+    // ⌘R makes the result again; keyboard only once there is a result.
+    expect(ids(h)).toEqual(["retry", "copy", "close"]);
+    expect(find(h, "retry")).toMatchObject({ label: "Regenerate", toolbar: false, shortcut: { key: "r", mod: true } });
     expect(find(h, "copy")?.enabled).toBeUndefined();
     h.command("copy");
     expect(h.actions("copy")[0]!.payload).toEqual({ text: "Done" });
@@ -131,7 +157,7 @@ describe("command declarations", () => {
   it("core/markdown: leaves close out when the manifest does not allow it", () => {
     const h = mount(startMarkdownView);
     h.push(snapshot({ props: { text: "x" }, actions: ["copy"] }));
-    expect(ids(h)).toEqual(["copy"]);
+    expect(ids(h)).toEqual(["retry", "copy"]);
     key("Escape");
     expect(h.actions("close")).toHaveLength(0);
   });
@@ -140,7 +166,7 @@ describe("command declarations", () => {
     h.push(snapshot({ props: { text: "x" }, nativeToolbar: true }));
     expect(toolbar().hidden).toBe(true);
     expect(root.querySelectorAll("button[data-command]")).toHaveLength(0);
-    key("c", { mod: true, shift: true });
+    key("c", { mod: true });
     expect(h.actions("copy")).toHaveLength(1);
     h.push(snapshot({ props: { text: "x" }, nativeToolbar: false }));
     expect(toolbar().hidden).toBe(false);

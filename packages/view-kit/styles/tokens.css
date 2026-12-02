@@ -14,7 +14,9 @@
   --tb-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
   --tb-size: 13px;
   --tb-size-small: 11.5px;
-  --tb-size-content: 14px;
+  /* The result text size from Settings (data-text-size, see applyTheme); controls keep their size. */
+  --tb-text-scale: 1;
+  --tb-size-content: calc(14px * var(--tb-text-scale));
   --tb-leading: 1.45;
   --tb-leading-content: 1.6;
 
@@ -318,4 +320,15 @@ input::placeholder {
   .tb-spinner {
     animation: none;
   }
+}
+
+/* Result text size (Settings → Text size). Scales the content only: toolbars, buttons and labels stay put. */
+:root[data-text-size="small"] {
+  --tb-text-scale: 0.9;
+}
+:root[data-text-size="large"] {
+  --tb-text-scale: 1.15;
+}
+:root[data-text-size="larger"] {
+  --tb-text-scale: 1.3;
 }

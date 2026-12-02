@@ -11,7 +11,11 @@ import {
   el,
   ErrorArea,
   FollowUpThread,
-  formatShortcut,
+  markEdits,
+  clearMarks,
+  retryCommand,
+  revisionEdits,
+  RevisionTracker,
   SHORTCUTS,
   StatusLine,
   stringProp,
@@ -69,17 +73,21 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   const splitCopy = el("div", { class: "tb-split-copy" }, [copyPlainBtn, copyCaretBtn]);
   const copyMenu = el("div", { class: "tb-copy-menu", attrs: { role: "menu", hidden: "" } });
   const input = el("textarea", { class: "tb-latex-input", attrs: { spellcheck: "false", rows: "4", autocapitalize: "off", autocomplete: "off" } });
+  // A textarea cannot hold marks: what the last follow-up revision changed is drawn on a layer
+  // behind it, with the same text laid out the same way, in transparent ink.
+  const backdrop = el("div", { class: "tb-latex-backdrop", attrs: { "aria-hidden": "true" } });
+  const field = el("div", { class: "tb-latex-field" }, [backdrop, input]);
   const sourcePane = el("section", { class: "tb-card tb-pane tb-latex-source" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceBadge]),
       el("div", { class: "tb-pane-header-right" }, [splitCopy, copyMenu]),
     ]),
-    input,
+    field,
   ]);
 
   const panes = el("div", { class: "tb-latex-panes" }, [previewPane, sourcePane]);
   const status = new StatusLine();
-  const errors = new ErrorArea(view, SHORTCUTS.retry);
+  const errors = new ErrorArea(view, SHORTCUTS.rerun);
   // The follow-up conversation, below the result. Answers as plain text: the view bundles no Markdown.
   const thread = new FollowUpThread();
   const container = el("div", { class: "tb-view tb-latex-view" }, [toolbar, imageCard, status.element, panes, errors.element, thread.element]);
@@ -98,6 +106,32 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   let imageReady = false;
   let showImage = false;
   let menuOpen = false;
+  const revisions = new RevisionTracker();
+  /** The version text the revision marks are drawn for; null when none are shown. */
+  let markedBefore: string | null = null;
+
+  /** Draws (or, with null, removes) the marks of what the revision changed in the LaTeX source. */
+  function paintRevision(before: string | null): void {
+    markedBefore = before;
+    clearMarks(backdrop);
+    const edits = before === null ? null : revisionEdits(before, input.value);
+    if (!edits || edits.length === 0) {
+      backdrop.textContent = "";
+      return;
+    }
+    // The trailing space keeps a final line break from collapsing, like the textarea's last line.
+    backdrop.textContent = `${input.value} `;
+    markEdits(backdrop, edits, t(locale, "removedPrefix"));
+    backdrop.scrollTop = input.scrollTop;
+  }
+
+  type CopyForm = "plain" | "inline" | "display";
+
+  /** The form ⌘C and the Copy button use: the tool's "copyFormat" setting. */
+  function defaultForm(): CopyForm {
+    const value = view.snapshot?.state.params.copyFormat;
+    return value === "inline" || value === "display" ? value : "plain";
+  }
 
   function formats(): { plain: string; inline: string; display: string } {
     const plain = input.value.trim();
@@ -115,7 +149,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     }, COPIED_FEEDBACK_MS);
   }
 
-  function copyForm(form: "plain" | "inline" | "display"): void {
+  function copyForm(form: CopyForm): void {
     const text = formats()[form];
     if (!text) return;
     setMenuOpen(false);
@@ -128,18 +162,19 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     copyCaretBtn.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
+  /** The menu next to Copy: the three forms, the default one checked (it is what ⌘C copies). */
   function rebuildCopyMenu(): void {
-    const mac = options.mac;
-    const entries: Array<{ label: string; key: string; form: "plain" | "inline" | "display" }> = [
-      { label: strings(locale).copyPlainShort, key: formatShortcut(SHORTCUTS.copy, mac), form: "plain" },
-      { label: strings(locale).copyInlineShort, key: formatShortcut({ key: "i", mod: true, shift: true }, mac), form: "inline" },
-      { label: strings(locale).copyDisplayShort, key: formatShortcut({ key: "d", mod: true, shift: true }, mac), form: "display" },
+    const chosen = defaultForm();
+    const entries: Array<{ label: string; form: CopyForm }> = [
+      { label: strings(locale).copyPlainShort, form: "plain" },
+      { label: strings(locale).copyInlineShort, form: "inline" },
+      { label: strings(locale).copyDisplayShort, form: "display" },
     ];
     copyMenu.replaceChildren(
       ...entries.map((entry) => {
         const item = el("button", { class: "tb-copy-menu-item", attrs: { type: "button", role: "menuitem", "data-copy-form": entry.form } }, [
           el("span", { text: entry.label }),
-          el("span", { class: "tb-menu-key", text: entry.key }),
+          el("span", { class: "tb-menu-key", text: entry.form === chosen ? "✓" : "" }),
         ]);
         item.addEventListener("click", (event) => {
           event.preventDefault();
@@ -201,20 +236,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   const commands = (snapshot: ViewSnapshot): CommandSpec[] => {
     const loc = snapshot.locale;
     const hasText = input.value.trim() !== "";
-    const copy = (id: string, key: string, label: "copyPlain" | "copyInline" | "copyDisplay", form: "plain" | "inline" | "display"): CommandSpec => ({
-      id,
-      label: strings(loc)[label],
-      icon: "copy",
-      toolbar: false,
-      enabled: hasText,
-      shortcut: { key, mod: true, shift: true },
-      group: "copy",
-      run: () => {
-        void copyWithFeedback(view, bar, id, formats()[form]);
-        flashCopyButton(true);
-      },
-    });
-    const list: CommandSpec[] = [...cancelCommand(view, snapshot)];
+    const list: CommandSpec[] = [...cancelCommand(view, snapshot), ...retryCommand(view, snapshot)];
     if (imageReady) {
       list.push({
         id: "toggle-image",
@@ -228,9 +250,20 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
       });
     }
     list.push(
-      copy("copy-plain", SHORTCUTS.copy.key, "copyPlain", "plain"),
-      copy("copy-inline", "i", "copyInline", "inline"),
-      copy("copy-display", "d", "copyDisplay", "display"),
+      // One copy command, in the form chosen in the tool's settings; the Copy button's menu offers the others.
+      {
+        id: "copy",
+        label: t(loc, "copy"),
+        icon: "copy",
+        toolbar: false,
+        enabled: hasText,
+        shortcut: SHORTCUTS.copy,
+        group: "copy",
+        run: () => {
+          void copyWithFeedback(view, bar, "copy", formats()[defaultForm()]);
+          flashCopyButton(true);
+        },
+      },
       ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
     );
     return list;
@@ -239,7 +272,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
 
   copyPlainBtn.addEventListener("click", (event) => {
     event.preventDefault();
-    copyForm("plain");
+    copyForm(defaultForm());
   });
 
   copyCaretBtn.addEventListener("click", (event) => {
@@ -256,7 +289,13 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   };
   document.addEventListener("click", onDocumentClick);
 
+  input.addEventListener("scroll", () => {
+    backdrop.scrollTop = input.scrollTop;
+  });
+
   input.addEventListener("input", () => {
+    // The user's own edit: the marks no longer match the text.
+    if (markedBefore !== null) paintRevision(null);
     syncCopyButtons();
     bar.refresh();
     dirty = true;
@@ -354,6 +393,12 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
       renderPreview(rough, true);
     }
     input.readOnly = running && latex === null;
+    const before = revisions.update(snapshot, latex ?? "");
+    if (dirty) {
+      if (markedBefore !== null) paintRevision(null);
+    } else if (before !== markedBefore || (before !== null && backdrop.textContent !== `${input.value} `)) {
+      paintRevision(before);
+    }
     syncCopyButtons();
     status.update(running && latex === null && !draft, locale);
     errors.update(snapshot);

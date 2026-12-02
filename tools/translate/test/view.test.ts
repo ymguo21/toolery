@@ -48,8 +48,8 @@ describe("the translate view", () => {
     // Shift+Enter does not retranslate.
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
     expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(1);
-    // ⌘↩ also retranslates.
-    key("Enter", { mod: true });
+    // ⌘R also retranslates (the key that makes the result again in every tool).
+    key("r", { mod: true });
     expect(h.sent.filter((m) => m.type === "rerun")).toHaveLength(2);
   });
 
@@ -81,7 +81,7 @@ describe("the translate view", () => {
     h.push(snapshot({ props, actions: ["copy", "close", "replace-selection"] }));
     cmd("replace")!.click();
     expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Hello" });
-    key("Enter", { mod: true, shift: true });
+    key("Enter", { mod: true });
     expect(h.actions("replace-selection")).toHaveLength(2);
     root.querySelector<HTMLButtonElement>(".tb-copy-source")!.click();
     expect(h.actions("copy")[0]!.payload).toEqual({ text: "你好" });
@@ -130,7 +130,9 @@ describe("command declarations", () => {
     expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["swap", "replace"]);
     expect(h.commands()?.params).toEqual(["target"]);
     expect(declared(h).filter((c) => c.primary).map((c) => c.id)).toEqual(["replace"]);
-    expect(find(h, "replace")).toMatchObject({ group: "output", shortcut: { key: "Enter", mod: true, shift: true } });
+    expect(find(h, "replace")).toMatchObject({ group: "output", shortcut: { key: "Enter", mod: true } });
+    expect(find(h, "retranslate")?.shortcut).toEqual({ key: "r", mod: true });
+    expect(find(h, "copy")?.shortcut).toEqual({ key: "c", mod: true });
     h.command("replace");
     expect(h.actions("replace-selection")[0]!.payload).toEqual({ text: "Hello" });
     h.push(snapshot({ status: "running", props: { ...props, translation: "" }, params: { target: TARGET }, actions: ["copy", "close", "replace-selection"] }));
@@ -204,7 +206,7 @@ describe("follow-ups", () => {
     expect(thread().querySelector(".tb-thread-question")?.textContent).toBe("What does it mean?");
     expect(thread().querySelector(".tb-thread-answer strong")?.textContent).toBe("greeting");
     expect(translationText()).toBe("Hello");
-    key("c", { mod: true, shift: true });
+    key("c", { mod: true });
     expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Hello" });
   });
 
@@ -227,7 +229,7 @@ describe("follow-ups", () => {
     expect(thread().textContent).toContain("More formal now.");
     cmd("replace")!.click();
     expect(h.actions("replace-selection").at(-1)!.payload).toEqual({ text: "Good day" });
-    key("c", { mod: true, shift: true });
+    key("c", { mod: true });
     expect(h.actions("copy").at(-1)!.payload).toEqual({ text: "Good day" });
     // Undo: the first run again, the revision dimmed.
     h.push(snapshot({ runId: "run-1", props: base, actions, followUp: { ...conversation, turns: [{ ...turns[0]!, undone: true }] } }));

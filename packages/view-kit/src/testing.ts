@@ -13,6 +13,7 @@ import type {
   JsonObject,
   ParamSpec,
   RunStatus,
+  TextSize,
   RuntimeToViewMessage,
   TooleryView,
   ViewSnapshot,
@@ -72,6 +73,10 @@ export interface SnapshotOptions {
   /** Default "run-1". A revision, an undo or a rerun shows up as another run id. */
   runId?: string;
   followUp?: FollowUpState;
+  /** Where the input came from. Default "selection". */
+  source?: "selection" | "screenshot" | "typed" | "file";
+  textSize?: TextSize;
+  markRevisions?: boolean;
 }
 
 export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
@@ -81,7 +86,7 @@ export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
       runId: options.runId ?? "run-1",
       toolId: "test",
       status: options.status ?? "done",
-      input: { kind: "text", text: "hello", source: "selection" },
+      input: { kind: "text", text: "hello", source: options.source ?? "selection" },
       params: options.paramValues ?? {},
       steps: {},
       ...(options.error ? { error: options.error } : {}),
@@ -91,6 +96,8 @@ export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
     locale: options.locale ?? "en",
     ...(options.nativeToolbar !== undefined ? { nativeToolbar: options.nativeToolbar } : {}),
     ...(options.followUp ? { followUp: options.followUp } : {}),
+    ...(options.textSize ? { textSize: options.textSize } : {}),
+    ...(options.markRevisions !== undefined ? { markRevisions: options.markRevisions } : {}),
   };
 }
 

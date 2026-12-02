@@ -19,7 +19,8 @@ import { createCommandBar, IS_MAC, type CommandSpec } from "../../src/commands.t
 import { setHtml } from "../../src/dom.ts";
 import { FollowUpThread } from "../../src/follow-up.ts";
 import { markdownAnswers } from "../../src/markdown-parts.ts";
-import { stringListProp } from "../../src/page.ts";
+import { closeCommand, retryCommand, SHORTCUTS, stringListProp } from "../../src/page.ts";
+import { RevisionTracker } from "../../src/revision.ts";
 import { applyTheme } from "../../src/theme.ts";
 import { carryReview, ReviewSession, type ReviewMemory } from "./session.ts";
 import { format, stringsFor, type Strings } from "./strings.ts";
@@ -95,7 +96,12 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   let status: { kind: "ok" | "error"; text: string } | null = null;
   const explanations = new Map<string, Explanation>();
   let scrollPending = false;
+  /** The one change whose details are open; null when none is (all decided, or the user closed it). */
   let expandedId: string | null = null;
+  /** Which runs came from a follow-up revision, and the changes each revision brought in (blue dots). */
+  const revisions = new RevisionTracker();
+  const freshByRun = new Map<string, Set<string>>();
+  let fresh: ReadonlySet<string> = new Set();
   let editing = false;
   let editDraft = "";
   let copiedFlash = false;
@@ -126,6 +132,9 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     `${snapshot?.state.runId ?? ""}|${diff.changes.map((c) => `${c.beforeStart}:${c.before}\u0000${c.after}`).join("|")}`;
 
   const syncSession = (diff: DiffResult | null, original: string): void => {
+    const runId = snapshot?.state.runId ?? "";
+    // Only the run's status and conversation matter to the tracker; the text compared is the revised one.
+    if (snapshot) revisions.update(snapshot, props().revised ?? "");
     if (!diff) {
       if (session) memory = { ...session.memory(), original: sessionOriginal };
       session = null;
@@ -141,15 +150,29 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       if (previous && previous.original === original) {
         const carried = carryReview(previous, diff.changes);
         session.adopt(carried.decisions, carried.currentId);
+        // A revision's new changes get a blue dot, kept with its run so an undo and a redo of it show them again.
+        if (revisions.isRevision(runId) && !freshByRun.has(runId)) freshByRun.set(runId, new Set(carried.fresh));
       }
       memory = null;
       sessionOriginal = original;
       sessionKey = key;
       status = null;
       editing = false;
-      expandedId = session.currentChange?.id ?? null;
+      // Open the first change still to decide (from the top, also after a revision); none when all are decided.
+      const first = session.firstPending;
+      if (first) session.selectId(first.id);
+      expandedId = first?.id ?? null;
       scrollPending = true;
     }
+    if (!revisions.isRevision(runId)) freshByRun.clear();
+    fresh = snapshot?.markRevisions === false ? new Set() : (freshByRun.get(runId) ?? new Set());
+  };
+
+  /** After a decision: open the next change still to decide, or close them all when none is left. */
+  const openNextPending = (): void => {
+    if (!session) return;
+    const next = session.currentChange;
+    expandedId = next && session.decision(next.id) === "pending" ? next.id : null;
   };
 
   // ── helpers ──
@@ -192,20 +215,18 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
 
   const rerender = (): void => render();
 
-  const decide = (decision: "accepted" | "rejected", id?: string, stayCollapsed = false): void => {
+  /** Decides a change (the current one, or `id`), closes it and opens the next one still to decide. */
+  const decide = (decision: "accepted" | "rejected", id?: string): void => {
     if (!session) return;
     session.decide(decision, id);
-    if (!stayCollapsed) {
-      // Advance to the next undecided change if any; keep current open if user decided a single-change diff or revisited.
-      const next = session.currentChange;
-      expandedId = next?.id ?? null;
-    }
+    openNextPending();
     scrollPending = true;
     rerender();
   };
 
   const decideAll = (decision: "accepted" | "rejected"): void => {
     session?.decideAll(decision);
+    openNextPending();
     rerender();
   };
 
@@ -364,6 +385,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       title: `${strings.kind[change.kind]} · ${strings.decision[decision]}`,
     });
     if (current) span.setAttribute("data-current", "true");
+    if (fresh.has(change.id)) span.setAttribute("data-fresh", "true");
     if (decision === "accepted") {
       if (change.after) span.append(el("span", { class: "dr-ins dr-final" }, change.after));
       else span.append(el("span", { class: "dr-gone", "aria-label": strings.deleted }, "⌫"));
@@ -535,7 +557,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       quickAccept.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        decide("accepted", change.id, true);
+        decide("accepted", change.id);
       });
 
       const quickReject = el(
@@ -552,7 +574,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       quickReject.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        decide("rejected", change.id, true);
+        decide("rejected", change.id);
       });
 
       const row = el(
@@ -565,6 +587,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
         },
         el("span", { class: `dr-acc-dot dr-dot-${decision}`, title: strings.decision[decision] }, iconChar),
         el("span", { class: "dr-acc-num" }, `#${index + 1}`),
+        fresh.has(change.id) ? el("span", { class: "dr-fresh", title: strings.freshChange, "aria-label": strings.freshChange }) : null,
         el(
           "div",
           { class: "dr-acc-preview" },
@@ -619,7 +642,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
         if (session!.autoRejected.has(change.id) && decision === "rejected") {
           detail.append(el("p", { class: "dr-muted" }, strings.autoRejected));
         }
-        const explainButton = button(strings.explain, "E", () => explain(change), {
+        const explainButton = button(strings.explain, null, () => explain(change), {
           class: "dr-btn-explain",
           "data-action": "explain",
         });
@@ -628,8 +651,8 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           el(
             "div",
             { class: "dr-buttons" },
-            button(strings.accept, "A", () => decide("accepted", change.id), { class: "dr-btn-accept", "data-action": "accept" }),
-            button(strings.reject, "R", () => decide("rejected", change.id), { class: "dr-btn-reject", "data-action": "reject" }),
+            button(strings.accept, mac ? "↩" : "Enter", () => decide("accepted", change.id), { class: "dr-btn-accept", "data-action": "accept" }),
+            button(strings.reject, mac ? "⌫" : "Backspace", () => decide("rejected", change.id), { class: "dr-btn-reject", "data-action": "reject" }),
             explainButton,
           ),
         );
@@ -717,24 +740,17 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
 
   // ── commands and keys ──
 
+  // The keys, kept few: ↑ ↓ move, ↩ accepts, ⌫ rejects, ⌘Z undoes a decision, and the keys
+  // every tool shares (⌘↩ replace, ⌘C copy, ⌘R again, Esc close). The rest is a click away.
   const commands = (): CommandSpec[] => {
     if (!snapshot) return [];
     const current = phase();
     const list: CommandSpec[] = [];
     if (current === "working") {
-      list.push({ id: "cancel", label: strings.cancel, icon: "cancel", shortcut: { key: "Escape" }, group: "run", run: () => view.cancel() });
-      return list;
-    }
-    if (current === "error" || current === "cancelled") {
-      list.push({
-        id: "retry",
-        label: strings.retry,
-        icon: "retry",
-        shortcut: { key: "r", mod: true },
-        group: "run",
-        inPageToolbar: false,
-        run: () => view.rerun({}),
-      });
+      list.push({ id: "cancel", label: strings.cancel, icon: "cancel", group: "run", run: () => view.cancel() });
+    } else {
+      // ⌘R. The error and stopped boxes have their own retry button, so no toolbar button.
+      list.push(...retryCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })));
     }
     const s = current === "review" ? session : null;
     if (s) {
@@ -746,8 +762,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           label: strings.previous,
           icon: "previous",
           enabled: s.current > 0,
-          shortcut: { key: "k" },
-          aliases: [{ key: "k", shift: true }, { key: "ArrowUp" }],
+          shortcut: { key: "ArrowUp" },
           group: "navigate",
           run: () => move(-1),
         },
@@ -757,8 +772,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           label: strings.next,
           icon: "next",
           enabled: s.current < last,
-          shortcut: { key: "j" },
-          aliases: [{ key: "j", shift: true }, { key: "ArrowDown" }],
+          shortcut: { key: "ArrowDown" },
           group: "navigate",
           run: () => move(1),
         },
@@ -767,8 +781,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           label: strings.accept,
           icon: "accept",
           toolbar: false,
-          shortcut: { key: "a" },
-          aliases: [{ key: "Enter" }, { key: "y" }],
+          shortcut: { key: "Enter" },
           group: "decide",
           run: () => decide("accepted"),
         },
@@ -777,33 +790,21 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           label: strings.reject,
           icon: "reject",
           toolbar: false,
-          shortcut: { key: "r" },
-          aliases: [{ key: "Backspace" }, { key: "Delete" }, { key: "n" }],
+          shortcut: { key: "Backspace" },
+          aliases: [{ key: "Delete" }],
           group: "decide",
           run: () => decide("rejected"),
-        },
-        {
-          id: "explain",
-          label: strings.explain,
-          icon: "explain",
-          toolbar: false,
-          enabled: canExplain(s.currentChange),
-          shortcut: { key: "e" },
-          aliases: [{ key: "?" }],
-          group: "decide",
-          run: () => explain(s.currentChange),
         },
       );
 
       const notAll = (decision: "accepted" | "rejected"): boolean => s.changes.some((c) => s.decision(c.id) !== decision);
-      // Toolbar shows Accept all, Explain all, and Replace original cleanly.
+      // The toolbar: Accept all, Reject all, Explain all and Replace original. These have no keys.
       list.push(
         {
           id: "accept-all",
           label: strings.acceptAll,
           icon: "accept-all",
           enabled: notAll("accepted"),
-          shortcut: { key: "a", shift: true },
           group: "all",
           run: () => decideAll("accepted"),
         },
@@ -811,9 +812,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           id: "reject-all",
           label: strings.rejectAll,
           icon: "reject-all",
-          toolbar: false,
           enabled: notAll("rejected"),
-          shortcut: { key: "r", shift: true },
           group: "all",
           run: () => decideAll("rejected"),
         },
@@ -822,7 +821,6 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           label: strings.explainAll,
           icon: "explain-all",
           enabled: s.changes.some((c) => canExplain(c)),
-          shortcut: { key: "e", shift: true },
           group: "all",
           run: () => void explainAll(),
         },
@@ -832,7 +830,6 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
           icon: "undo",
           enabled: s.canUndo,
           shortcut: { key: "z", mod: true },
-          aliases: [{ key: "u" }],
           group: "all",
           toolbar: false,
           run: undo,
@@ -846,33 +843,25 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
         label: strings.replace,
         icon: "replace",
         primary: true,
-        shortcut: { key: "Enter", mod: true },
+        shortcut: SHORTCUTS.replace,
         group: "output",
         run: () => void runAction("replace-selection"),
       });
     }
-    // Copy lives in the first card's top-right corner; shortcut stays active off the toolbar.
+    // Copy lives in the first card's top-right corner; ⌘C copies the result unless text is selected.
     if (allowed("copy") && (current === "review" || current === "identical")) {
       list.push({
         id: "copy",
         label: strings.copy,
         icon: "copy",
         toolbar: false,
-        shortcut: { key: "c", mod: true, shift: true },
+        shortcut: SHORTCUTS.copy,
         group: "output",
         run: () => void runAction("copy"),
       });
     }
     if (allowed("close")) {
-      list.push({
-        id: "close",
-        label: strings.close,
-        icon: "close",
-        shortcut: { key: "Escape" },
-        group: "window",
-        toolbar: false,
-        run: () => void runAction("close"),
-      });
+      list.push(...closeCommand(view, snapshot).map((c) => ({ ...c, label: strings.close, toolbar: false, run: () => void runAction("close") })));
     }
     return list;
   };

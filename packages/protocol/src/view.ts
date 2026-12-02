@@ -13,6 +13,10 @@ import type { ActionName, ParamSpec, PipelineState } from "./tool.ts";
 
 export type Theme = "light" | "dark";
 
+/** The size of the result text the user chose in Settings. A view scales its content, not its controls. */
+export type TextSize = "small" | "default" | "large" | "larger";
+export const TEXT_SIZES: readonly TextSize[] = ["small", "default", "large", "larger"];
+
 /**
  * Everything a view needs to draw itself. Sent whole on every update.
  *
@@ -30,6 +34,13 @@ export interface ViewSnapshot {
   theme: Theme;
   /** BCP 47 tag of the user interface language. */
   locale: string;
+  /** The result text size the user chose; absent means "default". Changes while a panel is open, like `theme`. */
+  textSize?: TextSize;
+  /**
+   * Whether to mark what the last follow-up revision changed in the result
+   * (relative to the version before it). Absent means true.
+   */
+  markRevisions?: boolean;
   /**
    * True when the host draws the view's commands and parameter controls itself,
    * outside the page (the macOS app does, as a native toolbar). The view then
@@ -138,8 +149,11 @@ export interface ViewCommand {
    *
    * Either side ignores a shortcut without `mod` (other than Escape) while
    * focus is in a control the user types text into, and any shortcut while an
-   * input method is composing. When two enabled commands in one list declare
-   * the same shortcut, the earlier one gets it.
+   * input method is composing. In such a control the standard editing
+   * shortcuts (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) keep their editing meaning too, and
+   * ⌘C copies the selection instead of running a command whenever text is
+   * selected. When two enabled commands in one list declare the same
+   * shortcut, the earlier one gets it.
    */
   shortcut?: CommandShortcut;
   /**

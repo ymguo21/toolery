@@ -40,6 +40,7 @@ import type {
   PipelineState,
   ProviderHttpRequest,
   RuntimeToViewMessage,
+  TextSize,
   Theme,
   ToolIcon,
   TransportFailure,
@@ -280,8 +281,10 @@ export interface CoreApi {
   setNativeToolbar(sessionId: string, enabled: boolean): void;
 
   /**
-   * The user changed the theme or interface language while panels are open.
-   * `appearanceJson` is `{ theme?: "light" | "dark", locale?: string }`. Every
+   * The user changed the theme, the interface language or a display setting.
+   * `appearanceJson` is `{ theme?: "light" | "dark", locale?: string,
+   * textSize?: "small" | "default" | "large" | "larger", markRevisions?: boolean }`;
+   * fields left out keep their value. Every
    * open view gets its last snapshot again with the new values, and later
    * snapshots of the open sessions carry them too.
    */
@@ -443,6 +446,8 @@ export interface ProviderCheck {
 export interface AppearanceChange {
   theme?: Theme;
   locale?: string;
+  textSize?: TextSize;
+  markRevisions?: boolean;
 }
 
 /** Re-exported for the host documentation: the JSON shapes named above. */
