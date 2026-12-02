@@ -19,7 +19,7 @@ import { createCommandBar, IS_MAC, type CommandSpec } from "../../src/commands.t
 import { setHtml } from "../../src/dom.ts";
 import { FollowUpThread } from "../../src/follow-up.ts";
 import { markdownAnswers } from "../../src/markdown-parts.ts";
-import { closeCommand, retryCommand, SHORTCUTS, stringListProp } from "../../src/page.ts";
+import { autoGrow, closeCommand, retryCommand, SHORTCUTS, stringListProp } from "../../src/page.ts";
 import { RevisionTracker } from "../../src/revision.ts";
 import { applyTheme } from "../../src/theme.ts";
 import { carryReview, ReviewSession, type ReviewMemory } from "./session.ts";
@@ -469,8 +469,11 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     const card = el("section", { class: "tb-card tb-card-elevated dr-doc-card" }, el("header", { class: "tb-pane-header" }, left, right));
 
     if (editing) {
-      const area = el("textarea", { class: "dr-edit-input", rows: "4", spellcheck: "false" });
+      const area = el("textarea", { class: "dr-edit-input", rows: "2", spellcheck: "false" });
       area.value = editDraft;
+      const fit = autoGrow(area);
+      // Sized once it is in the page.
+      queueMicrotask(fit);
       area.addEventListener("input", () => {
         editDraft = area.value;
       });

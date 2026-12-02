@@ -17,7 +17,6 @@
   padding: 0;
   font-size: var(--tb-size-content);
   line-height: var(--tb-leading-content);
-  resize: vertical;
 }
 .tb-source-input:focus-visible {
   outline: none;

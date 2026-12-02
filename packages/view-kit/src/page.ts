@@ -14,7 +14,7 @@ import type { CommandBar, CommandSpec } from "./commands.ts";
 import { copyText, el, renderError, requestClose } from "./ui.ts";
 import { t } from "./i18n.ts";
 
-export { el, button, copyText, requestClose, openUrl, renderError } from "./ui.ts";
+export { el, button, copyText, requestClose, openUrl, renderError, autoGrow } from "./ui.ts";
 export {
   createCommandBar,
   formatShortcut,

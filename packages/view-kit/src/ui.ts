@@ -87,3 +87,25 @@ export function renderError(
     container.append(retry);
   }
 }
+
+/**
+ * Makes a textarea grow with its text, as text fields do in Mac apps (Messages,
+ * Notes): no resize grip, one line more for each line typed, up to the
+ * stylesheet's `max-height`, then it scrolls. Returns `fit`, to call after
+ * setting the value from code (typing calls it by itself).
+ */
+export function autoGrow(area: HTMLTextAreaElement): () => void {
+  area.classList.add("tb-autogrow");
+  const fit = (): void => {
+    if (!area.isConnected) return;
+    area.style.height = "auto";
+    const height = area.scrollHeight;
+    // No layout (a hidden page, a test DOM): leave the stylesheet's height.
+    if (height > 0) area.style.height = `${height}px`;
+    else area.style.removeProperty("height");
+  };
+  area.addEventListener("input", fit);
+  // Another width wraps the text differently.
+  globalThis.addEventListener?.("resize", fit);
+  return fit;
+}

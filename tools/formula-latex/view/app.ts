@@ -2,6 +2,7 @@ import type { ImageRef, TooleryView, ViewSnapshot } from "@toolery/protocol";
 import { renderMath, setHtml } from "@toolery/view-kit/math";
 import {
   applyTheme,
+  autoGrow,
   cancelCommand,
   closeCommand,
   COPIED_FEEDBACK_MS,
@@ -77,6 +78,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   // behind it, with the same text laid out the same way, in transparent ink.
   const backdrop = el("div", { class: "tb-latex-backdrop", attrs: { "aria-hidden": "true" } });
   const field = el("div", { class: "tb-latex-field" }, [backdrop, input]);
+  const fitInput = autoGrow(input);
   const sourcePane = el("section", { class: "tb-card tb-pane tb-latex-source" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceBadge]),
@@ -385,11 +387,13 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
       lastLatexProp = latex;
       if (!dirty) {
         input.value = latex;
+        fitInput();
         renderPreview(latex);
       }
     } else if (latex === null && running && draft !== null && !dirty) {
       const rough = draftLatex(draft);
       input.value = rough;
+      fitInput();
       renderPreview(rough, true);
     }
     input.readOnly = running && latex === null;

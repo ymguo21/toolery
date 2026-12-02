@@ -14,6 +14,7 @@ import {
   languageName,
   markdownAnswers,
   markRevision,
+  autoGrow,
   ReasoningBlock,
   renderMarkdown,
   RevisionTracker,
@@ -49,7 +50,8 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const sourceLang = el("span", { class: "tb-lang tb-pill", attrs: { hidden: "" } });
   const retranslatePill = el("button", { class: "tb-pill-button tb-retranslate-pill", attrs: { type: "button", hidden: "" } });
   const copySourceBtn = el("button", { class: "tb-card-btn tb-copy-source", attrs: { type: "button" } });
-  const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "3", spellcheck: "false" } });
+  const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "1", spellcheck: "false" } });
+  const fitSource = autoGrow(sourceInput);
   const sourceHint = el("p", { class: "tb-hint", attrs: { hidden: "" } });
   const sourcePane = el("section", { class: "tb-card tb-pane tb-source-pane" }, [
     el("header", { class: "tb-pane-header" }, [
@@ -135,6 +137,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
       values.find((value) => value !== "auto" && base(value) === base(sourceLanguage)) ??
       (values.includes("auto") ? "auto" : undefined);
     sourceInput.value = text;
+    fitSource();
     dirty = false;
     syncDirtyUI();
     view.rerun(target === undefined ? { text } : { text, params: { target } });
@@ -250,6 +253,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     if (source !== lastSourceProp) {
       if (!dirty || sourceInput.value === source) {
         sourceInput.value = source ?? "";
+        fitSource();
         dirty = false;
       }
       lastSourceProp = source;

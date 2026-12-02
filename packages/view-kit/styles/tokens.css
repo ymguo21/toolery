@@ -283,7 +283,11 @@ input[type="number"] {
 }
 textarea {
   width: 100%;
-  resize: vertical;
+  resize: none;
+}
+/* autoGrow (src/ui.ts): the height follows the text; past max-height it scrolls. */
+textarea.tb-autogrow {
+  overflow-y: auto;
 }
 textarea::placeholder,
 input::placeholder {
