@@ -26,21 +26,28 @@ final class SettingsModel: ObservableObject {
     @Published var saveError: String?
     /// Why the settings file could not be used (`SettingsStore.problem`).
     @Published private(set) var fileProblem: String?
+    /// Text size and revision marks, kept in `defaults`.
+    @Published private(set) var display: DisplaySettings
 
     let store: SettingsStore
     let keys: ProviderKeyStore
     let toolStore: ToolListStore
+    let defaults: UserDefaults
     /// The text in the interface language of the settings, so a new choice shows at once.
     var strings: Strings { Strings(language: CoreSettings.interfaceLanguage(settings)) }
     var checker: ProviderChecker?
     var library: ToolLibrary?
     var changed: () -> Void = {}
+    /// Opens the setup guide (the controller sets it).
+    var showSetupGuide: () -> Void = {}
 
-    init(store: SettingsStore, keys: ProviderKeyStore, toolStore: ToolListStore) {
+    init(store: SettingsStore, keys: ProviderKeyStore, toolStore: ToolListStore, defaults: UserDefaults = .standard) {
         self.store = store
         self.keys = keys
         self.toolStore = toolStore
+        self.defaults = defaults
         settings = store.current()
+        display = DisplaySettings.load(defaults)
     }
 
     /// Reads everything again; called each time the window opens.
@@ -152,6 +159,23 @@ final class SettingsModel: ObservableObject {
 
     func setInterfaceChoice(_ choice: String) {
         update { $0.locale = choice }
+    }
+
+    // MARK: Display
+
+    /// One of `DisplaySettings.textSizes`. Open panels follow at once.
+    func setTextSize(_ size: String) {
+        guard DisplaySettings.textSizes.contains(size), size != display.textSize else { return }
+        display.textSize = size
+        display.save(defaults)
+        changed()
+    }
+
+    func setMarkRevisions(_ on: Bool) {
+        guard on != display.markRevisions else { return }
+        display.markRevisions = on
+        display.save(defaults)
+        changed()
     }
 
     // MARK: Providers

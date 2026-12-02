@@ -50,6 +50,25 @@ final class SettingsControllerTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    // MARK: Display
+
+    func testDisplaySettingsAreSavedAndTellTheShell() {
+        let model = controller.model
+        XCTAssertEqual(model.display, DisplaySettings())
+        model.setTextSize("large")
+        model.setTextSize("large")
+        model.setTextSize("enormous")
+        model.setMarkRevisions(false)
+        XCTAssertEqual(changes, 2, "only real changes are announced")
+        XCTAssertEqual(DisplaySettings.load(scratch.defaults), DisplaySettings(textSize: "large", markRevisions: false))
+        let again = SettingsController(store: store, keys: keys, defaults: scratch.defaults, hotkeys: RecordingHotkeys())
+        XCTAssertEqual(again.model.display.textSize, "large")
+    }
+
+    func testTheFollowUpUndoShortcutComesFromTheBackend() {
+        XCTAssertNil(controller.followUpUndo, "the recording backend has none")
+    }
+
     // MARK: Tools
 
     /// The main window on a library of the given tools.

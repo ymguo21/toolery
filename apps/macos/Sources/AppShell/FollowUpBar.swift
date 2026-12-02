@@ -10,6 +10,21 @@ enum FollowUpInput {
         case stop
     }
 
+    /// What Return does in the field.
+    enum ReturnKey: Equatable {
+        case send
+        /// ⇧↩ and ⌥↩ start a new line, as in Messages.
+        case newLine
+        /// An input method is composing: Return commits the composition.
+        case compose
+    }
+
+    /// Lines the field grows to before it scrolls.
+    static let maxLines = 5
+    /// The field's inset around the text, and the bar's margin around the field.
+    static let textInset = CGSize(width: 6, height: 4)
+    static let barPadding: CGFloat = 9
+
     /// The hint in the field: the state's placeholder, else the manifest's,
     /// else the app's own.
     static func placeholder(state: FollowUpState?, declared: ToolSummary.FollowUp, strings: Strings) -> String {
@@ -38,28 +53,130 @@ enum FollowUpInput {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    /// What Return does with these modifiers held, or while an input method composes.
+    static func returnKey(modifiers: NSEvent.ModifierFlags, composing: Bool) -> ReturnKey {
+        if composing { return .compose }
+        return modifiers.contains(.shift) || modifiers.contains(.option) ? .newLine : .send
+    }
+
+    /// The field's height for text laid out `textHeight` tall: one line at
+    /// least, `maxLines` at most (the text scrolls beyond).
+    static func fieldHeight(textHeight: CGFloat, lineHeight: CGFloat) -> CGFloat {
+        let lines = min(max(textHeight, lineHeight), lineHeight * CGFloat(maxLines))
+        return (lines + 2 * textInset.height).rounded(.up)
+    }
+
+    /// The bar's height around a field of `fieldHeight`: never below the one-line bar.
+    static func barHeight(fieldHeight: CGFloat) -> CGFloat {
+        max(PanelGeometry.followUpBarHeight, fieldHeight + 2 * barPadding)
+    }
 }
 
-/// The bar's text field: takes the first click even when the panel is not
-/// key, like the page and the toolbar buttons, so one click starts typing.
-final class FollowUpField: NSTextField {
+/// The text view of the bar's field: takes the first click even when the
+/// panel is not key, like the page and the toolbar buttons, so one click
+/// starts typing; draws the placeholder while it is empty.
+final class FollowUpTextView: NSTextView {
+    var placeholder = "" { didSet { needsDisplay = true } }
+    var onFocusChange: (Bool) -> Void = { _ in }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { onFocusChange(true) }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { onFocusChange(false) }
+        return resigned
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, !placeholder.isEmpty, let font else { return }
+        let padding = textContainer?.lineFragmentPadding ?? 0
+        let origin = NSPoint(x: textContainerOrigin.x + padding, y: textContainerOrigin.y)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.placeholderTextColor]
+        let width = bounds.width - origin.x - padding
+        (placeholder as NSString).draw(with: NSRect(x: origin.x, y: origin.y, width: width, height: bounds.height - origin.y),
+                                       options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
+    }
 }
 
-/// The input bar at the bottom of a result whose tool has `followUp`: one
-/// text field, an undo button while there is a revision to undo, and a send
-/// or stop button, with a hairline above, over the panel's material. Return
-/// sends; the field keeps its text when the core refuses it. Nothing is sent
-/// while an input method is composing.
-final class FollowUpBar: NSView, NSTextFieldDelegate {
+/// The rounded field around the text view: the text background with a
+/// hairline, and the system's focus ring while the text view has focus.
+final class FollowUpFieldBox: NSView {
+    let scrollView = NSScrollView()
+    private let ring = CALayer()
+    static let cornerRadius: CGFloat = 7
+
+    var focused = false { didSet { updateColors() } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = Self.cornerRadius
+        layer?.masksToBounds = false
+        layer?.borderWidth = 0.5
+        ring.cornerRadius = Self.cornerRadius + 3
+        ring.borderWidth = 3.5
+        ring.isHidden = true
+        layer?.addSublayer(ring)
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .noBorder
+        scrollView.wantsLayer = true
+        scrollView.layer?.cornerRadius = Self.cornerRadius
+        scrollView.layer?.masksToBounds = true
+        addSubview(scrollView)
+        updateColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        scrollView.frame = bounds
+        ring.frame = bounds.insetBy(dx: -3, dy: -3)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    private func updateColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+            layer?.borderColor = NSColor.separatorColor.cgColor
+            ring.borderColor = NSColor.keyboardFocusIndicatorColor.withAlphaComponent(0.55).cgColor
+        }
+        ring.isHidden = !focused
+    }
+}
+
+/// The input bar at the bottom of a result whose tool has `followUp`: a text
+/// field that grows with what is typed (one line to five, then it scrolls),
+/// an undo button while there is a revision to undo, and a send or stop
+/// button, with a hairline above, over the panel's material. Return sends,
+/// ⇧↩ or ⌥↩ start a new line; the field keeps its text when the core refuses
+/// it. Nothing is sent while an input method is composing.
+final class FollowUpBar: NSView, NSTextViewDelegate {
     /// Sends an instruction; returns true when the core accepted it (the field is then cleared).
     var onSend: (String) -> Bool = { _ in false }
     /// Stops the message that is running.
     var onStop: () -> Void = {}
     /// Goes back one version of the result.
     var onUndo: () -> Void = {}
+    /// The bar wants another height (the field grew or shrank).
+    var onHeightChange: (CGFloat) -> Void = { _ in }
 
-    let field = FollowUpField(string: "")
+    let textView = FollowUpTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+    private let box = FollowUpFieldBox()
     private let button = ToolbarButton()
     let undoButton = ToolbarButton()
     private let topHairline = NSView()
@@ -67,9 +184,10 @@ final class FollowUpBar: NSView, NSTextFieldDelegate {
     private let declared: ToolSummary.FollowUp
     private var state: FollowUpState?
     private var shownButton: FollowUpInput.Button?
+    private(set) var isFieldEnabled = false
+    private var fontSize: CGFloat = 13
 
     private static let margin: CGFloat = 10
-    private static let fieldHeight: CGFloat = 26
     private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
     private static let undoSymbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
 
@@ -82,16 +200,23 @@ final class FollowUpBar: NSView, NSTextFieldDelegate {
         topHairline.wantsLayer = true
         addSubview(topHairline)
 
-        field.font = .systemFont(ofSize: 13)
-        field.bezelStyle = .roundedBezel
-        field.usesSingleLineMode = true
-        field.cell?.wraps = false
-        field.cell?.isScrollable = true
-        field.lineBreakMode = .byClipping
-        field.focusRingType = .default
-        field.delegate = self
-        field.setAccessibilityLabel(FollowUpInput.placeholder(state: nil, declared: declared, strings: strings))
-        addSubview(field)
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.drawsBackground = false
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.textContainerInset = FollowUpInput.textInset
+        textView.textContainer?.widthTracksTextView = true
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.delegate = self
+        textView.onFocusChange = { [weak self] focused in self?.box.focused = focused }
+        textView.setAccessibilityLabel(FollowUpInput.placeholder(state: nil, declared: declared, strings: strings))
+        box.scrollView.documentView = textView
+        addSubview(box)
+        applyFont()
 
         button.title = ""
         button.imagePosition = .imageOnly
@@ -117,6 +242,33 @@ final class FollowUpBar: NSView, NSTextFieldDelegate {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// What is typed in the field.
+    var text: String {
+        get { textView.string }
+        set {
+            textView.string = newValue
+            textChanged()
+        }
+    }
+
+    /// The hint shown while the field is empty.
+    var placeholder: String { textView.placeholder }
+
+    /// The field's font size: the app's text size setting scales it like the result text.
+    func setTextScale(_ scale: CGFloat) {
+        let size = (13 * scale).rounded()
+        guard size != fontSize else { return }
+        fontSize = size
+        applyFont()
+        textChanged()
+    }
+
+    private func applyFont() {
+        let font = NSFont.systemFont(ofSize: fontSize)
+        textView.font = font
+        textView.typingAttributes = [.font: font, .foregroundColor: NSColor.textColor]
+    }
+
     // The empty parts drag the panel, like the toolbar.
     override var mouseDownCanMoveWindow: Bool { true }
 
@@ -131,39 +283,68 @@ final class FollowUpBar: NSView, NSTextFieldDelegate {
         }
     }
 
+    /// The height of one line of the field's font.
+    private var lineHeight: CGFloat {
+        guard let layoutManager = textView.layoutManager, let font = textView.font else { return 16 }
+        return layoutManager.defaultLineHeight(for: font)
+    }
+
+    /// The height of the field for what is typed now.
+    private var wantedFieldHeight: CGFloat {
+        guard let layoutManager = textView.layoutManager, let container = textView.textContainer else {
+            return FollowUpInput.fieldHeight(textHeight: lineHeight, lineHeight: lineHeight)
+        }
+        layoutManager.ensureLayout(for: container)
+        return FollowUpInput.fieldHeight(textHeight: layoutManager.usedRect(for: container).height, lineHeight: lineHeight)
+    }
+
+    /// The bar's height for what is typed now.
+    var wantedHeight: CGFloat { FollowUpInput.barHeight(fieldHeight: wantedFieldHeight) }
+
     override func layout() {
         super.layout()
         topHairline.frame = NSRect(x: 0, y: bounds.height - 0.5, width: bounds.width, height: 0.5)
+        // The buttons stay at the bottom, next to the last line, as in Messages.
+        let fieldHeight = wantedFieldHeight
+        let fieldY = ((bounds.height - fieldHeight) / 2).rounded()
+        let oneLine = FollowUpInput.fieldHeight(textHeight: lineHeight, lineHeight: lineHeight)
+        let bottomCenter = fieldY + min(fieldHeight, oneLine) / 2
         let buttonSize = button.frame.size
         let buttonX = bounds.width - Self.margin - buttonSize.width
-        button.setFrameOrigin(NSPoint(x: buttonX, y: ((bounds.height - buttonSize.height) / 2).rounded()))
+        button.setFrameOrigin(NSPoint(x: buttonX, y: (bottomCenter - buttonSize.height / 2).rounded()))
         // The undo button, when shown, sits left of the send button.
         var fieldEnd = buttonX - 6
         if !undoButton.isHidden {
             let undoSize = undoButton.frame.size
             let undoX = buttonX - 4 - undoSize.width
-            undoButton.setFrameOrigin(NSPoint(x: undoX, y: ((bounds.height - undoSize.height) / 2).rounded()))
+            undoButton.setFrameOrigin(NSPoint(x: undoX, y: (bottomCenter - undoSize.height / 2).rounded()))
             fieldEnd = undoX - 6
         }
-        field.frame = NSRect(
-            x: Self.margin, y: ((bounds.height - Self.fieldHeight) / 2).rounded(),
-            width: max(40, fieldEnd - Self.margin), height: Self.fieldHeight)
+        box.frame = NSRect(x: Self.margin, y: fieldY, width: max(40, fieldEnd - Self.margin), height: fieldHeight)
+        textView.minSize = NSSize(width: 0, height: box.bounds.height)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.frame.size.width = box.scrollView.contentSize.width
     }
 
-    /// Whether `responder` is this bar's field (or the field editor editing it).
-    func hasFocus(_ responder: NSResponder?) -> Bool {
-        if responder === field { return true }
-        guard let editor = responder as? NSTextView else { return false }
-        return (editor.delegate as? NSTextField) === field
-    }
+    /// Whether `responder` is this bar's field.
+    func hasFocus(_ responder: NSResponder?) -> Bool { responder === textView }
+
+    /// The view to give keyboard focus to, when typing is possible.
+    var focusTarget: NSView? { isFieldEnabled ? textView : nil }
 
     /// Shows a new follow-up state.
     func update(_ state: FollowUpState?) {
         self.state = state
-        field.placeholderString = FollowUpInput.placeholder(state: state, declared: declared, strings: strings)
-        // Disabling ends editing; the typed text stays.
+        textView.placeholder = FollowUpInput.placeholder(state: state, declared: declared, strings: strings)
+        // Disabling keeps the typed text; it can be sent once a follow-up is possible again.
         let enabled = FollowUpInput.fieldEnabled(state: state)
-        if field.isEnabled != enabled { field.isEnabled = enabled }
+        if isFieldEnabled != enabled {
+            isFieldEnabled = enabled
+            textView.isEditable = enabled
+            textView.isSelectable = enabled
+            textView.textColor = enabled ? .textColor : .disabledControlTextColor
+            if !enabled, window?.firstResponder === textView { window?.makeFirstResponder(nil) }
+        }
         let undo = FollowUpInput.undo(state: state)
         if undoButton.isHidden == undo.visible {
             undoButton.isHidden = !undo.visible
@@ -173,8 +354,16 @@ final class FollowUpBar: NSView, NSTextFieldDelegate {
         updateButton()
     }
 
+    /// Runs the undo of the last revision, when it can run now (the button, or the follow-up undo shortcut).
+    @discardableResult
+    func undoIfPossible() -> Bool {
+        guard FollowUpInput.undo(state: state).enabled else { return false }
+        onUndo()
+        return true
+    }
+
     private func updateButton() {
-        let wanted = FollowUpInput.button(state: state, text: field.stringValue)
+        let wanted = FollowUpInput.button(state: state, text: textView.string)
         guard wanted != shownButton else { return }
         shownButton = wanted
         let symbol: String
@@ -197,36 +386,56 @@ final class FollowUpBar: NSView, NSTextFieldDelegate {
         needsLayout = true
     }
 
+    /// The text changed: the button may change, and the bar may need another height.
+    private func textChanged() {
+        updateButton()
+        textView.needsDisplay = true
+        let height = wantedHeight
+        if abs(height - bounds.height) > 0.5 { onHeightChange(height) }
+        needsLayout = true
+    }
+
     private func send() {
-        guard FollowUpInput.fieldEnabled(state: state), let instruction = FollowUpInput.instruction(from: field.stringValue) else { return }
+        guard isFieldEnabled, let instruction = FollowUpInput.instruction(from: textView.string) else { return }
         if onSend(instruction) {
-            field.stringValue = ""
-            updateButton()
+            text = ""
         }
     }
 
     @objc private func undoClicked() {
-        if FollowUpInput.undo(state: state).enabled { onUndo() }
+        undoIfPossible()
     }
 
     @objc private func buttonClicked() {
-        switch FollowUpInput.button(state: state, text: field.stringValue) {
+        switch FollowUpInput.button(state: state, text: textView.string) {
         case .stop: onStop()
         case .send(let enabled): if enabled { send() }
         }
     }
 
-    // MARK: - NSTextFieldDelegate
+    // MARK: - NSTextViewDelegate
 
-    func controlTextDidChange(_ notification: Notification) {
-        updateButton()
+    func textDidChange(_ notification: Notification) {
+        textChanged()
     }
 
-    /// Return sends, unless an input method is composing (Return then commits the composition).
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
-        if textView.hasMarkedText() { return false }
-        send()
-        return true
+    /// Return sends; ⇧↩ and ⌥↩ start a new line; while an input method is
+    /// composing, Return commits the composition.
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        let returnKeys = [#selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:))]
+        guard returnKeys.contains(selector) else { return false }
+        let event = NSApp?.currentEvent
+        let modifiers = event?.type == .keyDown ? (event?.modifierFlags ?? []) : []
+        let optionReturn = selector == #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:))
+        switch FollowUpInput.returnKey(modifiers: optionReturn ? modifiers.union(.option) : modifiers, composing: textView.hasMarkedText()) {
+        case .compose:
+            return false
+        case .newLine:
+            textView.insertText("\n", replacementRange: textView.selectedRange())
+            return true
+        case .send:
+            send()
+            return true
+        }
     }
 }

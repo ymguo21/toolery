@@ -119,6 +119,8 @@ public final class FakeToolSettings: ToolSettings {
     public func showMainWindow() {
         NSLog("Toolery (fake): main window for %@", (library?.tools ?? []).map(\.id).joined(separator: ", "))
     }
+
+    public func showSetupGuideIfNeeded() -> Bool { false }
 }
 
 /// Every provider "answers" after a moment, without any request.
@@ -156,6 +158,9 @@ public final class FakeHotkeyCenter: NSObject, HotkeyCenter {
     }
 
     public var panelLabel: String? { "⌃⌥Space" }
+
+    /// ⌥⌘Z, the default.
+    public var followUpUndo: KeyCombo? { KeyCombo(keyCode: 6, modifiers: KeyCombo.command | KeyCombo.option, label: "⌥⌘Z") }
 
     /// Fires the panel hotkey, as the menu item does.
     public func pressPanel() { onPanel?() }

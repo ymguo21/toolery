@@ -10,11 +10,11 @@ core (`packages/core`) runs inside it in JavaScriptCore; views run in WKWebView.
 |---|---|
 | `TooleryCore` (library) | Runs `core.js` in JavaScriptCore and implements the native side of the core's boundary: provider transport, credentials, tool folders and discovery, installing tools, images, settings. No AppKit. |
 | `toolery-run` (executable) | Runs one tool headless and prints the final pipeline state as JSON. |
-| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), and `ToolBadge`, the badge drawn for a tool. |
+| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), `DisplaySettings` (text size, revision marks; kept in `UserDefaults`), `KeyCombo` (the follow-up undo shortcut), and `ToolBadge`, the badge drawn for a tool. |
 | `SelectionKit` | Reads the selected text of other apps and writes back (Accessibility, the Copy menu item, ⌘C; AX write or paste). |
 | `CaptureKit` | Region screenshots (the system's `screencapture`) and OCR (Vision). |
 | `HostServices` | SelectionKit and CaptureKit behind the AppContracts protocols. |
-| `SettingsUI` | The main window (Tools, AI Provider, Settings), the tool list, global hotkeys, installing and removing tools. |
+| `SettingsUI` | The main window (Tools, AI Provider, Settings), the setup guide (move to Applications, permissions, provider, hotkey), the tool list, global hotkeys and the follow-up undo shortcut, installing and removing tools, Open at login. |
 | `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView, and the follow-up bar below it for tools that have one), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
 | `TooleryApp` (executable) | Plugs the real services into the shell. |
 
@@ -32,6 +32,7 @@ swift build
 TOOLERY_TEST_TMP=/tmp/toolery-tests swift test
 ./scripts/build-app.sh                           # build/Toolery.app (debug; pass "release" for a release build)
 open build/Toolery.app
+./scripts/make-dmg.sh                            # build/Toolery.dmg: drag-to-Applications disk image (needs uv)
 ```
 
 - `bundle-resources.sh` writes the generated resources, which are not checked in.

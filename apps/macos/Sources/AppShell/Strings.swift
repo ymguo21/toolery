@@ -23,10 +23,6 @@ struct Strings {
     var copy: String { t("拷贝", "Copy") }
     var paste: String { t("粘贴", "Paste") }
     var selectAll: String { t("全选", "Select All") }
-    var window: String { t("窗口", "Window") }
-    var minimize: String { t("最小化", "Minimize") }
-    var zoom: String { t("缩放", "Zoom") }
-    var fullScreen: String { t("进入全屏幕", "Enter Full Screen") }
 
     var noSelection: String { t("没有选中文字", "No text is selected") }
     var typePlaceholder: String { t("输入文字，或直接选工具截图…", "Type text, or pick a tool to take a screenshot…") }

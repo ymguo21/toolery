@@ -115,6 +115,7 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
                     NSLog("Toolery: undo refused: \(error)")
                 }
             }
+            followUpBar.onHeightChange = { [weak self] height in self?.setBarHeight(height) }
         }
 
         toolbar.onPin = onPin
@@ -146,8 +147,28 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
     /// The follow-up field to give keyboard focus to (Tab), when the tool has
     /// one, it can be typed in now, and it does not have focus already.
     func followUpFieldToFocus(_ responder: NSResponder?) -> NSView? {
-        guard let followUpBar, followUpBar.field.isEnabled, !followUpBar.hasFocus(responder) else { return nil }
-        return followUpBar.field
+        guard let followUpBar, !followUpBar.hasFocus(responder) else { return nil }
+        return followUpBar.focusTarget
+    }
+
+    /// Undoes the last follow-up revision (the follow-up undo shortcut). False when there is none to undo now.
+    func undoFollowUp() -> Bool {
+        followUpBar?.undoIfPossible() ?? false
+    }
+
+    /// The result text size from Settings: the follow-up field follows it (the page gets it in its snapshots).
+    func setTextScale(_ scale: CGFloat) {
+        followUpBar?.setTextScale(scale)
+    }
+
+    /// The follow-up field grew or shrank: the bar takes that height at the bottom, the page the rest.
+    private func setBarHeight(_ height: CGFloat) {
+        guard let followUpBar else { return }
+        let bounds = view.bounds
+        // Never more than half the panel: the result stays readable.
+        let barHeight = min(height, max(PanelGeometry.followUpBarHeight, (bounds.height - PanelGeometry.toolbarHeight) / 2)).rounded()
+        followUpBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: barHeight)
+        webView.frame = NSRect(x: 0, y: barHeight, width: bounds.width, height: max(0, bounds.height - PanelGeometry.toolbarHeight - barHeight))
     }
 
     /// Sends a follow-up the user typed. True when the core accepted it.

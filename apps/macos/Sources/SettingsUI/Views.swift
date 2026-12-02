@@ -582,7 +582,7 @@ private struct ProviderRow: View {
     }
 }
 
-private struct ProviderForm: View {
+struct ProviderForm: View {
     @ObservedObject var model: SettingsModel
     /// Nil for a new provider.
     let id: String?
@@ -697,11 +697,31 @@ private struct SettingsPage: View {
     @ObservedObject var model: SettingsModel
     @State private var accessibilityGranted = AXIsProcessTrusted()
     @State private var screenGranted = CGPreflightScreenCaptureAccess()
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchError: String?
 
     var body: some View {
         let s = model.strings
         Form {
             Section(s.sectionGeneral) {
+                Picker(s.interfaceLanguage, selection: Binding(get: { model.interfaceChoice }, set: { model.setInterfaceChoice($0) })) {
+                    ForEach(CoreSettings.interfaceChoices, id: \.self) { Text(s.interfaceChoiceName($0)).tag($0) }
+                }
+                Toggle(s.launchAtLogin, isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
+                if let launchError {
+                    Text(s.launchAtLoginFailed + launchError).font(.caption).foregroundColor(.red)
+                }
+                LabeledContent {
+                    Button(s.showSetupGuide) { model.showSetupGuide() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.setupGuide)
+                        Text(s.setupGuideHint).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+
+            Section {
                 LabeledContent {
                     KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.panel)) { _ in model.hotkeyChanged() }
                 } label: {
@@ -710,8 +730,29 @@ private struct SettingsPage: View {
                         Text(s.panelHotkeyHint).font(.caption).foregroundColor(.secondary)
                     }
                 }
-                Picker(s.interfaceLanguage, selection: Binding(get: { model.interfaceChoice }, set: { model.setInterfaceChoice($0) })) {
-                    ForEach(CoreSettings.interfaceChoices, id: \.self) { Text(s.interfaceChoiceName($0)).tag($0) }
+                LabeledContent {
+                    KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.followUpUndo)) { _ in model.hotkeyChanged() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.followUpUndoShortcut)
+                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            } header: {
+                Text(s.sectionShortcuts)
+            } footer: {
+                Text(s.shortcutsReference).font(.caption).foregroundColor(.secondary)
+            }
+
+            Section(s.sectionDisplay) {
+                Picker(s.textSize, selection: Binding(get: { model.display.textSize }, set: { model.setTextSize($0) })) {
+                    ForEach(DisplaySettings.textSizes, id: \.self) { Text(s.textSizeName($0)).tag($0) }
+                }
+                Toggle(isOn: Binding(get: { model.display.markRevisions }, set: { model.setMarkRevisions($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.markRevisions)
+                        Text(s.markRevisionsHint).font(.caption).foregroundColor(.secondary)
+                    }
                 }
             }
 
@@ -748,6 +789,17 @@ private struct SettingsPage: View {
     private func refreshPermissions() {
         accessibilityGranted = AXIsProcessTrusted()
         screenGranted = CGPreflightScreenCaptureAccess()
+        launchAtLogin = LaunchAtLogin.isEnabled
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            try LaunchAtLogin.set(on)
+            launchError = nil
+        } catch {
+            launchError = error.localizedDescription
+        }
+        launchAtLogin = LaunchAtLogin.isEnabled
     }
 
     private func permissionRow(title: String, subtitle: String, granted: Bool, s: Strings, open: @escaping () -> Void) -> some View {
