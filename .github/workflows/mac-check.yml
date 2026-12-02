@@ -1,0 +1,47 @@
+# Temporary: builds and tests the app on the self-hosted Mac for this branch.
+# Remove before merging.
+name: Mac check (temporary)
+
+on:
+  push:
+    branches: [feat/follow-up]
+
+jobs:
+  mac:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --version && swift --version && xcodebuild -version
+      - run: npm ci
+      - name: Core scenarios in the real JavaScriptCore
+        run: npm run verify:jsc --workspace @toolery/core
+      - name: Bundle resources
+        if: success() || failure()
+        run: apps/macos/scripts/bundle-resources.sh
+      - name: swift build
+        if: success() || failure()
+        run: swift build 2>&1 | tee "$RUNNER_TEMP/swift-build.log"
+        shell: bash -o pipefail {0}
+        working-directory: apps/macos
+      - name: swift test
+        if: success() || failure()
+        run: swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+        shell: bash -o pipefail {0}
+        working-directory: apps/macos
+      - name: Build Toolery.app (ad-hoc signed)
+        if: success() || failure()
+        run: apps/macos/scripts/build-app.sh
+      - name: Disk image (needs uv on the Mac)
+        if: success() || failure()
+        continue-on-error: true
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+          apps/macos/scripts/make-dmg.sh
+          ls -la apps/macos/build/Toolery.dmg
+      - name: Where the app is
+        if: success() || failure()
+        run: ls -d "$GITHUB_WORKSPACE/apps/macos/build/Toolery.app"
