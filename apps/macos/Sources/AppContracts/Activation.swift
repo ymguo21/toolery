@@ -8,10 +8,9 @@ extension NSApplication {
     /// The cooperative `activate()` of macOS 14 and later is not enough. The
     /// system refuses it for an app whose window is a non-activating panel,
     /// and an input method then shows no candidate window, so the panel's
-    /// field keeps the pinyin as typed; a window opened from the menu bar
-    /// stays behind the app in front. The deprecated
-    /// `activate(ignoringOtherApps:)` still takes the front, so it is called
-    /// here, and only here.
+    /// field keeps the pinyin as typed. `activate(ignoringOtherApps:)`, which
+    /// Apple has marked for deprecation, still takes the front, so it is
+    /// called here, and only here.
     public func forceActivate() {
         activate(ignoringOtherApps: true)
     }
