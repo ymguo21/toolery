@@ -32,6 +32,16 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
     return data as Data
 }
 
+/// The tests that run Vision's real text recognition do not run on GitHub's
+/// macOS runners. Since 2026-12-02 recognising an image without text never
+/// returns there: it waits on a semaphore inside the TextRecognition
+/// framework while holding Vision's detector queue, every other recognition
+/// waits behind it, and `swift test` never ends. They run on real Macs.
+enum RealVision {
+    static let unavailable = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+    static let reason: Comment = "Vision's text recognition hangs on GitHub's macOS runners"
+}
+
 @Suite struct ScreenshotTests {
     @Test func cancelledPickerGivesNilAndLeavesNothingBehind() throws {
         var directory: URL?
@@ -84,7 +94,8 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
         String(text.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init)).lowercased()
     }
 
-    @Test func recognisesChineseAndEnglishLinesInOrder() throws {
+    @Test(.disabled(if: RealVision.unavailable, RealVision.reason))
+    func recognisesChineseAndEnglishLinesInOrder() throws {
         let expected = ["Hello World 2026", "今天天气很好", "The quick brown fox"]
         let result = try TextRecognizer.recognize(renderText(expected))
         #expect(result.lines.map { squeeze($0.text) } == expected.map(squeeze))
@@ -103,13 +114,15 @@ func renderText(_ lines: [String], fontSize: CGFloat = 40, width: Int = 900) -> 
         #expect(try #require(tops.first) < 0.34)
     }
 
-    @Test func blankImageGivesNoLines() throws {
+    @Test(.disabled(if: RealVision.unavailable, RealVision.reason))
+    func blankImageGivesNoLines() throws {
         let result = try TextRecognizer.recognize(renderText([]))
         #expect(result.lines.isEmpty)
         #expect(result.text == "")
     }
 
-    @Test func dataThatIsNotAnImageFails() {
+    @Test(.disabled(if: RealVision.unavailable, RealVision.reason))
+    func dataThatIsNotAnImageFails() {
         #expect(throws: OcrError.self) { try TextRecognizer.recognize(Data("nope".utf8)) }
     }
 
