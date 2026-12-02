@@ -207,7 +207,7 @@ The snapshot also carries two display settings: `textSize` (`applyTheme` sets it
 
 ## Look and layout
 
-Views are meant to look like part of the macOS panel. Start every view's stylesheet with
+Views are meant to look like part of the macOS panel, which is Liquid Glass: the app draws the glass, the native toolbar above the view and the follow-up field below it. A view draws content, never glass of its own. Start every view's stylesheet with
 
 ```css
 @import "@toolery/view-kit/styles/base.css";

@@ -7,7 +7,7 @@
 **Build your own AI tools for the Mac. Share them with everyone.**
 
 Toolery is an open platform for small AI tools on macOS.<br>
-Every tool is one pipeline, **input → AI → rendered result**, packed into a folder that anyone can write, install and share.
+Every tool runs one pipeline, **input → AI → result → follow-up**, and is a folder that anyone can write, install and share.
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)](#download)
@@ -17,7 +17,12 @@ Every tool is one pipeline, **input → AI → rendered result**, packed into a 
 
 </div>
 
-<p align="center"><img src="docs/images/how-it-works.jpg" width="860" alt="Every Toolery tool is a pipeline: input from your Mac, your own AI, and a rendered result next to the pointer. Tools are folders that people write and share."></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+    <img src="docs/images/how-it-works-light.svg" width="100%" alt="The Toolery core runs every tool through one pipeline: input (text or a screenshot), AI (your own provider), result (rendered in a panel), and follow-up (ask, revise, undo), which loops back to the result. Around it, community tools plug in: Translate, English grammar and Formula → LaTeX as examples, and your own tools, each a folder with a tool.json.">
+  </picture>
+</p>
 
 Everyone has small jobs they keep pasting into a chatbot: summarize this, polish that, explain this error, turn this table into Markdown, this citation into BibTeX. Each of them deserves to be a tool, one hotkey away, in every app on your Mac.
 
@@ -25,18 +30,51 @@ Toolery doesn't try to guess which tools you need. It gives you the machinery to
 
 ## Every tool is a pipeline
 
-```
-   input            →            AI            →          rendered result
-selected text,           your own provider,            Markdown, math, code,
-a screenshot,            chosen per tool               tracked changes, or a
-or typed text            by the user                   view you design
-```
+| Input | AI | Result | Follow-up |
+|---|---|---|---|
+| Text you select in any app, text you type, or a region you screenshot | Your own provider, chosen per tool | Rendered in a panel next to the pointer | Questions about the result, and changes to it |
 
 - **Input.** Text you select in any app, text typed into the panel, or a region you screenshot. A text tool gets screenshots for free: Toolery runs OCR first and can pass the image along too.
 - **AI.** Any OpenAI-compatible API, Anthropic or Gemini, including local models through Ollama. The user picks the provider and model for each tool. A tool never sees an API key.
-- **Rendered result.** Streamed into a panel that opens next to the pointer. The result can be Markdown with math and code, a tracked-changes review, or an HTML view of your own. One click copies it or writes it back over the selection.
+- **Result.** Streamed into a panel that opens next to the pointer: Markdown with math and code, a tracked-changes review, or an HTML view of your own. One click copies it or writes it back over the selection.
+- **Follow-up.** Below the result, ask about it ("why this word?") or ask for a change ("more casual"). A change gives a new version of the result, marked where it differs, and can be undone.
 
-Toolery takes care of the rest of the pipeline: hotkeys, reading the selection, screenshots, the panel, streaming, provider adapters and sandboxing. All you bring is the idea.
+Toolery takes care of the rest of the pipeline: hotkeys, reading the selection, screenshots, the panel, streaming, the follow-up conversation, provider adapters and sandboxing. All you bring is the idea.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/en/list-dark.webp">
+        <img src="docs/images/screenshots/en/list-light.webp" width="100%" alt="The Toolery panel next to selected text, listing Formula to LaTeX, English grammar, Translate and Summarize, each with its hotkey">
+      </picture>
+      <br><sub>One hotkey opens your tools next to the pointer.</sub>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/en/translate-dark.webp">
+        <img src="docs/images/screenshots/en/translate-light.webp" width="100%" alt="Translate: a Chinese sentence translated into English, revised after the follow-up “More casual”, with the changed words marked">
+      </picture>
+      <br><sub>Translate, then ask for “more casual”: the changed words are marked, and undo is one click.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/en/grammar-dark.webp">
+        <img src="docs/images/screenshots/en/grammar-light.webp" width="100%" alt="English grammar: four numbered changes in the text and a list to accept, reject or explain each one">
+      </picture>
+      <br><sub>English grammar: accept or reject each change, like tracked changes.</sub>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/en/formula-dark.webp">
+        <img src="docs/images/screenshots/en/formula-light.webp" width="100%" alt="Formula to LaTeX: a rendered integral above its editable LaTeX source, revised after “Make the upper limit b”">
+      </picture>
+      <br><sub>Formula → LaTeX: LaTeX with a live preview, revised by a follow-up.</sub>
+    </td>
+  </tr>
+</table>
 
 ## A tool is a folder
 
@@ -69,9 +107,17 @@ summarize/
     }
   ],
   "view": { "use": "core/markdown", "with": { "text": "$steps.answer.text" } },
-  "actions": ["copy", "close"]
+  "actions": ["copy", "close"],
+  "followUp": { "step": "answer" }
 }
 ```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/en/markdown-dark.webp">
+  <img align="right" width="380" src="docs/images/screenshots/en/markdown-light.webp" alt="A tool made of two prompts: a Markdown answer with a list, a code block and a formula, and a follow-up question with its answer below">
+</picture>
+
+That is a whole tool. It gets the panel on the right: the answer rendered as Markdown with code and math, and the follow-up conversation below it, because `followUp` sends whatever the user types there back to the `answer` step.
 
 When you need more, the same folder grows with you:
 
@@ -79,10 +125,11 @@ When you need more, the same folder grows with you:
 |---|---|---|
 | **Parameters** | Options users set in Settings or right in the panel's toolbar | Translate's target language |
 | **Images** | Screenshots sent straight to a vision model | Formula → LaTeX |
-| **Follow-up** | Questions and changes typed below the result, without leaving the panel; changes can be undone | All three: ask Translate what a term means or say "more natural"; ask English grammar why a word changed or say "use 'whereas' there"; ask Formula → LaTeX about a symbol or say "align at the equals signs" |
 | **Steps of your own** | TypeScript or JavaScript between, before or after AI calls | Translate's prompt picker |
-| **Events** | Follow-up AI calls triggered from the view | English grammar's "Explain" |
+| **Events** | AI calls the view starts, such as an explanation on request | English grammar's "Explain" |
 | **A view of your own** | Any HTML page, rendered in the panel | Translate, Formula → LaTeX |
+
+<br clear="right">
 
 ## Build a tool in five minutes
 
@@ -97,9 +144,21 @@ npm run dev
 
 Open <http://127.0.0.1:5317/>, select some text on the page and press **Summarize**. The development host runs the same core the app does and shows every pipeline step, every AI request and a log. Until you add a key, a fake AI answers, so you can work on the tool right away.
 
-When the tool is ready, open Toolery's main window, click **+** under the tool list and choose the folder. It now has a hotkey and works in every app.
+When the tool is ready, open Toolery's main window, click **+** in its toolbar (**Install Tool…**) and choose the folder. It now has a hotkey and works in every app.
 
 → [Creating tools](docs/creating-tools.md) walks through every level, from a prompt to a custom view.
+
+### With a coding agent
+
+The repository tells coding agents how to build a tool correctly: the rules (stay in the tool's folder, use the core's steps and views, no network), the workflow, and where each detail is documented. Copy the guide for your agent into `my-tools/`, where Git ignores it, and start the agent there:
+
+```sh
+mkdir -p my-tools
+cp docs/AGENTS.md my-tools/    # Codex, Cursor and other agents
+cp docs/CLAUDE.md my-tools/    # Claude Code
+```
+
+Then describe the tool you want, for example "a tool that turns a screenshot of a table into Markdown".
 
 ## Share it
 
@@ -134,7 +193,7 @@ You can copy any of them, give the copy a new `id`, and change it however you li
 
 ## Made for the Mac
 
-- **A native menu-bar app** written in Swift, for macOS 26 and later on Apple silicon.
+- **A native menu-bar app** written in Swift, for macOS 26 and later on Apple silicon, with Liquid Glass throughout.
 - **Works in every app** where you can select text, from Safari, Mail and Notes to Preview and your editor. Screenshots cover everything else, with on-device OCR.
 - **A panel next to your pointer** with a native toolbar. Press Esc to close it.
 - **Your AI, your bill, your data.** No account, no subscription, no Toolery server in between. Requests go straight from your Mac to your provider.
@@ -147,7 +206,7 @@ Open the disk image (`Toolery-<version>.dmg`) and drag **Toolery** into **Applic
 
 The prebuilt app is **ad-hoc signed**, not notarized, so macOS blocks it the first time you open it. Open **System Settings → Privacy & Security**, find the note that Toolery was blocked and click **Open Anyway**. (Or, in Terminal, once: `xattr -cr /Applications/Toolery.app`.)
 
-On first launch a setup guide walks you through the rest: moving the app to Applications if it is not there yet, the **Accessibility** permission (required: it reads the selection and writes results back), the **Screen Recording** permission (optional: for screenshots), connecting an AI provider and picking the panel's hotkey. You can open the guide again from Settings → General.
+On first launch a setup guide walks you through the rest: moving the app to Applications if it is not there yet, the **Accessibility** permission (required: it reads the selection and writes results back), the **Screen Recording** permission (optional: for screenshots), connecting an AI provider and picking the panel's hotkey. You can open the guide again from Settings → General, and grant the permissions later under Settings → Permissions.
 
 [Keyboard shortcuts](docs/shortcuts.md) lists every key.
 
@@ -169,19 +228,21 @@ open build/Toolery.app
 
 ## How it's built
 
+The project maintains the core and the app; everyone writes and shares tools. The core is modular, and tools reach it only through the tool format and the view libraries, so building a tool never means changing the core.
+
 | Path | Contents |
 |---|---|
 | `packages/` | The core: contracts (`protocol`), pipeline runtime (`runtime`), AI provider adapters (`gateway`), core steps (`steps-text`, `steps-diff`), view libraries and core views (`view-bridge`, `view-kit`), the script the app runs (`core`) and the `toolery` command (`cli`). |
 | `tools/` | The three bundled example tools. |
 | `apps/macos/` | The macOS app, in Swift. |
 | `apps/dev-host/` | The development host: the same core in Node, with a browser page standing in for the app. |
-| `docs/` | Documentation. |
+| `docs/` | Documentation, and the guide for coding agents. |
 
-[Architecture](docs/architecture.md) follows a run from the hotkey to the rendered result.
+[Architecture](docs/architecture.md) follows a run from the hotkey to the rendered result and the follow-up.
 
 ## Status
 
-Toolery is young, and that's a good time to shape it. The tool format is at API version 0 and may change in incompatible ways before 1.0. Tools will need updating when it does. The app runs on macOS only.
+Toolery is young, and that's a good time to shape it. The tool format is at API version 0 and may change in incompatible ways before 1.0. Tools will need updating when it does. The app runs on macOS 26 and later, on Apple silicon. [Changes](CHANGELOG.md) lists what each release brought.
 
 New tools, feedback, bug reports and pull requests are all welcome. See [Contributing](CONTRIBUTING.md).
 
@@ -190,6 +251,7 @@ New tools, feedback, bug reports and pull requests are all welcome. See [Contrib
 - [Creating tools](docs/creating-tools.md): the guide for tool authors
 - [Tool reference](docs/tool-reference.md): the manifest, references, core steps and views, the step API
 - [Views](docs/views.md): writing a tool's own view
+- [Guide for coding agents](docs/AGENTS.md) ([for Claude Code](docs/CLAUDE.md)): how an agent builds a tool correctly
 - [Community tools](docs/community-tools.md): tools by other authors, and how to list yours
 - [Architecture](docs/architecture.md): how the core and the app fit together
 - [Keyboard shortcuts](docs/shortcuts.md): every key in the app

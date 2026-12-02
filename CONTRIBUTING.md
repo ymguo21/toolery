@@ -1,9 +1,11 @@
 # Contributing to Toolery
 
-Thank you for helping. There are two kinds of contribution, and they go to different places.
+Thank you for helping. Toolery works on one principle: the project maintains the core, and everyone writes and shares tools. The core stays modular, and tools reach it only through the tool format and the view libraries, so a new tool never needs a change to the core. That gives two kinds of contribution, and they go to different places.
 
-- **Changes to the core or the app** (`packages/`, `apps/`, `docs/`, the bundled tools) are pull requests to this repository. This document is about them.
-- **Tools** live in their authors' own repositories. To make yours easy to find, add it to the [community tools list](docs/community-tools.md) with a pull request that adds one row. `tools/` holds only the three bundled tools, which serve as the examples; adding a tool there is a project decision, so open an issue first. [Creating tools](docs/creating-tools.md) explains how to write one.
+- **Changes to the core or the app** (`packages/`, `apps/`, `docs/`, the bundled tools) are pull requests to this repository. This document is about them. A change here keeps the parts separate: see [Architecture](docs/architecture.md) for what depends on what.
+- **Tools** live in their authors' own repositories. To make yours easy to find, add it to the [community tools list](docs/community-tools.md) with a pull request that adds one row. `tools/` holds only the three bundled tools, which serve as the examples; adding a tool there is a project decision, so open an issue first. [Creating tools](docs/creating-tools.md) explains how to write one, and [the guide for coding agents](docs/AGENTS.md) gives an agent the rules and the workflow for it.
+
+`docs/AGENTS.md` and `docs/CLAUDE.md` are for building tools. If a coding agent helps you with the core or the app, they do not apply; this document does.
 
 Bugs and feature requests go to the [issue tracker](https://github.com/ymguo21/toolery/issues) of this repository, using its templates. Security problems go to the contact in [SECURITY.md](SECURITY.md), not to an issue.
 

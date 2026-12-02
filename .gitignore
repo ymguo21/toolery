@@ -13,7 +13,8 @@ my-tools/
 .swiftpm/
 build/
 
-# Local agent files
+# Local agent files. docs/AGENTS.md and docs/CLAUDE.md, the guide for agents
+# that build tools, are part of the repository.
 .agent-tmp/
-AGENTS.md
-CLAUDE.md
+/AGENTS.md
+/CLAUDE.md
