@@ -33,18 +33,14 @@ public final class WorkspaceApps: AppDirectory {
 
     public func activate(pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
-        if #available(macOS 14.0, *) {
-            // Cooperative activation: hand our activation over first, or the
-            // system may ignore the request.
-            if Thread.isMainThread {
-                NSApp?.yieldActivation(to: app)
-            } else {
-                DispatchQueue.main.sync { NSApp?.yieldActivation(to: app) }
-            }
-            app.activate(from: .current, options: [])
+        // Cooperative activation: hand our activation over first, or the
+        // system may ignore the request.
+        if Thread.isMainThread {
+            NSApp?.yieldActivation(to: app)
         } else {
-            app.activate(options: [])
+            DispatchQueue.main.sync { NSApp?.yieldActivation(to: app) }
         }
+        app.activate(from: .current, options: [])
     }
 }
 

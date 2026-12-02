@@ -1,3 +1,4 @@
+import AppContracts
 import AppKit
 import ApplicationServices
 import CoreGraphics
@@ -134,7 +135,7 @@ final class PermissionDragHelper {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
 
-    /// The panel's content: the Liquid Glass / popover material, the draggable icon, the hint and an arrow up to the list.
+    /// The panel's content: Liquid Glass with the draggable icon, the hint and an arrow up to the list.
     static func makeContent(hint: String, size: NSSize = NSSize(width: 300, height: 76)) -> NSView {
         let host = NSView(frame: NSRect(origin: .zero, size: size))
         let icon = DraggableAppIcon(frame: NSRect(x: 14, y: 12, width: 52, height: 52))
@@ -153,27 +154,11 @@ final class PermissionDragHelper {
         host.addSubview(label)
         host.addSubview(arrow)
 
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
-            glass.style = .regular
-            glass.cornerRadius = 18
-            glass.contentView = host
-            return glass
-        }
-
-        let material = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        material.material = .popover
-        material.state = .active
-        material.blendingMode = .behindWindow
-        material.wantsLayer = true
-        material.layer?.cornerRadius = 14
-        material.layer?.masksToBounds = true
-        material.layer?.borderWidth = 0.5
-        material.effectiveAppearance.performAsCurrentDrawingAppearance {
-            material.layer?.borderColor = NSColor.separatorColor.cgColor
-        }
-        material.addSubview(host)
-        return material
+        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+        glass.style = .regular
+        glass.cornerRadius = 18
+        glass.contentView = host
+        return glass
     }
 
     func close() {
@@ -331,7 +316,7 @@ final class SetupGuideModel: ObservableObject {
         if nowAccessibility && !accessibility {
             // Granted in System Settings: put the guide back in front.
             helper.close()
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.forceActivate()
         }
         if nowScreen && !screenRecording { helper.close() }
         if nowAccessibility != accessibility { accessibility = nowAccessibility }
@@ -407,7 +392,7 @@ struct SetupGuideView: View {
                     Image(systemName: symbol)
                         .symbolRenderingMode(.hierarchical)
                         .font(.system(size: 26, weight: .semibold))
-                        .foregroundColor(.accentColor)
+                        .foregroundStyle(.tint)
                 }
                 .frame(width: 58, height: 58)
             } else {
@@ -419,7 +404,7 @@ struct SetupGuideView: View {
             Text(title).font(.title2.weight(.semibold))
             Text(text)
                 .font(.callout)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 440)
@@ -435,22 +420,22 @@ struct SetupGuideView: View {
                 guideCard {
                     if AppLocation.isInApplications {
                         Label(s.guideInApplications, systemImage: "checkmark.circle.fill")
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "folder").foregroundColor(.accentColor)
+                                Image(systemName: "folder").foregroundStyle(.tint)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(s.guideMoveTitle).font(.headline)
-                                    Text(s.guideMoveText).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    Text(s.guideMoveText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
                                 Button(s.guideMoveButton) { model.move() }
                             }
                             if let error = model.moveError {
                                 HStack {
-                                    Text(s.guideMoveFailed + error).font(.caption).foregroundColor(.red).fixedSize(horizontal: false, vertical: true)
+                                    Text(s.guideMoveFailed + error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                                     Spacer()
                                     Button(s.showInFinder) { AppLocation.revealInFinder() }.controlSize(.small)
                                 }
@@ -475,7 +460,7 @@ struct SetupGuideView: View {
                                   granted: model.screenRecording) { model.grant(.screenRecording) }
                     if model.screenRequested && !model.screenRecording {
                         HStack {
-                            Text(s.guideRelaunchHint).font(.caption).foregroundColor(.secondary)
+                            Text(s.guideRelaunchHint).font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Button(s.guideRelaunch) { AppLocation.relaunch() }.controlSize(.small)
                         }
@@ -494,18 +479,18 @@ struct SetupGuideView: View {
                     Text(title).font(.headline)
                     Text(badge)
                         .font(.caption2.weight(.medium))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.14)))
                 }
-                Text(hint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             if granted {
                 Label(s.permGranted, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
             } else {
                 Button(s.guideGrant, action: grant)
             }
@@ -532,7 +517,7 @@ struct SetupGuideView: View {
                         KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.panel)) { _ in settings.hotkeyChanged() }
                     }
                     Divider()
-                    Text(s.guideKeysTitle).font(.caption.weight(.medium)).foregroundColor(.secondary)
+                    Text(s.guideKeysTitle).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     ForEach(s.guideKeys.indices, id: \.self) { index in
                         HStack {
                             Text(s.guideKeys[index].0)
@@ -570,7 +555,7 @@ struct SetupGuideView: View {
                 }
             }
             if let note = blockedNote(s) {
-                Text(note).font(.caption).foregroundColor(.secondary).lineLimit(1)
+                Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if model.step != .welcome && model.step != .done {

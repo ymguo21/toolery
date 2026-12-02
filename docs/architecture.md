@@ -127,7 +127,7 @@ The only thing being bundled gives a tool is its id: bundled tools are loaded fi
 
 | Command | Output | Implementation |
 |---|---|---|
-| `npm run build --workspace @toolery/core` | `packages/core/dist/core.js` and `core.json` | `packages/core/scripts/build.ts`: one classic script (IIFE) for JavaScriptCore, ES2022 / Safari 16, not minified, so stack traces in the host's log are readable |
+| `npm run build --workspace @toolery/core` | `packages/core/dist/core.js` and `core.json` | `packages/core/scripts/build.ts`: one classic script (IIFE) for JavaScriptCore, ES2022, not minified, so stack traces in the host's log are readable |
 | `npm run build:views` | `packages/view-kit/dist/views/<name>/` | `packages/view-kit/scripts/build.ts` with `buildView` |
 | `npm run build:tools` | `dist/tools/<id>/` | `toolery build tools/*/` |
 | `apps/macos/scripts/bundle-resources.sh` | the app's resources: `core.js`, the core views and the built bundled tools | the three above |

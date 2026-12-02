@@ -66,7 +66,7 @@ private struct SquircleBadge: View {
             Image(systemName: style.symbol)
                 .symbolRenderingMode(.hierarchical)
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundColor(style.color)
+                .foregroundStyle(style.color)
         }
         .frame(width: size, height: size)
     }
@@ -116,9 +116,9 @@ private struct Messages: View {
                 ForEach(lines.indices, id: \.self) { index in
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundColor(lines[index].1)
+                            .foregroundStyle(lines[index].1)
                             .font(.callout)
-                        Text(lines[index].0).foregroundColor(lines[index].1).font(.callout).lineLimit(3)
+                        Text(lines[index].0).foregroundStyle(lines[index].1).font(.callout).lineLimit(3)
                     }
                 }
             }
@@ -171,7 +171,7 @@ private struct ToolsPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(s.toolsHint)
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     if model.hasRemovedBundledTools {
                         Button(s.restoreBundledTools, action: restoreBundled)
                             .controlSize(.small)
@@ -187,7 +187,7 @@ private struct ToolsPage: View {
                 ToolDetail(model: model, tool: tool, showAI: showAI, onRemove: { confirmingRemoval = true }).id(tool.id)
             } else {
                 Text(model.tools.isEmpty ? s.noTools : s.chooseTool)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -286,7 +286,7 @@ private struct ToolRow: View {
                 if let providerName {
                     Text(providerName)
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .opacity(entry.enabled ? 1 : 0.6)
                 }
@@ -322,7 +322,7 @@ private struct ToolDetail: View {
                         if !description.isEmpty {
                             Text(description)
                                 .font(.callout)
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if !caps.isEmpty {
@@ -330,7 +330,7 @@ private struct ToolDetail: View {
                                 ForEach(caps, id: \.self) { cap in
                                     Text(cap)
                                         .font(.system(size: 10.5, weight: .medium))
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 2)
                                         .background(Capsule().fill(Color.primary.opacity(0.06)))
@@ -351,7 +351,7 @@ private struct ToolDetail: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.screenshotShortcut)
-                            Text(s.screenshotShortcutHint).font(.caption).foregroundColor(.secondary)
+                            Text(s.screenshotShortcutHint).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -359,7 +359,7 @@ private struct ToolDetail: View {
             Section(s.ai) {
                 if model.providerIds.isEmpty {
                     HStack {
-                        Text(s.noAIYet).foregroundColor(.secondary)
+                        Text(s.noAIYet).foregroundStyle(.secondary)
                         Spacer()
                         Button(s.goToAI, action: showAI)
                     }
@@ -386,14 +386,14 @@ private struct ToolDetail: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.installedTool)
-                            Text(folder.path).font(.caption).foregroundColor(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                     }
                 } else {
                     LabeledContent {
                         Button(s.remove, role: .destructive, action: onRemove)
                     } label: {
-                        Text(s.bundledTool).foregroundColor(.secondary)
+                        Text(s.bundledTool).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -523,7 +523,7 @@ private struct ProviderPage: View {
                     Text(s.noAIsTitle).font(.headline)
                     Text(s.noAIsSubtitle)
                         .font(.callout)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 300)
                     Button(s.addFirstAI) { creating = true }
@@ -562,7 +562,7 @@ private struct ProviderRow: View {
                     .lineLimit(1)
                 Text(model.provider(id)?.model ?? "")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Spacer()
@@ -637,7 +637,7 @@ struct ProviderForm: View {
                                 showKey.toggle()
                             } label: {
                                 Image(systemName: showKey ? "eye.slash" : "eye")
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
                             .help(showKey ? s.hideKey : s.showKey)
@@ -649,7 +649,7 @@ struct ProviderForm: View {
                 if !problems.isEmpty {
                     Section {
                         ForEach(problems.indices, id: \.self) { index in
-                            Text(s.problem(problems[index])).foregroundColor(.red)
+                            Text(s.problem(problems[index])).foregroundStyle(.red)
                         }
                     }
                 }
@@ -685,18 +685,18 @@ struct ProviderForm: View {
         case .running?:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text(s.checking).font(.callout).foregroundColor(.secondary)
+                Text(s.checking).font(.callout).foregroundStyle(.secondary)
             }
         case .passed(let latency)?:
             Label(s.available(seconds: latency / 1000), systemImage: "checkmark.circle.fill")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.green)
+                .foregroundStyle(.green)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
                 .background(Capsule().fill(Color.green.opacity(0.13)))
         case .failed(let error)?:
             Text("\(s.checkError(error.code)) \(error.message)")
-                .foregroundColor(.red).font(.callout).lineLimit(3).textSelection(.enabled)
+                .foregroundStyle(.red).font(.callout).lineLimit(3).textSelection(.enabled)
         case nil:
             EmptyView()
         }
@@ -745,14 +745,14 @@ private struct SettingsPage: View {
                 }
                 Toggle(s.launchAtLogin, isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
                 if let launchError {
-                    Text(s.launchAtLoginFailed + launchError).font(.caption).foregroundColor(.red)
+                    Text(s.launchAtLoginFailed + launchError).font(.caption).foregroundStyle(.red)
                 }
                 LabeledContent {
                     Button(s.showSetupGuide) { model.showSetupGuide() }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.setupGuide)
-                        Text(s.setupGuideHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(s.setupGuideHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -763,7 +763,7 @@ private struct SettingsPage: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.panelHotkey)
-                        Text(s.panelHotkeyHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(s.panelHotkeyHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 LabeledContent {
@@ -771,13 +771,13 @@ private struct SettingsPage: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.followUpUndoShortcut)
-                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } header: {
                 Text(s.sectionShortcuts)
             } footer: {
-                Text(s.shortcutsReference).font(.caption).foregroundColor(.secondary)
+                Text(s.shortcutsReference).font(.caption).foregroundStyle(.secondary)
             }
 
             Section(s.sectionDisplay) {
@@ -788,7 +788,7 @@ private struct SettingsPage: View {
                 Toggle(isOn: Binding(get: { model.display.markRevisions }, set: { model.setMarkRevisions($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.markRevisions)
-                        Text(s.markRevisionsHint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(s.markRevisionsHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -846,14 +846,14 @@ private struct SettingsPage: View {
             if granted {
                 Label(s.permGranted, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
             } else {
                 Button(s.openSystemSettings, action: open)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(subtitle).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -326,7 +326,7 @@ public final class CoreHost {
         context.name = "Toolery core"
         // Set explicitly: a debug build is otherwise inspectable by default, and
         // JavaScriptCore prints a notice about it to standard error.
-        if #available(macOS 13.3, *) { context.isInspectable = configuration.inspectable }
+        context.isInspectable = configuration.inspectable
         context.exceptionHandler = { [weak self] _, exception in
             let text = exception?.toString() ?? "unknown exception"
             let stack = exception?.objectForKeyedSubscript("stack")?.toString() ?? ""

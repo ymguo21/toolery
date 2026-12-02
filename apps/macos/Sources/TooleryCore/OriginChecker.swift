@@ -23,7 +23,7 @@ public final class OriginChecker {
         guard let machine = JSVirtualMachine(), let context = JSContext(virtualMachine: machine) else {
             throw ErrorInfo(code: "unknown", message: "Could not create a JavaScript context for the origin check")
         }
-        if #available(macOS 13.3, *) { context.isInspectable = false }
+        context.isInspectable = false
         var failure: String?
         context.exceptionHandler = { _, exception in failure = exception?.toString() }
         context.evaluateScript(coreScript, withSourceURL: sourceURL)

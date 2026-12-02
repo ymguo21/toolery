@@ -278,7 +278,7 @@ To make a view testable, put its code in a function that takes the root element 
 
 When the view's folder has a `main.ts`, `toolery build` bundles it with esbuild (`buildView` in `@toolery/cli`):
 
-- `main.ts` → `main.js`: one classic script with everything it imports, minified, for Safari 15. No modules, no `eval`.
+- `main.ts` → `main.js`: one classic script with everything it imports, minified, for Safari 26 (the web view of macOS 26). No modules, no `eval`.
 - `style.css` → `style.css` with everything it `@import`s. Fonts it refers to go to `fonts/`; KaTeX's fonts are kept as woff2 only.
 - `index.html` is copied as it is.
 - `THIRD_PARTY_LICENSES.txt` collects the license of every npm package bundled in.

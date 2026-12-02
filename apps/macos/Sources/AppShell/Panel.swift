@@ -1,3 +1,4 @@
+import AppContracts
 import AppKit
 import QuartzCore
 
@@ -50,7 +51,7 @@ final class ShellPanel: NSPanel {
         guard !NSApp.isActive else { return }
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { appBeforeTyping = front }
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.forceActivate()
     }
 
     /// Gives the front back to the app the user was in, if typing made Toolery
@@ -61,6 +62,7 @@ final class ShellPanel: NSPanel {
         app.activate(options: [])
     }
 
+    @discardableResult
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let made = super.makeFirstResponder(responder)
         if made, responder is NSTextView || responder is NSTextField { activateForTyping() }
@@ -91,47 +93,6 @@ final class FocusSink: NSView {
     override var acceptsFirstResponder: Bool { true }
 }
 
-/// Frosted fallback backdrop on macOS 13–15 with a subtle inner specular rim
-/// in dark mode so the floating panel stays crisp over dark windows.
-private final class FallbackBackdropView: NSVisualEffectView {
-    private let rim = CALayer()
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        material = .popover
-        blendingMode = .behindWindow
-        // A non-activating panel's window is rarely "active"; following that would always look inactive.
-        state = .active
-        wantsLayer = true
-        rim.borderWidth = 0.5
-        rim.cornerRadius = 12
-        layer?.addSublayer(rim)
-        updateRim()
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        rim.frame = bounds
-        CATransaction.commit()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateRim()
-    }
-
-    private func updateRim() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            rim.borderColor = (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.08)).cgColor
-        }
-    }
-}
-
 /// Shows, sizes and hides the panel and swaps its content.
 final class PanelController: NSObject, NSWindowDelegate {
     let panel = ShellPanel()
@@ -140,7 +101,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Called with the new size when the user finished resizing the panel by dragging.
     var onUserResize: (CGSize) -> Void = { _ in }
 
-    private let backdrop: NSView
+    /// The panel's Liquid Glass; `container` inside it holds the content.
+    private let backdrop = NSGlassEffectView()
     private let container = NSView()
     private let sink = FocusSink(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
     private var content: NSView?
@@ -154,17 +116,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         let initialFrame = NSRect(origin: .zero, size: panel.frame.size)
         container.frame = initialFrame
         container.autoresizingMask = [.width, .height]
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView(frame: initialFrame)
-            glass.style = .regular
-            glass.cornerRadius = 22
-            glass.contentView = container
-            backdrop = glass
-        } else {
-            let visual = FallbackBackdropView(frame: initialFrame)
-            visual.addSubview(container)
-            backdrop = visual
-        }
+        backdrop.frame = initialFrame
+        backdrop.style = .regular
+        backdrop.cornerRadius = 22
+        backdrop.contentView = container
         super.init()
         container.addSubview(sink)
         panel.contentView = backdrop

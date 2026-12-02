@@ -14,7 +14,7 @@ Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT
 You need:
 
 - Node.js 22.18 or later. The scripts run TypeScript files directly with Node's type stripping.
-- For the app: macOS 13 or later to run it, and Xcode 16 or later (Swift 6 tools) to build it.
+- For the app: macOS 26 or later on Apple silicon to run it, and Xcode 26 or later (Swift 6.2 tools) to build it.
 
 ```sh
 git clone https://github.com/ymguo21/toolery.git

@@ -19,8 +19,8 @@ export const REPO_ROOT = resolve(PACKAGE_DIR, "..", "..");
 
 /**
  * Syntax level of the bundle: the same as step scripts, since both run in
- * the JavaScriptCore of macOS 13. esbuild lowers anything newer or refuses
- * to build when it cannot.
+ * the same engines. esbuild lowers anything newer or refuses to build when
+ * it cannot.
  */
 export const TARGET = STEP_TARGET;
 

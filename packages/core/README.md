@@ -14,10 +14,10 @@ This document is the contract for whoever implements the native side. The types 
 
 ## The bundle
 
-esbuild with `format: "iife"`, `platform: "neutral"`, `target: ["es2022", "safari16"]` (the same target as step scripts, `STEP_TARGET` in `@toolery/cli`), not minified.
+esbuild with `format: "iife"`, `platform: "neutral"`, `target: ["es2022"]` (the same target as step scripts, `STEP_TARGET` in `@toolery/cli`), not minified.
 
 - JavaScriptCore's public API (`JSContext.evaluateScript`) evaluates classic scripts and cannot load ES modules, hence the IIFE. The script leaves one read-only, non-configurable global, `tooleryCore`.
-- Safari 16's JavaScriptCore (macOS 13) is the oldest engine supported. esbuild lowers newer syntax for it or fails the build. esbuild does not check the syntax inside regular expressions built from strings (`new RegExp("…")`); lookbehind needs Safari 16.4, and the core uses none.
+- ES2022 is the syntax every engine the core runs in understands: the app's JavaScriptCore, Node's `vm` in the development host and the jsc shell of `verify:jsc`. esbuild lowers newer syntax or fails the build.
 - Not minified, so that stack traces in the host's log are readable. The script is about 220 KB.
 
 ## The boundary

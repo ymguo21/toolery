@@ -74,7 +74,7 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
         // not active when its menu item is chosen, and the window would open
         // behind the app the user was in.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.forceActivate()
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -97,7 +97,7 @@ public final class SettingsController: ToolSettings, HotkeyCenter {
         let window = guideWindow ?? makeGuideWindow()
         guide?.startWatching()
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.forceActivate()
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -248,9 +248,7 @@ private final class MainWindowToolbar: NSObject, NSToolbarDelegate {
         if segmented.selectedSegment != index { segmented.selectedSegment = index }
         let showAdd = page != .settings
         addItem?.isEnabled = showAdd
-        if #available(macOS 15.0, *) {
-            addItem?.isHidden = !showAdd
-        }
+        addItem?.isHidden = !showAdd
         syncAddTooltip()
     }
 

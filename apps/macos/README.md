@@ -255,5 +255,4 @@ result panel size under `panelSize.<id>`.
 - An installed tool is replaced by removing it and installing it again; there is no update.
 - The settings file is reloaded by modification date; two edits within the file
   system's timestamp resolution may be read as one.
-- Built on macOS 13 APIs (`JSContext.isInspectable` only from 13.3); tested on the
-  current macOS only.
+- Requires macOS 26 on Apple silicon; tested on the current macOS only.
