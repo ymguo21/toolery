@@ -20,7 +20,7 @@ Toolery 是一个开放的 macOS AI 小工具平台。<br>
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
-    <img src="docs/images/how-it-works-light.svg" width="100%" alt="Toolery 核心让每个工具都走同一条流水线：输入（文字或截图）、AI（你自己的服务商）、结果（显示在面板里）、追问（提问、修改、撤销），追问又回到结果。核心四周是社区的工具：示例工具翻译、英语语法检查、公式转 LaTeX，以及你自己的工具，每个都是一个带 tool.json 的文件夹。">
+    <img src="docs/images/how-it-works-light.svg" width="100%" alt="Toolery 核心让每个工具都走同一条流水线：输入（文字或截图）、AI（你自己的服务商）、结果（显示在面板里）、追问（提问、修改、撤销），追问又回到结果。核心下方接入各个工具：五个内置工具（翻译、英语语法检查、公式转 LaTeX、解释、提取表格），以及你自己的工具，每个都是一个带 tool.json 的文件夹。">
   </picture>
 </p>
 

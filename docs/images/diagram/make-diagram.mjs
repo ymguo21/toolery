@@ -534,6 +534,7 @@ function folderGradients(p) {
     ['sky', '#0284C7', '#0369A1', '#56CCF2', '#0284C7'],
     ['coral', '#EA580C', '#C2410C', '#FB923C', '#EA580C'],
     ['amber', '#D97706', '#B45309', '#FBBF24', '#D97706'],
+    ['teal', '#0D9488', '#0F766E', '#2DD4BF', '#0D9488'],
   ];
 
   return specs
@@ -879,6 +880,23 @@ function drawFolderGlyph(type, cx, cy) {
         <circle cx="-2" cy="8.5" r="3.4" fill="#FFFFFF" stroke="none"/>
       </g>`;
 
+    case 'bulb':
+      return `
+      <g transform="translate(${r1(cx)}, ${r1(cy - 0.5)})" fill="none" stroke="#FFFFFF" stroke-opacity="0.96" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M -5.2 5.5 C -5.2 1.8 -10.5 -0.2 -10.5 -5.5 A 10.5 10.5 0 1 1 10.5 -5.5 C 10.5 -0.2 5.2 1.8 5.2 5.5 Z"/>
+        <line x1="-4.6" y1="9.6" x2="4.6" y2="9.6"/>
+        <line x1="-2.8" y1="13.4" x2="2.8" y2="13.4"/>
+      </g>`;
+
+    case 'table':
+      return `
+      <g transform="translate(${r1(cx)}, ${r1(cy)})" fill="none" stroke="#FFFFFF" stroke-opacity="0.96" stroke-width="2.1" stroke-linejoin="round">
+        <rect x="-13.5" y="-10.5" width="27" height="21" rx="3" fill="#FFFFFF" fill-opacity="0.10"/>
+        <path d="M -13.5 -3.5 L 13.5 -3.5" stroke-width="2.4"/>
+        <path d="M -13.5 3.5 L 13.5 3.5" stroke-opacity="0.70"/>
+        <path d="M -4.5 -10.5 L -4.5 10.5 M 4.5 -10.5 L 4.5 10.5" stroke-opacity="0.70"/>
+      </g>`;
+
     default:
       return '';
   }
@@ -963,7 +981,7 @@ function angledArrowhead(fromX, fromY, tipX, tipY, len, halfAngle) {
 }
 
 /**
- * Small crisp pill badge (for "Example" and "tool.json").
+ * Small crisp pill badge (for "Built in" and "tool.json").
  */
 function drawPill(cx, y, label, opts) {
   const { bg, bgOp, stroke, strokeOp, textFill, font, fontSize = 13 } = opts;
@@ -1067,12 +1085,12 @@ function buildHowItWorksSVG(theme) {
   const cardCxs = cardXs.map((x) => x + cardW / 2);
 
   const tools = [
-    { name: 'Translate', color: 'blue', glyph: 'globe', pill: 'Example' },
-    { name: 'English grammar', color: 'green', glyph: 'check', pill: 'Example' },
-    { name: 'Formula → LaTeX', color: 'purple', glyph: 'sigma', pill: 'Example' },
+    { name: 'Translate', color: 'blue', glyph: 'globe', pill: 'Built in' },
+    { name: 'English grammar', color: 'green', glyph: 'check', pill: 'Built in' },
+    { name: 'Formula → LaTeX', color: 'purple', glyph: 'sigma', pill: 'Built in' },
+    { name: 'Explain', color: 'coral', glyph: 'bulb', pill: 'Built in' },
+    { name: 'Extract table', color: 'teal', glyph: 'table', pill: 'Built in' },
     { name: 'Your tool', color: 'sky', glyph: 'braces', peekDoc: true, pill: 'tool.json', isManifest: true },
-    { name: 'Your tool', color: 'coral', glyph: 'lines' },
-    { name: 'Your tool', color: 'amber', glyph: 'sliders' },
     { name: 'Your tool', isPlus: true },
   ];
 
@@ -1083,7 +1101,7 @@ function buildHowItWorksSVG(theme) {
   });
 
   // Community tools label above the bus rail on the left
-  const commLabel = textPath(fonts.semibold, 'Community tools', heroX + 6, 498, 20, {
+  const commLabel = textPath(fonts.semibold, 'Tools', heroX + 6, 498, 20, {
     fill: t.textPrimary,
     letterSpacing: -0.25,
   });
