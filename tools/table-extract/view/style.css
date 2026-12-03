@@ -1,0 +1,90 @@
+@import "@toolery/view-kit/styles/base.css";
+
+.tb-table-result {
+  padding: 0;
+}
+
+.tb-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A wide table scrolls inside the card instead of widening the panel. */
+.tb-table-scroll {
+  overflow-x: auto;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
+}
+
+/* As wide as its content: a table wider than the card scrolls rather than squeezing its columns. */
+.tb-table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: calc(13px * var(--tb-text-scale));
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.tb-table th,
+.tb-table td {
+  padding: 5px 10px;
+  border-bottom: 0.5px solid var(--tb-separator);
+  vertical-align: top;
+}
+/* Text exactly as recognised, line breaks in a cell included; a long cell wraps at a readable width. */
+.tb-cell {
+  max-width: 22em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.tb-table th + th,
+.tb-table td + td {
+  border-left: 0.5px solid var(--tb-separator);
+}
+.tb-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tb-table th {
+  background: var(--tb-surface);
+  font-weight: 600;
+  color: var(--tb-fg);
+}
+
+.tb-unreadable {
+  color: var(--tb-amber);
+  font-weight: 600;
+}
+
+.tb-table-note {
+  margin: 0;
+  font-size: var(--tb-size-content);
+  line-height: var(--tb-leading-content);
+  white-space: pre-wrap;
+}
+
+.tb-table-warning {
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: var(--tb-size-small);
+  background: var(--tb-warn-bg);
+  color: var(--tb-warn-fg);
+}
+
+.tb-copy-as-caret {
+  font-size: 9px;
+}
+
+.tb-source-image {
+  padding: 9px 12px;
+}
+.tb-source-image-img {
+  display: block;
+  max-width: 100%;
+  max-height: 200px;
+  margin: 0 auto;
+  border: 0.5px solid var(--tb-hairline);
+  border-radius: 9px;
+}

@@ -160,8 +160,8 @@ closes the panel, and shortcuts without Command are ignored while typing in the 
 in any text field. The first follow-up of a panel pins it, as the pin button does, so that
 clicking into another app keeps the conversation; closing the panel unpins it as before.
 The page shows the result and the conversation: answers below it, and a new version (a
-revision, or an earlier one after undo) in place of the old. All three bundled tools have
-the bar.
+revision, or an earlier one after undo) in place of the old. Every bundled tool has the
+bar.
 
 ## How the Swift side maps to the boundary
 

@@ -56,6 +56,10 @@ Accept all and Explain all are buttons.
 
 ⌘C copies in the form chosen in the tool's settings (Tools → Formula to LaTeX → Copy as): plain LaTeX, `$…$` or `$$…$$`. The menu beside the Copy button copies any of the three.
 
+## Extract table
+
+⌘C copies every table in the form chosen in the tool's settings (Tools → Extract table → Copy as): tab-separated values, which paste into separate cells in Numbers, Excel and Google Sheets, or Markdown, CSV or LaTeX. **Copy as** above the table copies in any of the four.
+
 ## Menus
 
 The menu bar (shown while the main window is open) has what every Mac app has: ⌘, Settings, ⌘Q Quit, ⌘W close the window, and the Edit menu. ⌘Q does nothing while the panel has the keyboard: the panel sits over another app, and quitting Toolery there would be a surprise.

@@ -158,7 +158,7 @@ cp docs/AGENTS.md my-tools/    # Codex, Cursor and other agents
 cp docs/CLAUDE.md my-tools/    # Claude Code
 ```
 
-Then describe the tool you want, for example "a tool that turns a screenshot of a table into Markdown".
+Then describe the tool you want, for example "a tool that turns a citation into BibTeX".
 
 ## Share it
 
@@ -168,7 +168,7 @@ A tool is just a folder, so sharing it is easy:
 2. Others download it and choose **Install Tool…** in Toolery.
 3. Open a pull request that adds one line to **[Community tools](docs/community-tools.md)** so people can find it.
 
-The community list is empty for now, so your tool could be the first one on it. A few ideas waiting for an author: explain a code snippet, turn a table screenshot into Markdown, reformat a citation as BibTeX, rewrite an email in a different tone, define a term the way a textbook would.
+The community list is empty for now, so your tool could be the first one on it. A few ideas waiting for an author: proofread Chinese, check a shell command before you paste it into Terminal, rewrite an email in a different tone, hide personal details before you share a text, draft a reply to the selected message.
 
 ### Safe to install
 
@@ -181,13 +181,15 @@ Other people's tools run with narrow, enforced limits ([full model](SECURITY.md)
 
 ## The bundled tools are examples
 
-Toolery ships with three tools. They have no special privileges: they load exactly the way your tools do, with the same limits, and each one shows a different way to build a tool.
+Toolery ships with five tools. They have no special privileges: they load exactly the way your tools do, with the same limits, and each one shows a different way to build a tool.
 
 | Tool | What it does | What it shows you |
 |---|---|---|
 | 🌐 **Translate** | Translates text or a screenshot, with dictionary entries for single words | Chaining core steps, a TypeScript step, a custom view with a toolbar parameter |
 | ✅ **English grammar** | Fixes English grammar, and turns anything in another language into English, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view, events for "Explain" calls, and follow-ups that keep your decisions, all without code |
 | ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX, a step of its own that takes follow-ups |
+| 💡 **Explain** | Explains what selected text or a screenshot means (a term, a sentence in another language, code, an error, a command, a chart) in your language, at a plain or an expert level | A step that writes the prompt from where the text came from, `core/markdown` with a toolbar parameter, a screenshot's image sent along with its text |
+| ▦ **Extract table** | Turns a screenshot of a table, or text copied from one, into a clean table to paste into Numbers or Excel, or to copy as Markdown, CSV or LaTeX | Image and text input, a step that parses the model's Markdown with code the view shares, a view that fills in the table as the answer streams, revision marks on table cells |
 
 You can copy any of them, give the copy a new `id`, and change it however you like.
 
@@ -233,7 +235,7 @@ The project maintains the core and the app; everyone writes and shares tools. Th
 | Path | Contents |
 |---|---|
 | `packages/` | The core: contracts (`protocol`), pipeline runtime (`runtime`), AI provider adapters (`gateway`), core steps (`steps-text`, `steps-diff`), view libraries and core views (`view-bridge`, `view-kit`), the script the app runs (`core`) and the `toolery` command (`cli`). |
-| `tools/` | The three bundled example tools. |
+| `tools/` | The bundled tools, which double as examples. |
 | `apps/macos/` | The macOS app, in Swift. |
 | `apps/dev-host/` | The development host: the same core in Node, with a browser page standing in for the app. |
 | `docs/` | Documentation, and the guide for coding agents. |

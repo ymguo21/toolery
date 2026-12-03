@@ -20,7 +20,7 @@ Use a core view when it fits:
 - `core/markdown` shows any text result as Markdown, with math, code highlighting, the model's reasoning, copy, retry and cancel.
 - `core/diff-review` shows a rewrite of the user's text as changes to accept or reject.
 
-Write your own view when the result needs a layout of its own (the translate tool shows an editable source above the translation), different controls (the formula tool has a LaTeX editor and a live preview), events the core views do not emit, or parameters offered in the toolbar. The bundled tools' views are complete examples: `tools/translate/view/` and `tools/formula-latex/view/`.
+Write your own view when the result needs a layout of its own (the translate tool shows an editable source above the translation), different controls (the formula tool has a LaTeX editor and a live preview; the table tool draws tables and copies them in four formats), events the core views do not emit, or parameters offered in the toolbar. The bundled tools' views are complete examples: `tools/translate/view/`, `tools/formula-latex/view/` and `tools/table-extract/view/`.
 
 ## The page
 
@@ -233,7 +233,7 @@ Classes (`styles/base.css`):
 - layout and cards: `.tb-view`, `.tb-card-open`, `.tb-card`, `.tb-card-elevated`, `.tb-content`
 - card header: `.tb-pane-header`, `.tb-pane-header-left`, `.tb-pane-header-right`, `.tb-pane-title`
 - pills and small buttons: `.tb-pill`, `.tb-pill-accent`, `.tb-pill-button`, `.tb-card-btn`, `.tb-copied`
-- a copy button with a menu of formats: `.tb-split-copy` holding `.tb-card-btn`, `.tb-split-caret` and `.tb-copy-menu` with `.tb-copy-menu-item`
+- a copy button with a menu of formats: `.tb-split-copy` holding `.tb-card-btn`, `.tb-split-caret` and `.tb-copy-menu` with `.tb-copy-menu-item`; when Copy is in the toolbar, a "Copy as" `.tb-card-btn` opens the same `.tb-copy-menu`
 - reasoning, status and errors: `.tb-reasoning`, `.tb-status` with `.tb-spinner`, `.tb-error`
 
 How the bundled views apply this:
@@ -244,6 +244,7 @@ How the bundled views apply this:
 | `core/diff-review` | the controls its `params` prop names (grammar-review: `strength`); Accept all, Explain all, Replace original (primary) | the text with inline changes (open), with copy and edit | the list of changes, each with its decision and explanation |
 | translate (`tools/translate/view/`) | target language; Replace original (primary) | the editable source, Enter translates again | the translation (open) |
 | formula-latex (`tools/formula-latex/view/`) | source image toggle, for screenshots | the rendered preview (open) | the editable LaTeX source, Enter renders, copy with a format menu |
+| table-extract (`tools/table-extract/view/`) | source image toggle, for screenshots; Copy (primary, in the format the `copyFormat` parameter sets) | the tables (open), filled in row by row while the answer streams, with "Copy as" for the other formats, the model's note and a warning when the answer was cut off | none |
 
 Report the height of your own root element with `view.autoResize(container)`, not the document's: the document is never shorter than the web view, so the panel could grow but never shrink.
 

@@ -1,0 +1,20 @@
+{
+  "name": "@toolery/tool-table-extract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A Toolery tool: turn a screenshot of a table, or text copied from one, into a clean table to paste or copy",
+  "license": "Apache-2.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/protocol": "*",
+    "@toolery/view-bridge": "*",
+    "@toolery/view-kit": "*"
+  },
+  "devDependencies": {
+    "@toolery/cli": "*"
+  }
+}

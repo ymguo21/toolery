@@ -1,0 +1,106 @@
+{
+  "api": 0,
+  "id": "table-extract",
+  "name": {
+    "en": "Extract table",
+    "zh-Hans": "提取表格"
+  },
+  "version": "0.1.0",
+  "description": {
+    "en": "Turns a screenshot of a table, or text copied from one, into a clean table you can paste into a spreadsheet or copy as Markdown, CSV or LaTeX.",
+    "zh-Hans": "把表格截图或从表格复制出的文字整理成干净的表格，可直接粘贴到表格软件，或复制为 Markdown、CSV、LaTeX。"
+  },
+  "icon": {
+    "symbol": "tablecells",
+    "color": "teal"
+  },
+  "input": [
+    "image",
+    "text"
+  ],
+  "panel": "screenshot",
+  "params": {
+    "copyFormat": {
+      "type": "enum",
+      "label": {
+        "en": "Copy as",
+        "zh-Hans": "默认复制格式"
+      },
+      "default": "tsv",
+      "options": [
+        {
+          "value": "tsv",
+          "label": {
+            "en": "Spreadsheet (Numbers, Excel)",
+            "zh-Hans": "表格软件（Numbers、Excel）"
+          }
+        },
+        {
+          "value": "markdown",
+          "label": "Markdown"
+        },
+        {
+          "value": "csv",
+          "label": "CSV"
+        },
+        {
+          "value": "latex",
+          "label": "LaTeX"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "prompt",
+      "use": "./steps/build-prompt.js",
+      "with": {
+        "imageSystemFile": "prompts/image.system.md",
+        "imageUserFile": "prompts/image.user.md",
+        "textSystemFile": "prompts/text.system.md",
+        "textUserFile": "prompts/text.user.md",
+        "language": "$settings.languages.primary"
+      }
+    },
+    {
+      "id": "extract",
+      "use": "core/llm",
+      "with": {
+        "system": "$steps.prompt.system",
+        "prompt": "$steps.prompt.prompt",
+        "vars": "$steps.prompt.vars",
+        "image": "$steps.prompt.image",
+        "temperature": 0
+      }
+    },
+    {
+      "id": "parse",
+      "use": "./steps/parse.js",
+      "with": {
+        "text": "$steps.extract.text",
+        "finishReason": "$steps.extract.finishReason"
+      }
+    }
+  ],
+  "view": {
+    "use": "./view/index.html",
+    "with": {
+      "tables": "$steps.parse.tables",
+      "note": "$steps.parse.note",
+      "truncated": "$steps.parse.truncated",
+      "draft": "$steps.extract.text",
+      "image": "$input.image?"
+    }
+  },
+  "actions": [
+    "copy",
+    "close"
+  ],
+  "followUp": {
+    "step": "extract",
+    "placeholder": {
+      "en": "Ask, or describe a change, e.g. “add a total row”",
+      "zh-Hans": "提问，或说明要怎么改，例如“加一行合计”"
+    }
+  }
+}

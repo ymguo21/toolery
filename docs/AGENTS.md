@@ -15,7 +15,7 @@ The project maintains the core. People write tools and share them. Everything yo
 ## Rules
 
 - **Work in the tool's folder only**, `my-tools/<id>/`. Do not change `packages/`, `apps/` or `tools/` to make a tool work: they are the core and the bundled examples. If the tool needs something the core does not offer, stop and say so.
-- **Start from the scaffold**: `npm run toolery -- new <id> --dir my-tools`. The id is lower-case letters, digits and `-`, and is not `translate`, `grammar-review` or `formula-latex`.
+- **Start from the scaffold**: `npm run toolery -- new <id> --dir my-tools`. The id is lower-case letters, digits and `-`, and is not the id of a bundled tool (`explain`, `formula-latex`, `grammar-review`, `table-extract`, `translate`).
 - **Follow the format exactly.** The tool format is api version 0; `docs/tool-reference.md` lists every field, and the validator rejects unknown keys.
 - **Use the core first**: `core/llm` for AI calls, the other core steps, and the `core/markdown` and `core/diff-review` views. Write a step only for work a prompt cannot do reliably (choosing between prompts, cleaning up an answer, computing a value). Write a view only when neither core view can show the result.
 - **No network, no keys.** Steps and views cannot reach the internet, and a tool never sees an API key. The AI is the provider the user chose, reached through `core/llm` or, in a step, `context.host.ai.complete(…)`. `toolery build` fails when a view refers to a network address.
@@ -40,5 +40,5 @@ The tool is done when `check` reports no problems, `build` succeeds where one is
 - `docs/creating-tools.md`: the walk-through, from a tool made of a prompt to steps, events and views.
 - `docs/tool-reference.md`: every manifest field, `$` references, the core steps and views, the step API, errors and the validator's limits.
 - `docs/views.md`: writing a view of its own, only when a core view will not do.
-- `tools/translate/`, `tools/grammar-review/`, `tools/formula-latex/`: complete tools to copy patterns from.
+- `tools/translate/`, `tools/grammar-review/`, `tools/formula-latex/`, `tools/explain/`, `tools/table-extract/`: complete tools to copy patterns from.
 - `docs/community-tools.md`: sharing a finished tool.

@@ -78,7 +78,7 @@ Parameter names and event names start with a letter and contain letters, digits,
 - `symbol`: the name of an [SF Symbol](https://developer.apple.com/sf-symbols/), not empty. The app draws it on a tinted badge in the panel's tool list, the panel's toolbar and the Tools page. A name the system does not know shows the default symbol, `wand.and.stars`; a host without SF Symbols (the development host) ignores it.
 - `color`: optional, one of `blue`, `green`, `purple`, `orange`, `red`, `pink`, `teal`, `yellow`, `gray`. Default `orange`.
 
-Without `icon` a tool gets the default badge: `wand.and.stars` on orange. The three bundled tools use `character.bubble` / `blue` (translate), `text.badge.checkmark` / `green` (grammar-review) and `function` / `purple` (formula-latex).
+Without `icon` a tool gets the default badge: `wand.and.stars` on orange. The bundled tools use `character.bubble` / `blue` (translate), `text.badge.checkmark` / `green` (grammar-review), `function` / `purple` (formula-latex), `lightbulb` / `orange` (explain) and `tablecells` / `teal` (table-extract).
 
 A pipeline is a straight sequence. There are no branches or loops in the manifest; a decision belongs inside a step (see `tools/translate/steps/build-prompt.ts`, which chooses between four prompt pairs).
 
@@ -195,7 +195,7 @@ The panel lists the enabled tools. Picking a tool there stands for one of its en
 - `"hotkey"` (default): like the tool's own hotkey, the tool works on the selected text, or on text typed into the panel.
 - `"screenshot"`: the app takes a region screenshot first, like a screenshot hotkey.
 
-The tool's author decides; it is not a user setting. `formula-latex` uses `"screenshot"`; the other bundled tools use the default.
+The tool's author decides; it is not a user setting. `formula-latex` and `table-extract` use `"screenshot"`; the other bundled tools use the default.
 
 ## Actions
 
@@ -266,7 +266,7 @@ if (context.followUp) return { ...(await answerFollowUp(context, request)) };
 
 `options.note` adds sentences of the tool's own to the follow-up note. `tools/formula-latex/steps/recognize.ts` is a complete example: it sends the screenshot again, or the LaTeX the user gave, and adds a note saying that a requested change wins over its prompt's "reproduce what is written". A step that does not call the AI decides with its own logic and returns either kind.
 
-The three bundled tools have follow-up: questions and changes about a translation (Translate), about the review's changes (English grammar), and about a formula (Formula to LaTeX, in its own step).
+Every bundled tool has follow-up: questions and changes about a translation (Translate), about the review's changes (English grammar), about a formula (Formula to LaTeX, in its own step), about an explanation (Explain) and about a table (Extract table).
 
 What views and hosts see (`snapshot.followUp`, present whenever the tool declares `followUp`):
 
