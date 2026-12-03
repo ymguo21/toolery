@@ -382,7 +382,7 @@ final class ToolViewTests: XCTestCase {
         XCTAssertEqual(library.loaded.problems, [])
         let handler = ViewSchemeHandler(coreViews: try XCTUnwrap(ViewFiles.coreDirectory))
         handler.toolViews = ViewSchemeHandler.toolViews(library.tools, folders: host.folders)
-        XCTAssertEqual(Set(handler.toolViews.keys), ["formula-latex", "translate", "mine"], "grammar-review uses a core view; sneaky's view leaves its folder")
+        XCTAssertEqual(Set(handler.toolViews.keys), ["formula-latex", "table-extract", "translate", "mine"], "explain and grammar-review use core views; sneaky's view leaves its folder")
         XCTAssertEqual(handler.toolViews["translate"]?.pathComponents.suffix(2), ["translate", "view"])
 
         for page in ["toolery-view://tool.translate/index.html", "toolery-view://tool.mine/index.html", "toolery-view://core.diff-review/index.html"] {

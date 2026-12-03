@@ -3,7 +3,7 @@ import XCTest
 
 @testable import TooleryCore
 
-/// The three bundled tools through the real core.js in JavaScriptCore, the
+/// The bundled tools through the real core.js in JavaScriptCore, the
 /// real transport (URLSession with a stub protocol), and the native services.
 final class CoreHostTests: XCTestCase {
     var t: TestHost!
@@ -16,8 +16,8 @@ final class CoreHostTests: XCTestCase {
     func testBootLoadsTheBundledCoreAndTools() throws {
         t = try makeTestHost()
         XCTAssertEqual(t.tools.problems, [])
-        XCTAssertEqual(t.tools.tools.map(\.id), ["formula-latex", "grammar-review", "translate"])
-        XCTAssertEqual(t.tools.tools.map(\.folder), ["bundled/formula-latex", "bundled/grammar-review", "bundled/translate"])
+        XCTAssertEqual(t.tools.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"])
+        XCTAssertEqual(t.tools.tools.map(\.folder), ["bundled/explain", "bundled/formula-latex", "bundled/grammar-review", "bundled/table-extract", "bundled/translate"])
         let translate = try XCTUnwrap(t.tools.tools.first { $0.id == "translate" })
         XCTAssertEqual(translate.displayName, "Translate")
         XCTAssertEqual(translate.view.use, "./view/index.html")
@@ -283,7 +283,7 @@ final class CoreHostTests: XCTestCase {
 
         StubURLProtocol.reset { _ in sseReply(["ok"]) }
         t = try makeTestHost(userTools: user)
-        XCTAssertEqual(t.tools.tools.map(\.id), ["formula-latex", "grammar-review", "translate", "echo", "leak"])
+        XCTAssertEqual(t.tools.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate", "echo", "leak"])
         XCTAssertEqual(t.tools.tools.first { $0.id == "translate" }?.folder, "bundled/translate")
         XCTAssertEqual(t.tools.problems.map(\.file), ["user/broken/tool.json", "user/my-translate/tool.json"])
         XCTAssertEqual(t.tools.problems.last?.toolId, "translate")

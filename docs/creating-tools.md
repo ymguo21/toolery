@@ -147,7 +147,7 @@ When the answer is complete, the panel shows an input field below it (in the dev
 - a question ("why?", "give an example") gets an answer; the result stays as it is, and `core/markdown` shows the conversation below it;
 - a request for a change ("shorter", "more formal") gets a new version of the result: the step's new output replaces the old one and every later step runs again, so the view shows it as it showed the first. An **Undo** control next to the input field goes back, up to 5 versions.
 
-The three bundled tools work this way: Translate, English grammar, and Formula to LaTeX, which does it in a step of its own ([A step that takes follow-ups](#a-step-that-takes-follow-ups)).
+Every bundled tool works this way; Formula to LaTeX does it in a step of its own ([A step that takes follow-ups](#a-step-that-takes-follow-ups)).
 
 `"placeholder"` sets the hint in the input field, for example `"placeholder": { "en": "Ask about the summary, or ask for a change", "zh-Hans": "就摘要提问，或提出修改" }`. The conversation is kept while the panel is open; changing the text or a parameter starts over. The [tool reference](tool-reference.md#follow-up) describes it in full, including what a step of your own sees as `context.followUp`.
 

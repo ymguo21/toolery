@@ -28,8 +28,15 @@ export const FAKE_LATEX_REPLY = "Here is the LaTeX:\n\n```latex\n$$\\int_0^1 x^2
 /** What the clean-up step should make of {@link FAKE_LATEX_REPLY}. */
 export const FAKE_LATEX = "\\int_0^1 x^2 \\, dx = \\frac{1}{3}";
 
+/** The reply of the table tool: a small GFM table with aligned columns and a line break in a cell. */
+export const FAKE_TABLE_REPLY = "| Item | Qty | Price |\n| :--- | ---: | ---: |\n| Apples | 3 | 1,20 € |\n| Pears<br>(Conference) | 12 | 0,95 € |";
+
 /** The answer to an `explain` event. The first line is the badge the review view understands. */
 export const FAKE_EXPLANATION = "[required]\nThis is a fixed explanation from the development host. A real model would explain why the edit is needed.";
+
+/** The answer of the explain tool, whatever the input: short Markdown with a list, code and math, as the prompt asks for. */
+export const FAKE_EXPLAIN_ANSWER =
+  "This is a fixed explanation from the development host's fake AI.\n\n- A real model would say what the text is and what it means, starting with the answer.\n- It keeps names and `code` as they are, and writes math as $e^{i\\pi} + 1 = 0$.";
 
 /** Any other request. */
 export const FAKE_GENERIC = "This is a fixed answer from the development host's fake AI.";
@@ -132,6 +139,10 @@ export function fakeAnswer(toolId: string, request: AiRequest): string {
     }
     case "formula-latex":
       return FAKE_LATEX_REPLY;
+    case "explain":
+      return FAKE_EXPLAIN_ANSWER;
+    case "table-extract":
+      return FAKE_TABLE_REPLY;
     default:
       return FAKE_GENERIC;
   }

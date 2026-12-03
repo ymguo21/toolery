@@ -462,7 +462,7 @@
     (ctx) => {
       const { rec, api } = ctx.host;
       equal(ctx.load.problems, [], "the built tools load without problems");
-      equal(ctx.load.tools.map((m) => m.id), ["formula-latex", "grammar-review", "translate"], "three tools, in the order given");
+      equal(ctx.load.tools.map((m) => m.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"], "the bundled tools, in the order given");
       check(ctx.start.ok === true && typeof ctx.start.runId === "string", "start returns a run id", JSON.stringify(ctx.start));
       const first = ctx.firstEnded;
       check(first && first.status === "done", "first run done", JSON.stringify(first && (first.error || first.status)));
@@ -713,7 +713,7 @@
       const { rec } = ctx.host;
       const problems = ctx.load.problems.map((p) => `${p.file}:${p.code}`).sort();
       equal(problems, ["broken/tool.json:invalid_manifest", "fake/tool.json:invalid_manifest", "invalid/tool.json:invalid_manifest"], "broken, invalid and clashing tools are reported");
-      equal(ctx.load.tools.map((t) => t.id), ["formula-latex", "grammar-review", "translate", "echo", "typed"], "the other tools loaded, in the order given");
+      equal(ctx.load.tools.map((t) => t.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate", "echo", "typed"], "the other tools loaded, in the order given");
       const p2 = (rec.ended.p2 || [])[0];
       equal(p2 && [p2.status, p2.steps.echo.output.text], ["done", "HÉLLO WÖRLD"], "a user tool step ran");
       const p3 = (rec.ended.p3 || [])[0];

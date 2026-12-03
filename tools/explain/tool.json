@@ -1,0 +1,124 @@
+{
+  "api": 0,
+  "id": "explain",
+  "name": {
+    "en": "Explain",
+    "zh-Hans": "解释"
+  },
+  "version": "0.1.0",
+  "description": {
+    "en": "Explains what selected text or a screenshot means: a term, a sentence in another language, code, an error, a command, a formula or a chart.",
+    "zh-Hans": "解释选中的文字或截图是什么意思：术语、外语句子、代码、报错、命令、公式或图表。"
+  },
+  "icon": {
+    "symbol": "lightbulb",
+    "color": "orange"
+  },
+  "input": [
+    "text"
+  ],
+  "params": {
+    "level": {
+      "type": "enum",
+      "label": {
+        "en": "Level",
+        "zh-Hans": "讲解方式"
+      },
+      "default": "plain",
+      "options": [
+        {
+          "value": "plain",
+          "label": {
+            "en": "Plain",
+            "zh-Hans": "通俗"
+          }
+        },
+        {
+          "value": "expert",
+          "label": {
+            "en": "Expert",
+            "zh-Hans": "专业"
+          }
+        }
+      ]
+    },
+    "language": {
+      "type": "enum",
+      "label": {
+        "en": "Language of explanations",
+        "zh-Hans": "解释使用的语言"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Same as the system",
+            "zh-Hans": "跟随系统"
+          }
+        },
+        {
+          "value": "zh-Hans",
+          "label": "简体中文"
+        },
+        {
+          "value": "en",
+          "label": "English"
+        }
+      ]
+    },
+    "sendImage": {
+      "type": "boolean",
+      "label": {
+        "en": "Send screenshots as images too (turn off for models that can't read images)",
+        "zh-Hans": "截图时同时发送图片（模型不能读图时请关闭）"
+      },
+      "default": true
+    }
+  },
+  "steps": [
+    {
+      "id": "prompt",
+      "use": "./steps/build-prompt.js",
+      "with": {
+        "text": "$input.text",
+        "level": "$params.level",
+        "language": "$params.language",
+        "sendImage": "$params.sendImage"
+      }
+    },
+    {
+      "id": "explain",
+      "use": "core/llm",
+      "with": {
+        "systemFile": "prompts/system.md",
+        "promptFile": "prompts/user.md",
+        "vars": "$steps.prompt.vars",
+        "image": "$steps.prompt.image",
+        "temperature": 0.3
+      }
+    }
+  ],
+  "view": {
+    "use": "core/markdown",
+    "with": {
+      "text": "$steps.explain.text",
+      "reasoning": "$steps.explain.reasoning",
+      "params": [
+        "level"
+      ]
+    }
+  },
+  "actions": [
+    "copy",
+    "open-url",
+    "close"
+  ],
+  "followUp": {
+    "step": "explain",
+    "placeholder": {
+      "en": "Ask more, e.g. “give an example”",
+      "zh-Hans": "继续追问，例如“举个例子”"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@toolery/tool-explain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A Toolery tool: explain what selected text or a screenshot means, in the user's language",
+  "license": "Apache-2.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toolery/protocol": "*"
+  },
+  "devDependencies": {
+    "@toolery/cli": "*"
+  }
+}

@@ -1,5 +1,17 @@
 # Changes
 
+## Unreleased
+
+### Two new bundled tools
+
+- **Explain** says what selected text or a screenshot means: a term, a sentence in another language, code, an error message, a shell command, a formula, a chart. The answer comes in your language, at a plain or an expert level (a control in the panel's toolbar), and follow-ups go deeper. On a screenshot the image goes to the model with the recognised text; turn that off on the Tools page for a model that cannot read images.
+- **Extract table** turns a screenshot of a table, or text copied from one, into a clean table. ⌘C copies it as tab-separated values, which paste into separate cells in Numbers, Excel and Google Sheets; **Copy as** gives Markdown, CSV or LaTeX. Rows appear while the answer streams, text the model cannot read is marked `[?]`, and follow-ups such as "add a total row" change the table, with the changed cells marked.
+- Both are switched on after an update too: the app adds bundled tools it has not seen to the tool list, enabled.
+
+### For tool authors
+
+- `explain` and `table-extract` are now ids of bundled tools. An installed tool with one of these ids no longer loads: give it another id, or remove the bundled tool on the Tools page to free the id.
+
 ## 0.2.1
 
 - Fixes the 0.2.0 download, which quit at launch without showing a window on any Mac but the one that built it: the app looked for its resources at the build machine's paths instead of inside the app. `scripts/build-app.sh` now builds with SwiftPM's Swift Build system and refuses to produce an app with that problem.

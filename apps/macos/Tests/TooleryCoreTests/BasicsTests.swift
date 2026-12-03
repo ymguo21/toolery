@@ -271,10 +271,13 @@ final class DiscoveryTests: XCTestCase {
     func testTheBundledToolsAreInstallableFolders() throws {
         let folders = ToolFolders()
         let found = ToolDiscovery(bundledDirectory: CoreHost.Bundled.toolsDirectory).discover(into: folders)
-        XCTAssertEqual(found.request.tools.map(\.folder), ["bundled/formula-latex", "bundled/grammar-review", "bundled/translate"])
+        XCTAssertEqual(found.request.tools.map(\.folder), ["bundled/explain", "bundled/formula-latex", "bundled/grammar-review", "bundled/table-extract", "bundled/translate"])
         XCTAssertFalse(try folders.readText("bundled/translate", "prompts/translate.user.md").isEmpty)
         XCTAssertFalse(try folders.readText("bundled/translate", "steps/build-prompt.js").isEmpty)
         XCTAssertFalse(try folders.readText("bundled/translate", "view/index.html").isEmpty)
+        XCTAssertFalse(try folders.readText("bundled/explain", "steps/build-prompt.js").isEmpty)
+        XCTAssertFalse(try folders.readText("bundled/table-extract", "steps/parse.js").isEmpty)
+        XCTAssertFalse(try folders.readText("bundled/table-extract", "view/index.html").isEmpty)
     }
 
     func testMissingFoldersAreEmpty() {
@@ -310,12 +313,12 @@ final class ToolLibraryTests: XCTestCase {
         XCTAssertEqual(seen.id, "echo")
         XCTAssertEqual(seen.version, "1.0.0")
         XCTAssertEqual(seen.actions, ["copy", "close"])
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review", "translate"], "inspecting keeps nothing")
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"], "inspecting keeps nothing")
         XCTAssertNil(host.folders.directory(for: "candidate"))
 
         let installed = try library.install(source)
         XCTAssertEqual(installed.folder, "user/echo")
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review", "translate", "echo"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate", "echo"])
         XCTAssertTrue(library.isInstalled(installed))
         XCTAssertEqual(library.directory(of: installed)?.standardizedFileURL, base.appendingPathComponent("Tools/echo").standardizedFileURL)
         XCTAssertEqual(try String(contentsOf: base.appendingPathComponent("Tools/echo/prompts/system.md"), encoding: .utf8), "Hi")
@@ -324,7 +327,7 @@ final class ToolLibraryTests: XCTestCase {
 
         try library.remove(installed)
         XCTAssertFalse(FileManager.default.fileExists(atPath: base.appendingPathComponent("Tools/echo").path))
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review", "translate"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"])
         XCTAssertEqual(changes, 2)
     }
 
@@ -343,7 +346,7 @@ final class ToolLibraryTests: XCTestCase {
         XCTAssertThrowsError(try library.install(base)) { XCTAssertTrue("\($0)".contains("has no tool.json"), "\($0)") }
         XCTAssertFalse(FileManager.default.fileExists(atPath: base.appendingPathComponent("Tools").path), "nothing was copied")
         XCTAssertEqual(changes, 0)
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review", "translate"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"])
 
         // Installed once, the same tool is a duplicate of itself.
         let echo = base.appendingPathComponent("echo")
@@ -373,8 +376,10 @@ final class ToolLibraryTests: XCTestCase {
     func testTheBundledToolsDeclareTheirIcons() throws {
         let icons = library.tools.map { [$0.id, $0.icon?.symbol ?? "", $0.icon?.color ?? ""] }
         XCTAssertEqual(icons, [
+            ["explain", "lightbulb", "orange"],
             ["formula-latex", "function", "purple"],
             ["grammar-review", "text.badge.checkmark", "green"],
+            ["table-extract", "tablecells", "teal"],
             ["translate", "character.bubble", "blue"],
         ])
     }
@@ -386,14 +391,14 @@ final class ToolLibraryTests: XCTestCase {
         XCTAssertFalse(library.hasRemovedBundledTools)
 
         try library.remove(translate)
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: bundledDir.path), "the app bundle is untouched")
         XCTAssertTrue(library.hasRemovedBundledTools)
         XCTAssertEqual(changes, 1)
 
         // Persists across a fresh ToolLibrary on the same user directory.
         let fresh = ToolLibrary(host: host, discovery: library.discovery)
-        XCTAssertEqual(fresh.tools.map(\.id), ["formula-latex", "grammar-review"])
+        XCTAssertEqual(fresh.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract"])
         XCTAssertTrue(fresh.hasRemovedBundledTools)
 
         // Freeing the bundled id lets the user install their own tool with that id.
@@ -401,16 +406,16 @@ final class ToolLibraryTests: XCTestCase {
         try write(manifest("translate"), to: customSource.appendingPathComponent("tool.json"))
         let custom = try library.install(customSource)
         XCTAssertTrue(library.isInstalled(custom))
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review", "translate"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"])
         XCTAssertFalse(library.hasRemovedBundledTools, "cannot restore while an installed tool uses that id")
 
         // Removing the custom tool leaves the bundled one removed until explicitly restored.
         try library.remove(custom)
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract"])
         XCTAssertTrue(library.hasRemovedBundledTools)
 
         try library.restoreBundled()
-        XCTAssertEqual(library.tools.map(\.id), ["formula-latex", "grammar-review", "translate"])
+        XCTAssertEqual(library.tools.map(\.id), ["explain", "formula-latex", "grammar-review", "table-extract", "translate"])
         XCTAssertFalse(library.hasRemovedBundledTools)
         XCTAssertFalse(library.isInstalled(try XCTUnwrap(library.tools.first { $0.id == "translate" })))
     }

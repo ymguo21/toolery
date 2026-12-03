@@ -23,7 +23,7 @@ packages/       the core
   view-kit/     @toolery/view-kit     UI library for views, and the core views
   core/         @toolery/core         the above as core.js for JavaScriptCore; the native boundary
   cli/          @toolery/cli          toolery new | check | build; the build functions
-tools/          the bundled tools: translate, grammar-review, formula-latex
+tools/          the bundled tools: translate, grammar-review, formula-latex, explain, table-extract
 apps/
   macos/        the app (Swift)
   dev-host/     Node and browser host for developing tools and the core without the app
@@ -36,8 +36,8 @@ protocol ◀── runtime, gateway, steps-text, steps-diff, view-bridge, cli, c
 runtime ◀── cli, core, dev-host
 gateway, steps-text ◀── core, dev-host
 steps-diff ◀── core, view-kit, dev-host, tools/grammar-review
-view-bridge ◀── view-kit, dev-host, tools/translate, tools/formula-latex
-view-kit ◀── tools/translate, tools/formula-latex
+view-bridge ◀── view-kit, dev-host, tools/translate, tools/formula-latex, tools/table-extract
+view-kit ◀── tools/translate, tools/formula-latex, tools/table-extract
 cli ◀── dev-host; and, for builds and tests, core, view-kit and the tools
 ```
 
@@ -119,7 +119,7 @@ Not handled:
 
 ## Bundled tools have no privileges
 
-The three tools in `tools/` are ordinary tools that ship inside the app. They are loaded through exactly the path a user's tool takes: built with `toolery build` into `Resources/Tools/<id>/`, passed to `loadTools` before the user's tools, their steps read and evaluated from their folder, their views served from their folder. Nothing in `packages/` refers to a bundled tool by id, and `core.js` contains no tool code. Steps that only one tool uses but that are general text utilities (`core/detect-language`, `core/pick-target-language`) are core steps any tool can use.
+The tools in `tools/` are ordinary tools that ship inside the app. They are loaded through exactly the path a user's tool takes: built with `toolery build` into `Resources/Tools/<id>/`, passed to `loadTools` before the user's tools, their steps read and evaluated from their folder, their views served from their folder. Nothing in `packages/` refers to a bundled tool by id, and `core.js` contains no tool code. Steps that only one tool uses but that are general text utilities (`core/detect-language`, `core/pick-target-language`) are core steps any tool can use.
 
 The only thing being bundled gives a tool is its id: bundled tools are loaded first, so a user's tool cannot take over one of their ids. Their badges in the app come from the `icon` in their manifests, like any tool's.
 

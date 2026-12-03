@@ -69,9 +69,9 @@ describe("dev server", () => {
       tools: { id: string; viewUrl: string; view: string }[];
       problems: unknown[];
     };
-    expect(tools.map((m) => m.id)).toEqual(["formula-latex", "grammar-review", "translate"]);
+    expect(tools.map((m) => m.id)).toEqual(["explain", "formula-latex", "grammar-review", "table-extract", "translate"]);
     expect(problems).toEqual([]);
-    expect(tools.map((m) => m.view)).toEqual(["./view/index.html", "core/diff-review", "./view/index.html"]);
+    expect(tools.map((m) => m.view)).toEqual(["core/markdown", "./view/index.html", "core/diff-review", "./view/index.html", "./view/index.html"]);
   });
 
   it("serves every view the tools use: core views and the tools' own, from their built folders", async () => {

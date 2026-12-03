@@ -22,13 +22,15 @@ describe("building and loading tools", () => {
   let t: TestHost;
   afterEach(() => t.cleanup());
 
-  it("builds the three bundled tools and loads the built folders", async () => {
+  it("builds the bundled tools and loads the built folders", async () => {
     t = makeHost();
     const found = await t.host.discover();
     expect(found.problems).toEqual([]);
     expect(found.tools.map((m) => [m.id, m.source])).toEqual([
+      ["explain", "bundled"],
       ["formula-latex", "bundled"],
       ["grammar-review", "bundled"],
+      ["table-extract", "bundled"],
       ["translate", "bundled"],
     ]);
     const translate = found.tools.find((m) => m.id === "translate")!;
@@ -99,7 +101,7 @@ describe("building and loading tools", () => {
     t.write("tools/shout/tool.json", USER_TOOL);
     t.write("tools/shout/steps/upper.ts", `import fs from "node:fs"; export default { name: "x", run: () => ({ text: String(fs) }) };`);
     const found = await t.host.discover();
-    expect(found.tools.map((m) => m.id)).toEqual(["formula-latex", "grammar-review", "translate"]);
+    expect(found.tools.map((m) => m.id)).toEqual(["explain", "formula-latex", "grammar-review", "table-extract", "translate"]);
     expect(found.problems).toEqual([expect.objectContaining({ file: expect.stringContaining("shout/tool.json"), code: "build_failed", toolId: "shout" })]);
     expect(found.problems[0]!.message).toContain("node:fs");
     await expect(t.host.findTool("shout")).rejects.toThrow(/node:fs/);
@@ -124,7 +126,7 @@ describe("building and loading tools", () => {
     t.write("tools/translate-copy/tool.json", { ...USER_TOOL, id: "translate" });
     t.write("tools/translate-copy/steps/upper.js", "exports.default = { run: () => ({}) };");
     const found = await t.host.discover();
-    expect(found.tools.map((m) => m.id)).toEqual(["formula-latex", "grammar-review", "translate"]);
+    expect(found.tools.map((m) => m.id)).toEqual(["explain", "formula-latex", "grammar-review", "table-extract", "translate"]);
     expect(found.tools.find((m) => m.id === "translate")!.source).toBe("bundled");
     expect(found.problems).toHaveLength(3);
     await expect(t.host.findTool("broken")).rejects.toThrow(/invalid|view/i);
