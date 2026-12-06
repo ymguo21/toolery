@@ -132,11 +132,11 @@ describe("OpenAI-compatible request", () => {
     expect(h.images.requests[0]?.options).toEqual({ maxEdge: 1000 });
   });
 
-  it("recognises reasoning model names", () => {
+  it("recognises OpenAI reasoning model names", () => {
     for (const name of ["o1", "o3-mini", "o4-mini-2025-04-16", "gpt-5", "gpt-5-mini", "gpt-5.1", "gpt-6-luna", "openai/o3", "GPT-5"]) {
       expect(isOpenAiReasoningModel(name)).toBe(true);
     }
-    for (const name of ["gpt-4o", "gpt-4.1-mini", "gpt-3.5-turbo", "deepseek-chat", "qwen3", "omni-x", "o", "llama3"]) {
+    for (const name of ["gpt-4o", "gpt-4.1-mini", "gpt-3.5-turbo", "deepseek-chat", "deepseek-reasoner", "qwen3", "omni-x", "o"]) {
       expect(isOpenAiReasoningModel(name)).toBe(false);
     }
   });

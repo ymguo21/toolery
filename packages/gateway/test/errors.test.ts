@@ -38,7 +38,7 @@ describe("classifyCode: HTTP errors", () => {
     ["compatible server, unknown model on a 400", 400, JSON.stringify({ error: { message: "Model Not Exist" } }), "model_not_found"],
     ["wrong path", 404, "404 page not found", "not_configured"],
     ["wrong path, HTML", 404, "<html><body>Not Found</body></html>", "not_configured"],
-    ["Azure content filter", 400, openai("The response was filtered due to the prompt triggering content management policy", "invalid_request_error", "content_filter"), "content_filter"],
+    ["content filter on a 400", 400, openai("The response was filtered due to the prompt triggering content management policy", "invalid_request_error", "content_filter"), "content_filter"],
     ["plain bad request", 400, openai("Unsupported parameter: 'temperature'"), "bad_request"],
     ["Anthropic prefill", 400, anthropic("invalid_request_error", "This model does not support assistant message prefill."), "bad_request"],
     ["too large", 413, anthropic("request_too_large", "Request exceeds the maximum size"), "bad_request"],
@@ -82,7 +82,7 @@ describe("readErrorBody", () => {
     expect(readErrorBody(JSON.stringify({ error: "plain string" }))).toEqual({ message: "plain string" });
     expect(readErrorBody(JSON.stringify({ detail: "fastapi" }))).toEqual({ message: "fastapi" });
     expect(readErrorBody(JSON.stringify({ message: "bare" }))).toEqual({ message: "bare" });
-    expect(readErrorBody(JSON.stringify({ x_groq: { error: { message: "groq" } } }))).toEqual({ message: "groq" });
+    expect(readErrorBody(JSON.stringify({ x_groq: { error: { message: "upstream error" } } }))).toEqual({ message: "upstream error" });
     expect(readErrorBody("Bad Gateway")).toEqual({ message: "Bad Gateway" });
     expect(readErrorBody("<!DOCTYPE html><html>…</html>")).toEqual({});
     expect(readErrorBody("")).toEqual({});

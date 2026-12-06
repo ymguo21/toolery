@@ -21,13 +21,13 @@ describe("resolveEndpoint: openai-compatible", () => {
     ["127.0.0.1:1234/v1", "http://127.0.0.1:1234/v1/chat/completions"],
     ["http://localhost:11434/v1/", "http://localhost:11434/v1/chat/completions"],
     // A version segment anywhere in the path counts.
-    ["https://open.bigmodel.cn/api/paas/v4", "https://open.bigmodel.cn/api/paas/v4/chat/completions"],
-    ["https://dashscope.aliyuncs.com/compatible-mode/v1", "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"],
-    ["https://generativelanguage.googleapis.com/v1beta/openai", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"],
-    ["https://gateway.ai.cloudflare.com/v1/acct/gw/openai", "https://gateway.ai.cloudflare.com/v1/acct/gw/openai/chat/completions"],
+    ["https://example.test/api/paas/v4", "https://example.test/api/paas/v4/chat/completions"],
+    ["https://example.test/compatible-mode/v1", "https://example.test/compatible-mode/v1/chat/completions"],
+    ["https://example.test/v1beta/openai", "https://example.test/v1beta/openai/chat/completions"],
+    ["https://example.test/v1/acct/gw/openai", "https://example.test/v1/acct/gw/openai/chat/completions"],
     // A path without a version gets /v1.
-    ["https://openrouter.ai/api", "https://openrouter.ai/api/v1/chat/completions"],
-    ["https://api.groq.com/openai/", "https://api.groq.com/openai/v1/chat/completions"],
+    ["https://example.test/api", "https://example.test/api/v1/chat/completions"],
+    ["https://example.test/openai/", "https://example.test/openai/v1/chat/completions"],
     // Query strings survive.
     ["https://proxy.example/v1?api-version=2024-10-21", "https://proxy.example/v1/chat/completions?api-version=2024-10-21"],
     // A trailing "#" means "use as typed".

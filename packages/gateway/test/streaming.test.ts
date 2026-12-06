@@ -15,7 +15,7 @@ function cuttings(body: string): [string, string[]][] {
 // ───────────────────────────── OpenAI-compatible ─────────────────────────────
 
 const OPENAI_BODY = [
-  ": OPENROUTER PROCESSING",
+  ": keep-alive",
   "",
   sse([
     { id: "1", model: "gpt-x-2025", choices: [], prompt_filter_results: [] },
@@ -49,7 +49,7 @@ describe("OpenAI-compatible stream", () => {
       { choices: [{ delta: { reasoning_content: "Step 1. " } }] },
       { choices: [{ delta: { reasoning: "Step 2. " } }] },
       { choices: [{ delta: { reasoning_details: [{ type: "reasoning.text", text: "Step 3." }] } }] },
-      // OpenRouter sends `reasoning` and `reasoning_details` together; only one is used.
+      // When both fields carry the same reasoning, emit it once.
       { choices: [{ delta: { reasoning: " Step 4.", reasoning_details: [{ type: "reasoning.text", text: " Step 4." }] } }] },
       { choices: [{ delta: { content: "Answer" }, finish_reason: "stop" }] },
       "[DONE]",

@@ -111,7 +111,7 @@ describe("errors inside the stream", () => {
     expect(error.info.code).toBe("server");
   });
 
-  it("Groq-style x_groq error", async () => {
+  it("classifies a nested rate limit error", async () => {
     const h = harness(testProvider("openai-compatible"));
     const error = await runError(h, ask("q"), { chunks: [sse([{ x_groq: { error: { message: "rate limit exceeded" } } }])] });
     expect(error.info.code).toBe("rate_limit");
