@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.2.3
 
 ### Word lookup moves from Translate to Explain
 

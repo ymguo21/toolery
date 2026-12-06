@@ -22,7 +22,7 @@
 # Optional environment variables:
 #   TOOLERY_ARCHS    Space-separated architectures (default: the build machine's).
 #                    Releases are arm64 only: Toolery runs on Apple silicon.
-#   TOOLERY_VERSION  CFBundleShortVersionString (default 0.2.2).
+#   TOOLERY_VERSION  CFBundleShortVersionString (default 0.2.3).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,7 +30,7 @@ CONFIG="${1:-debug}"
 APP="${2:-build/Toolery.app}"
 IDENTITY="${TOOLERY_CODESIGN_IDENTITY:--}"
 KEYCHAIN="${TOOLERY_CODESIGN_KEYCHAIN:-}"
-VERSION="${TOOLERY_VERSION:-0.2.2}"
+VERSION="${TOOLERY_VERSION:-0.2.3}"
 # The deployment target of Package.swift.
 MIN_MACOS="26.0"
 
