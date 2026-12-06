@@ -17,7 +17,7 @@ describe("explain manifest", () => {
   });
 
   it("names the tool in English and Simplified Chinese, with its icon", () => {
-    expect(manifest).toMatchObject({ api: 0, id: "explain", version: "0.1.0", input: ["text"] });
+    expect(manifest).toMatchObject({ api: 0, id: "explain", version: "0.2.0", input: ["text"] });
     expect(manifest.name).toEqual({ en: "Explain", "zh-Hans": "解释" });
     expect(manifest.description).toEqual(BOTH);
     expect(manifest.icon).toEqual({ symbol: "lightbulb", color: "orange" });

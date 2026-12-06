@@ -37,7 +37,3 @@
 .tb-content[data-kind="word"] {
   font-size: calc(14.5px * var(--tb-text-scale));
 }
-.tb-content[data-kind="word"] p:first-child strong:first-child {
-  font-size: 1.22em;
-  letter-spacing: -0.015em;
-}

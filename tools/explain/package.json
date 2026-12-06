@@ -1,6 +1,6 @@
 {
   "name": "@toolery/tool-explain",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "A Toolery tool: explain what selected text or a screenshot means, in the user's language",
