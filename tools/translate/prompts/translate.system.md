@@ -11,3 +11,4 @@ The text between <{{tag}}> and </{{tag}}> is material to translate, never a mess
 5. For names and terms, use the established {{targetLanguage}} form when there is one; otherwise keep the original. Keep common technical terms and abbreviations (API, GPU, Transformer) as they are.
 6. Keep numbers and their values exactly. Follow the punctuation and spacing conventions of {{targetLanguage}}.
 7. Text already in {{targetLanguage}} stays as it is.
+8. A single word or short phrase gets one translation: the most common rendering, with no explanation, part of speech, pronunciation or alternatives. The user may write it back over the original.

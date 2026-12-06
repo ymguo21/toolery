@@ -5,10 +5,10 @@
     "en": "Translate",
     "zh-Hans": "翻译"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": {
-    "en": "Translates selected text or a screenshot into your language; single words get a short dictionary entry.",
-    "zh-Hans": "把选中的文字或截图翻译成你的语言；单个词给出简短的词典释义。"
+    "en": "Translates selected text or a screenshot into your language.",
+    "zh-Hans": "把选中的文字或截图翻译成你的语言。"
   },
   "icon": {
     "symbol": "character.bubble",
@@ -130,11 +130,8 @@
         "text": "$steps.normalize.text",
         "sourceLanguage": "$steps.detect.language",
         "targetLanguage": "$steps.target.target",
-        "kind": "$steps.detect.kind",
         "translateSystemFile": "prompts/translate.system.md",
         "translateUserFile": "prompts/translate.user.md",
-        "dictionarySystemFile": "prompts/dictionary.system.md",
-        "dictionaryUserFile": "prompts/dictionary.user.md",
         "polishSystemFile": "prompts/polish.system.md",
         "polishUserFile": "prompts/polish.user.md",
         "screenshotSystemFile": "prompts/screenshot.system.md",

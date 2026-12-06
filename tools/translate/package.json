@@ -1,9 +1,9 @@
 {
   "name": "@toolery/tool-translate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "A Toolery tool: translate selected text or a screenshot, with a dictionary entry for single words",
+  "description": "A Toolery tool: translate selected text or a screenshot",
   "license": "Apache-2.0",
   "scripts": {
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",

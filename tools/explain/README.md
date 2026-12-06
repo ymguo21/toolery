@@ -1,6 +1,6 @@
 # explain
 
-Explains what selected text or a screenshot means: a term or abbreviation, a sentence in another language, a passage of legal or academic text, code, an error message or log, a shell command, a formula, or, in a screenshot, a chart, a diagram or a dialog. The answer comes in your language and is short; you go deeper by typing below it ("give an example", "simpler"), and switch between a plain and an expert explanation in the toolbar.
+Explains what selected text or a screenshot means: a term or abbreviation, a word in another language (as a short dictionary entry: pronunciation, senses, examples), a sentence in another language, a passage of legal or academic text, code, an error message or log, a shell command, a formula, or, in a screenshot, a chart, a diagram or a dialog. The answer comes in your language and is short; you go deeper by typing below it ("give an example", "simpler"), and switch between a plain and an expert explanation in the toolbar.
 
 As an example it shows: a TypeScript step that prepares the variables and the image for `core/llm` while the prompts stay in files, a prompt sentence built from `context.input` (where the text came from), an `auto` parameter resolved in code, a parameter offered in the toolbar of `core/markdown`, and a text tool that sends the screenshot too, with a switch for models that cannot read images.
 
@@ -25,7 +25,7 @@ The step's variables:
 | `level` | `plain` or `expert`. The system prompt describes both. |
 | `language` | The language to write in, as an English name and tag (`Simplified Chinese (zh-Hans)`), with `auto` resolved to the user's first language. |
 
-The system prompt makes the model work out what the text is (a term, another language, code, an error or log, a shell command, a formula, a chart or interface, anything else) and explain that; use where the text came from as a hint, never as something to mention; start with the answer, keep it short, use Markdown where it helps, and say when something is ambiguous instead of guessing. For a shell command it says plainly when the command deletes data, runs with `sudo`, downloads and runs a script, or turns off a protection.
+The system prompt makes the model work out what the text is (a word in another language, a term, a sentence in another language, code, an error or log, a shell command, a formula, a chart or interface, anything else) and explain that, a word in another language as a dictionary entry with a fixed layout (heading with the dictionary form and its pronunciation, at most four senses, one or two examples with translations); use where the text came from as a hint, never as something to mention; start with the answer, keep it short, use Markdown where it helps, and say when something is ambiguous instead of guessing. For a shell command it says plainly when the command deletes data, runs with `sudo`, downloads and runs a script, or turns off a protection.
 
 ## Parameters
 

@@ -1,15 +1,15 @@
 # translate
 
-Translates selected text or a screenshot into your language. A single word or short phrase gets a short dictionary entry instead of a plain translation. You can edit the source and translate again, swap source and translation, ask about the translation or for a change to it by typing below it ("what does this term mean?", "more formal", "keep the term in English") and undo a change, and write the translation back over the selection.
+Translates selected text or a screenshot into your language. A single word or short phrase gets one translation, the most common one, so it can be written back over the selection; for a dictionary entry (pronunciation, senses, examples) use the Explain tool. You can edit the source and translate again, swap source and translation, ask about the translation or for a change to it by typing below it ("what does this term mean?", "more formal", "keep the term in English") and undo a change, and write the translation back over the selection.
 
 As an example it shows: core text steps chained by references, a TypeScript step that makes the decision a manifest cannot (which prompt to use), a text tool that still sends the screenshot to the AI, and a view of its own with a parameter in the toolbar.
 
 ## Pipeline
 
 1. `normalize`, `core/normalize-text`: joins line breaks that come from layout (parameter `removeLineBreaks`), strips comment markers, and splits a lone code identifier (`maxRetryCount` → `max retry count`). For a screenshot it merges the OCR lines by their position; the step reads them from the pipeline input itself.
-2. `detect`, `core/detect-language`: the source language and the kind of text (`word`, `phrase`, `sentence`).
+2. `detect`, `core/detect-language`: the source language and the kind of text (`word`, `phrase`, `sentence`). The kind does not change the prompt; the view uses it to set a single word in a larger size.
 3. `target`, `core/pick-target-language`: the `target` parameter, or with `auto` the first language (parameter `primaryLanguage`, `auto` meaning the system's) or, for text already in it, the second (`secondaryLanguage`).
-4. `prompt`, `./steps/build-prompt.js` (built from `steps/build-prompt.ts`): picks the prompt pair for the mode (below), fills `vars`, chooses a temperature, and picks the image to send (the screenshot, or `null`).
+4. `prompt`, `./steps/build-prompt.js` (built from `steps/build-prompt.ts`): picks the prompt pair for the mode (below) from the language pair and whether there is a screenshot, fills `vars`, chooses a temperature, and picks the image to send (the screenshot, or `null`).
 5. `translate`, `core/llm`: sends the prompt pair from step 4 with its `vars`, `image` and `temperature` to the AI provider chosen for the tool.
 
 The view (`./view/index.html`, source in `view/`) gets `source`, `translation`, `reasoning`, `sourceLanguage`, `targetLanguage` and `kind`: an editable source card above a Markdown translation card, with the `target` parameter as a toolbar control. Enter in the source translates the edited text again (⇧↩ inserts a line break). Commands: Swap, Replace (primary, only for selected text), Copy, Cancel, Close. Actions: `copy`, `replace-selection`, `close`.
@@ -20,7 +20,6 @@ The view (`./view/index.html`, source in `view/`) gets `source`, `translation`, 
 
 | Mode | When | Files |
 |---|---|---|
-| `dictionary` | `kind` is `word` or `phrase` and the source language is known | `prompts/dictionary.*.md` |
 | `polish` | the target has the same language and script as the source (only with an explicit target) | `prompts/polish.*.md` |
 | `screenshot` | text recognised from a screenshot that is to be translated, or a screenshot in which no text was recognised | `prompts/screenshot.*.md` |
 | `translate` | everything else, including `zh-Hans` → `zh-Hant` | `prompts/translate.*.md` |

@@ -5,10 +5,10 @@
     "en": "Explain",
     "zh-Hans": "解释"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": {
-    "en": "Explains what selected text or a screenshot means: a term, a sentence in another language, code, an error, a command, a formula or a chart.",
-    "zh-Hans": "解释选中的文字或截图是什么意思：术语、外语句子、代码、报错、命令、公式或图表。"
+    "en": "Explains what selected text or a screenshot means: a term, a word or sentence in another language, code, an error, a command, a formula or a chart; a word in another language gets a short dictionary entry.",
+    "zh-Hans": "解释选中的文字或截图是什么意思：术语、外语单词或句子、代码、报错、命令、公式或图表；外语单词给出简短的词典释义。"
   },
   "icon": {
     "symbol": "lightbulb",

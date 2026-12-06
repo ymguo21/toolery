@@ -1,5 +1,16 @@
 # Changes
 
+## Unreleased
+
+### Word lookup moves from Translate to Explain
+
+- **Translate** no longer turns a single word or short phrase into a dictionary entry. It gives one translation, the most common one, so **Replace** writes a usable word back over the selection; ask below it for alternatives or usage. Short titles, button labels and terms that used to come back as dictionary entries now come back translated.
+- **Explain** gives a short dictionary entry for a word or short phrase in another language: the dictionary form with its pronunciation, up to four senses with their part of speech, and one or two examples with translations. A term in your own language is explained as before.
+
+### For tool authors
+
+- `tools/translate`: the `dictionary` prompt mode and `prompts/dictionary.*.md` are gone, `chooseMode` takes no `kind`, and the `prompt` step no longer takes `kind` or the `dictionary*File` paths.
+
 ## 0.2.2
 
 ### Two new bundled tools

@@ -41,16 +41,16 @@ describe("translate tool", () => {
     expect(view.lastSnapshot()!.tool.actions).toEqual(["copy", "replace-selection", "close"]);
   });
 
-  it("uses the dictionary prompt for a single word and the translation prompt for a sentence", async () => {
+  it("uses the translation prompt for a single word as for a sentence", async () => {
     t = makeHost();
-    await runTool(t.host, "translate", textInput("serendipity"));
+    const { final } = await runTool(t.host, "translate", textInput("serendipity"));
     await runTool(t.host, "translate", textInput("I would like to book a table for two, please."));
+    expect(final.steps.detect!.output).toMatchObject({ kind: "word" });
+    expect(final.steps.prompt!.output).toMatchObject({ mode: "translate" });
     const [word, sentence] = t.host.aiRecords();
-    expect(word!.request.system).toContain(opening("dictionary.system.md"));
-    expect(word!.request.system).not.toContain(opening("translate.system.md"));
-    expect(word!.request.temperature).toBe(0.3);
-    expect(sentence!.request.system).toContain(opening("translate.system.md"));
-    expect(sentence!.request.temperature).toBe(0.2);
+    expect(word!.request.system).toContain(opening("translate.system.md"));
+    expect(word!.request.temperature).toBe(0.2);
+    expect(sentence!.request.system).toBe(word!.request.system);
     // The user text travels in the user message, filled into the template.
     expect(JSON.stringify(word!.request.messages)).toContain("serendipity");
   });

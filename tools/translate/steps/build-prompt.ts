@@ -1,10 +1,13 @@
 /**
  * Chooses what to ask the model, since the pipeline itself cannot branch:
  *
- *   word or phrase (known source language) → a dictionary entry
  *   same language and script as the target → a light edit ("polish")
  *   a screenshot                           → the image itself, translated by the model ("screenshot")
  *   anything else                          → a translation
+ *
+ * A single word gets a plain translation like any other text, so Replace
+ * always has something to write back; a dictionary entry for a word in
+ * another language is the Explain tool's job.
  *
  * A screenshot's recognised text only decides the language and the mode: OCR
  * loses formulas, sub- and superscripts and layout, so the model reads the
@@ -20,22 +23,21 @@
 
 import { defineStep, TooleryError, type JsonObject } from "@toolery/protocol";
 
-export type PromptMode = "translate" | "dictionary" | "polish" | "screenshot";
+export type PromptMode = "translate" | "polish" | "screenshot";
 
 /**
  * Default prompt files per mode, relative to the tool folder. The manifest
  * passes each path in `with` (`translateSystemFile`, `translateUserFile`,
- * `dictionarySystemFile`, …).
+ * `polishSystemFile`, …).
  */
 export const PROMPT_FILES: { readonly [mode in PromptMode]: { system: string; user: string } } = {
   translate: { system: "prompts/translate.system.md", user: "prompts/translate.user.md" },
-  dictionary: { system: "prompts/dictionary.system.md", user: "prompts/dictionary.user.md" },
   polish: { system: "prompts/polish.system.md", user: "prompts/polish.user.md" },
   screenshot: { system: "prompts/screenshot.system.md", user: "prompts/screenshot.user.md" },
 };
 
 /** Sampling temperature per mode. */
-export const TEMPERATURES: { readonly [mode in PromptMode]: number } = { translate: 0.2, dictionary: 0.3, polish: 0.3, screenshot: 0.2 };
+export const TEMPERATURES: { readonly [mode in PromptMode]: number } = { translate: 0.2, polish: 0.3, screenshot: 0.2 };
 
 /** English names the model reads; anything else falls back to Intl or the tag itself. */
 const LANGUAGE_NAMES: { readonly [tag: string]: string } = {
@@ -114,13 +116,11 @@ export function sameLanguageAndScript(source: string, target: string): boolean {
 }
 
 /**
- * Decides the prompt mode from the input kind and the language pair. With a
- * screenshot, a translation becomes "screenshot"; a word still gets a
- * dictionary entry and text already in the target language is still polished.
+ * Decides the prompt mode from the language pair. With a screenshot, a
+ * translation becomes "screenshot"; text already in the target language is
+ * still polished.
  */
-export function chooseMode(kind: string, source: string, target: string, screenshot = false): PromptMode {
-  const knownSource = source.trim() !== "" && source.trim().toLowerCase() !== "und";
-  if ((kind === "word" || kind === "phrase") && knownSource) return "dictionary";
+export function chooseMode(source: string, target: string, screenshot = false): PromptMode {
   if (sameLanguageAndScript(source, target)) return "polish";
   return screenshot ? "screenshot" : "translate";
 }
@@ -150,7 +150,7 @@ export type BuildPromptOutput = {
 };
 
 /**
- * Input: `text`, `sourceLanguage`, `targetLanguage`, `kind`, and a prompt
+ * Input: `text`, `sourceLanguage`, `targetLanguage`, and a prompt
  * file path per mode and role (`<mode>SystemFile`, `<mode>UserFile`).
  * The screenshot comes from the pipeline input (`image` of text recognised
  * from a screenshot). Fails with "unsupported_input" when there is neither
@@ -170,7 +170,7 @@ export default defineStep<JsonObject, BuildPromptOutput>({
       throw new TooleryError({ code: "step_failed", message: "build-prompt: no target language" });
     }
     // Recognised text may be empty (a screenshot of a formula): the image is translated then.
-    const mode = text.trim() === "" ? "screenshot" : chooseMode(readString(input, "kind", "sentence"), source, target, screenshot !== null);
+    const mode = text.trim() === "" ? "screenshot" : chooseMode(source, target, screenshot !== null);
     const files = {
       system: readString(input, `${mode}SystemFile`, PROMPT_FILES[mode].system),
       user: readString(input, `${mode}UserFile`, PROMPT_FILES[mode].user),

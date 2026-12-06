@@ -185,10 +185,10 @@ Toolery ships with five tools. They have no special privileges: they load exactl
 
 | Tool | What it does | What it shows you |
 |---|---|---|
-| 🌐 **Translate** | Translates text or a screenshot, with dictionary entries for single words | Chaining core steps, a TypeScript step, a custom view with a toolbar parameter |
+| 🌐 **Translate** | Translates text or a screenshot; a single word gets one translation you can write back | Chaining core steps, a TypeScript step, a custom view with a toolbar parameter |
 | ✅ **English grammar** | Fixes English grammar, and turns anything in another language into English, then lets you accept or reject each change, like tracked changes | The `core/diff-review` view, events for "Explain" calls, and follow-ups that keep your decisions, all without code |
 | ∑ **Formula → LaTeX** | Turns a formula screenshot into LaTeX with a live preview | Image input, vision models, a custom view with KaTeX, a step of its own that takes follow-ups |
-| 💡 **Explain** | Explains what selected text or a screenshot means (a term, a sentence in another language, code, an error, a command, a chart) in your language, at a plain or an expert level | A step that writes the prompt from where the text came from, `core/markdown` with a toolbar parameter, a screenshot's image sent along with its text |
+| 💡 **Explain** | Explains what selected text or a screenshot means (a term, a word in another language as a dictionary entry, a sentence in another language, code, an error, a command, a chart) in your language, at a plain or an expert level | A step that writes the prompt from where the text came from, `core/markdown` with a toolbar parameter, a screenshot's image sent along with its text |
 | ▦ **Extract table** | Turns a screenshot of a table, or text copied from one, into a clean table to paste into Numbers or Excel, or to copy as Markdown, CSV or LaTeX | Image and text input, a step that parses the model's Markdown with code the view shares, a view that fills in the table as the answer streams, revision marks on table cells |
 
 You can copy any of them, give the copy a new `id`, and change it however you like.
