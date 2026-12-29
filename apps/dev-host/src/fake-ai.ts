@@ -31,7 +31,7 @@ export const FAKE_LATEX = "\\int_0^1 x^2 \\, dx = \\frac{1}{3}";
 /** The reply of the table tool: a small GFM table with aligned columns and a line break in a cell. */
 export const FAKE_TABLE_REPLY = "| Item | Qty | Price |\n| :--- | ---: | ---: |\n| Apples | 3 | 1,20 € |\n| Pears<br>(Conference) | 12 | 0,95 € |";
 
-/** The answer to an `explain` event. The first line is the badge the review view understands. */
+/** The answer to an `explain` event. The first line is the necessity the review view understands. */
 export const FAKE_EXPLANATION = "[required]\nThis is a fixed explanation from the development host. A real model would explain why the edit is needed.";
 
 /** The answer of the explain tool, whatever the input: short Markdown with a list, code and math, as the prompt asks for. */

@@ -204,11 +204,11 @@ Rules both toolbars follow:
 
 `SHORTCUTS` has the shortcuts every tool shares, so a key does the same thing in each: copy ⌘C, replace the selection ⌘↩, make the result again ⌘R, read aloud ⌥⌘S, close Esc. Stopping a run has no key (Esc closes the panel, which stops it). `cancelCommand`, `retryCommand`, `replaceCommand`, `speakCommand` and `closeCommand` return the usual commands for a snapshot. Use these rather than keys of your own; a view-specific key should be one without a modifier that only makes sense in that view (grammar review's ↑ ↓ ↩ ⌫).
 
-The snapshot also carries two display settings: `textSize` (`applyTheme` sets it on the page; content sizes in the stylesheet should be written as `calc(<size> * var(--tb-text-scale))`), and `markRevisions`. `RevisionTracker` tells a view which version a follow-up revision replaced, and `markRevision` marks the changed words in rendered content.
+The snapshot also carries the display settings: `palette` (one of `PALETTES` in `@toolery/protocol`; `applyTheme` sets it on the page, and the tokens follow), `textSize` (`applyTheme` sets it on the page; content sizes in the stylesheet should be written as `calc(<size> * var(--tb-text-scale))`), and `markRevisions`. `RevisionTracker` tells a view which version a follow-up revision replaced, and `markRevision` marks the changed words in rendered content.
 
 ## Look and layout
 
-Views are meant to look like part of the macOS panel, which is Liquid Glass: the app draws the glass, the native toolbar above the view and the follow-up field below it. A view draws content, never glass of its own. Start every view's stylesheet with
+Views are meant to look like part of the macOS panel. The app draws the frame around the page: the native toolbar above it and the follow-up field below it. The page draws the three zones inside: the canvas, the well and the log. [DESIGN.md](../DESIGN.md) has the whole system and its reasons. Start every view's stylesheet with
 
 ```css
 @import "@toolery/view-kit/styles/base.css";
@@ -216,36 +216,40 @@ Views are meant to look like part of the macOS panel, which is Liquid Glass: the
 
 and follow these conventions:
 
-- **Transparent background, the main result open on the panel.** The page background stays transparent so the panel's material shows through. The main result (the translation, the review, the preview, the Markdown answer) sits directly on it in `.tb-card-open`, which has no fill or border. Secondary content (an editable source, a list of changes) goes in translucent `.tb-card`s with a hairline border; `.tb-card.tb-card-elevated` is a brighter card for content that needs to stand out. Wrap the page in `.tb-view`.
-- **System colours through tokens.** Colours are CSS variables. In WKWebView they map to the system's semantic colours (label, secondary label, separator, control accent), and `applyTheme` makes them follow the snapshot's theme even when the system appearance differs; other engines use close approximations.
+- **The result on the canvas, what supports it in a well.** The page paints itself in the canvas colour. The main result (the translation, the review, the preview, the Markdown answer) lies directly on it in `.tb-card-open`, which has no fill or border. One `.tb-card`, the well, holds the supporting material (an editable source, a list of changes, copy formats). Wrap the page in `.tb-view`: in the app it fills the panel, so the log of the follow-ups (`FollowUpThread`) sits at the bottom under a short result.
+- **Colours through tokens.** Colours are CSS variables, never written into a view: the user chooses one of three palettes, and each has a light and a dark side. `applyTheme` makes the page follow the snapshot's theme and palette. In the default palette, text and accent are the system's colours in WKWebView, and close approximations in other engines.
 - **The toolbar is for actions on the whole result.** Put there what acts on the whole session or text (Replace original, Accept all, Explain all), with at most one primary command, and the parameter controls. Leave out repeated Copy buttons, Retry (the error panel has it) and Close (Esc): declare those with `toolbar: false`.
-- **Card headers are for actions on that card.** A small copy button (`.tb-card-btn`, with `.tb-copied` for the confirmation), a speaker button (`speakButton`), an edit toggle, a language pill. Header structure: `.tb-pane-header` with `.tb-pane-header-left` (holding `.tb-pane-title`) and `.tb-pane-header-right`.
+- **The head of a zone is for actions on that zone.** A small copy button (`.tb-card-btn`, with `.tb-copied` for the confirmation), a speaker button (`speakButton`), an edit toggle, the language as plain text (`.tb-pill`). Structure: `.tb-pane-header` with `.tb-pane-header-left` (holding `.tb-pane-title`) and `.tb-pane-header-right`.
+- **Every copy format is a button.** When a result can be copied in several forms, put `CopyFormats` at the end of the well: a row of buttons, with the keycap on the one ⌘C copies.
 - **Editable text reruns on Enter.** In a field the user edits, Enter runs again (`view.rerun({ text })`) and Shift+Enter inserts a line break. Ignore Enter while an input method is composing (`event.isComposing`).
 
 Tokens (`styles/tokens.css`):
 
 - text: `--tb-fg`, `--tb-muted`, `--tb-faint`
-- surfaces and lines: `--tb-card-bg`, `--tb-card-elevated`, `--tb-surface`, `--tb-surface-strong`, `--tb-hairline`, `--tb-separator`
-- colours and their soft tints: `--tb-accent` / `--tb-accent-soft`, `--tb-green` / `--tb-green-soft`, `--tb-red` / `--tb-red-soft`, `--tb-amber` / `--tb-amber-soft`
-- type: `--tb-font`, `--tb-mono`, `--tb-size` (13 px, controls and labels), `--tb-size-content` (14 px, reading text), `--tb-size-small` (11.5 px), `--tb-leading-content`
+- zones: `--tb-canvas`, `--tb-well`, `--tb-log`, `--tb-frame`; lines: `--tb-line` between zones, `--tb-hairline` inside one
+- fills of controls and rows, from resting to pressed: `--tb-surface`, `--tb-hover`, `--tb-surface-strong`, `--tb-control-pressed`; fields: `--tb-field-bg`, `--tb-border`
+- accent: `--tb-accent`, `--tb-accent-text` (for text and icons), `--tb-accent-soft`, `--tb-accent-line`; the filled button: `--tb-primary`, `--tb-primary-hover`, `--tb-primary-pressed`, `--tb-primary-fg`; changed words: `--tb-mark`, `--tb-mark-line`; focus: `--tb-ring`
+- status colours and their soft tints: `--tb-green` / `--tb-green-soft`, `--tb-red` / `--tb-red-soft`, `--tb-amber` / `--tb-amber-soft`
+- shape: `--tb-radius-well` (8 px), `--tb-radius-control` (6 px), `--tb-radius-key` (4 px), `--tb-inset` (20 px, where the text of the canvas and the log starts)
+- type: `--tb-font`, `--tb-mono`, `--tb-size` (13 px, controls and labels), `--tb-size-content` (14 px, reading text), `--tb-size-small` (12 px), `--tb-leading-content`
 
 Classes (`styles/base.css`):
 
-- layout and cards: `.tb-view`, `.tb-card-open`, `.tb-card`, `.tb-card-elevated`, `.tb-content`
-- card header: `.tb-pane-header`, `.tb-pane-header-left`, `.tb-pane-header-right`, `.tb-pane-title`
-- pills and small buttons: `.tb-pill`, `.tb-pill-accent`, `.tb-pill-button`, `.tb-card-btn`, `.tb-copied`, `.tb-speak-btn` with `.tb-speaking`
-- a copy button with a menu of formats: `.tb-split-copy` holding `.tb-card-btn`, `.tb-split-caret` and `.tb-copy-menu` with `.tb-copy-menu-item`; when Copy is in the toolbar, a "Copy as" `.tb-card-btn` opens the same `.tb-copy-menu`
+- zones: `.tb-view`, `.tb-card-open` (the result on the canvas), `.tb-card` (the well), `.tb-content`
+- the head of a zone: `.tb-pane-header`, `.tb-pane-header-left`, `.tb-pane-header-right`, `.tb-pane-title`
+- tags and small buttons: `.tb-pill`, `.tb-pill-accent`, `.tb-pill-button`, `.tb-card-btn`, `.tb-copied`, `.tb-speak-btn` with `.tb-speaking`, `.tb-kbd`
+- copy formats: `.tb-formats` with `.tb-format` buttons, built by `CopyFormats`
 - reasoning, status and errors: `.tb-reasoning`, `.tb-status` with `.tb-spinner`, `.tb-error`
 
 How the bundled views apply this:
 
-| View | Toolbar | First card | Second card |
+| View | Toolbar | Canvas | Well |
 |---|---|---|---|
-| `core/markdown` | the controls its `params` prop names; Read aloud, when `speak` is allowed; Copy (primary) | reasoning, collapsed, when there is any | the Markdown answer (open) |
-| `core/diff-review` | the controls its `params` prop names (grammar-review: `strength`); Accept all, Explain all, Replace original (primary) | the text with inline changes (open), with copy and edit | the list of changes, each with its decision and explanation |
-| translate (`tools/translate/view/`) | target language; Replace original (primary) | the editable source, Enter translates again, with read aloud and copy | the translation (open), with read aloud and copy |
-| formula-latex (`tools/formula-latex/view/`) | source image toggle, for screenshots | the rendered preview (open) | the editable LaTeX source, Enter renders, copy with a format menu |
-| table-extract (`tools/table-extract/view/`) | source image toggle, for screenshots; Copy (primary, in the format the `copyFormat` parameter sets) | the tables (open), filled in row by row while the answer streams, with "Copy as" for the other formats, the model's note and a warning when the answer was cut off | none |
+| `core/markdown` | the controls its `params` prop names; Read aloud, when `speak` is allowed and no headword on the page has the button; Copy (primary) | the reasoning, collapsed, when there is any; the Markdown answer | the examples of a dictionary entry; none for any other answer |
+| `core/diff-review` | the controls its `params` prop names (grammar-review: `strength`); Accept all, Explain all, Replace original (primary) | the text with its numbered changes, with copy and edit | one row for each change, with its decision and explanation |
+| translate (`tools/translate/view/`) | target language, Swap; Replace original (primary) | the translation, with read aloud and copy | the editable source, Enter translates again, with read aloud and copy |
+| formula-latex (`tools/formula-latex/view/`) | source image toggle, for screenshots; Copy (primary, in the format the `copyFormat` parameter sets) | the rendered formula | the editable LaTeX, Enter renders; the copy formats |
+| table-extract (`tools/table-extract/view/`) | source image toggle, for screenshots; Copy (primary, in the format the `copyFormat` parameter sets) | the tables, filled in row by row while the answer streams, the model's note and a warning when the answer was cut off | the copy formats |
 
 Report the height of your own root element with `view.autoResize(container)`, not the document's: the document is never shorter than the web view, so the panel could grow but never shrink.
 

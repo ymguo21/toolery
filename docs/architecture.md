@@ -121,7 +121,7 @@ Not handled:
 
 The tools in `tools/` are ordinary tools that ship inside the app. They are loaded through exactly the path a user's tool takes: built with `toolery build` into `Resources/Tools/<id>/`, passed to `loadTools` before the user's tools, their steps read and evaluated from their folder, their views served from their folder. Nothing in `packages/` refers to a bundled tool by id, and `core.js` contains no tool code. Steps that only one tool uses but that are general text utilities (`core/detect-language`, `core/pick-target-language`) are core steps any tool can use.
 
-The only thing being bundled gives a tool is its id: bundled tools are loaded first, so a user's tool cannot take over one of their ids. Their badges in the app come from the `icon` in their manifests, like any tool's.
+The only thing being bundled gives a tool is its id: bundled tools are loaded first, so a user's tool cannot take over one of their ids. Their symbols in the app come from the `icon` in their manifests, like any tool's.
 
 ## Builds
 

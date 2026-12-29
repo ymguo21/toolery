@@ -30,7 +30,7 @@ The view is `core/diff-review`, with the props `original`, `revised` (shown whil
 - The answer goes between `<result>` tags, which absorb visible reasoning and self-corrections.
 - "Nothing to fix" means the text comes back unchanged; there is no special token.
 - No temperature is set: some reasoning models reject one, and the provider's default applies.
-- An explanation starts with `[required]`, `[recommended]` or `[optional]`, which the view shows as a badge.
+- An explanation starts with `[required]`, `[recommended]` or `[optional]`, which the view shows as a word at its start.
 
 ## Limitations
 

@@ -13,7 +13,7 @@ As an example it shows: a tool that accepts both images and text, `panel: "scree
 
 - The steps are TypeScript in `steps/`; `toolery build` compiles each `.ts` into the `.js` the manifest names.
 - `input` is `["image", "text"]` and `panel` is `"screenshot"`: picked in the panel, the tool starts a region screenshot.
-- The view (`./view/index.html`, source in `view/`) gets `latex` (`$steps.clean.latex`), `image` (`$input.image?`, `null` for text input) and `draft` (`$steps.recognize.text`, previewed while the answer streams). It shows the rendered formula and the editable source; Enter renders the edited source. Copy as plain LaTeX, `$…$` or `$$…$$`. Actions: `copy`, `close`.
+- The view (`./view/index.html`, source in `view/`) gets `latex` (`$steps.clean.latex`), `image` (`$input.image?`, `null` for text input) and `draft` (`$steps.recognize.text`, previewed while the answer streams). It shows the rendered formula and the editable source; Enter renders the edited source. Copy is in the toolbar, and the row under the source has a button for each form: plain LaTeX, `$…$` and `$$…$$`. Actions: `copy`, `close`.
 
 ## Questions and changes
 

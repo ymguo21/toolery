@@ -81,12 +81,12 @@ export type ParamSpec =
       options: { value: string; label?: LocalizedString }[];
     };
 
-/** The tints a host offers for a tool's badge (`ToolIcon.color`). */
+/** The tints a tool can name for its symbol (`ToolIcon.color`). A host may leave them out. */
 export type IconColor = "blue" | "green" | "purple" | "orange" | "red" | "pink" | "teal" | "yellow" | "gray";
 
 /**
- * How hosts draw the tool in their lists: a symbol on a tinted badge.
- * Without `icon` a host shows its default badge (`wand.and.stars`, orange).
+ * How hosts draw the tool in their lists. Without `icon` a host shows its
+ * default symbol (`wrench.and.screwdriver`).
  */
 export interface ToolIcon {
   /**
@@ -94,7 +94,7 @@ export interface ToolIcon {
    * ignores it; a name the host does not know shows the default symbol.
    */
   symbol: string;
-  /** The badge tint; "orange" when absent. */
+  /** The tint, in hosts that draw one; "orange" when absent. */
   color?: IconColor;
 }
 
@@ -122,7 +122,7 @@ export interface ToolManifest {
   name: LocalizedString;
   version: string;
   description?: LocalizedString;
-  /** The badge hosts show for the tool. */
+  /** The symbol hosts show for the tool. */
   icon?: ToolIcon;
   /**
    * Input kinds the pipeline accepts. If only "text" is listed and the user

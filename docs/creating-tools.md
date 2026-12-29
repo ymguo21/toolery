@@ -95,7 +95,7 @@ What each part means:
 - `"id"` names the tool for the app: lower-case letters, digits and `-`. It must not be the id of another tool you have installed or of a bundled tool.
 - `"name"` and `"description"` are what people see. Either can be one string or one string per language: `{ "en": "Summarize", "zh-Hans": "摘要" }`.
 - `"version"` is yours to choose; raise it when you share a new version.
-- `"icon"` is the tool's badge in the app: the name of an [SF Symbol](https://developer.apple.com/sf-symbols/) and one of nine colors (`blue`, `green`, `purple`, `orange`, `red`, `pink`, `teal`, `yellow`, `gray`). Without it the tool gets a magic wand on orange.
+- `"icon"` is the tool's symbol in the app: the name of an [SF Symbol](https://developer.apple.com/sf-symbols/) and, for hosts that tint it, one of nine colors (`blue`, `green`, `purple`, `orange`, `red`, `pink`, `teal`, `yellow`, `gray`). Without it the tool gets a wrench and screwdriver.
 - `"input": ["text"]` says the tool works on text: selected text, text typed into the panel, or text recognised in a screenshot.
 - `"steps"` is the pipeline, run from top to bottom. This one has one step, `answer`, which `use`s the core step `core/llm`: it reads the two prompt files, puts the values from `vars` into the `{{…}}` placeholders, sends the result to the AI and streams the answer back. `"$input.text"` is a reference: it stands for the text the tool was given. You never name a model; the user chooses which AI provider each tool uses.
 - `"view"` shows the result. `core/markdown` renders Markdown (with math and code) while it streams. Its `with` passes it the answer, `$steps.answer.text`, and the model's reasoning if it exposes any.

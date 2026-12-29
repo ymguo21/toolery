@@ -10,12 +10,12 @@ core (`packages/core`) runs inside it in JavaScriptCore; views run in WKWebView.
 |---|---|
 | `TooleryCore` (library) | Runs `core.js` in JavaScriptCore and implements the native side of the core's boundary: provider transport, credentials, tool folders and discovery, installing tools, images, settings. No AppKit. |
 | `toolery-run` (executable) | Runs one tool headless and prints the final pipeline state as JSON. |
-| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `SpeechService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), `DisplaySettings` (text size, revision marks; kept in `UserDefaults`), `KeyCombo` (the follow-up undo shortcut), and `ToolBadge`, the badge drawn for a tool. |
+| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `SpeechService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), `DisplaySettings` (palette, text size, revision marks; kept in `UserDefaults`), `Zones` (the colours of the interface in each palette, and the material of the frame), `KeyCombo` (the follow-up undo shortcut), and `ToolBadge`, the symbol drawn for a tool. |
 | `SelectionKit` | Reads the selected text of other apps and writes back (Accessibility, the Copy menu item, ⌘C; AX write or paste). |
 | `CaptureKit` | Region screenshots (the system's `screencapture`) and OCR (Vision). |
 | `HostServices` | SelectionKit and CaptureKit behind the AppContracts protocols, and reading aloud (`SystemSpeechService`). |
 | `SettingsUI` | The main window (Tools, AI Provider, Settings), the setup guide (move to Applications, permissions, provider, hotkey), the tool list, global hotkeys and the follow-up undo shortcut, installing and removing tools, Open at login. |
-| `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView, and the follow-up bar below it for tools that have one), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
+| `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a WKWebView, and the follow-up bar below it for tools that have one), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
 | `TooleryApp` (executable) | Plugs the real services into the shell. |
 
 Tests: `TooleryCoreTests`, `SettingsUITests`, `AppShellTests` (XCTest);
@@ -70,7 +70,7 @@ selection, typed text and a screenshot; a result panel for each scene in
 `Tests/UISnapshotTests/Fixtures.swift`) and the windows (the main window's pages, the
 setup guide's steps, the drag helper), in light and dark appearance, in Chinese and
 English. The windows are real ones on the screen, in front of a backdrop the test draws,
-captured with ScreenCaptureKit, so Liquid Glass looks as it does in use. Only the
+captured with ScreenCaptureKit, so the material of the frame looks as it does in use. Only the
 backdrop and the windows under test are captured.
 
 ```sh
@@ -80,7 +80,8 @@ TOOLERY_UI_SNAPSHOTS=/tmp/toolery-snapshots caffeinate -du swift test --filter U
 - It is skipped without `TOOLERY_UI_SNAPSHOTS`, and when the app that runs it (your
   terminal) may not record the screen: allow it under System Settings → Privacy &
   Security → Screen & System Audio Recording.
-- `TOOLERY_UI_SNAPSHOTS_LOCALES=en` draws one language (default: `zh-Hans,en`).
+- `TOOLERY_UI_SNAPSHOTS_LOCALES=en` draws one language (default: `zh-Hans,en`), and
+  `TOOLERY_UI_SNAPSHOTS_PALETTES=neutral,paper,slate` more palettes than the default one.
 - Its windows come to the front for a few minutes. `caffeinate -du` keeps the display
   on: once it sleeps or the screen locks, ScreenCaptureKit has nothing to capture. The
   main window and the setup guide are drawn inactive, because macOS does not let a test
@@ -136,10 +137,23 @@ folder to `Tools/<id>` and reloads the tools: the new tool appears in the main w
 the panel and the hotkeys at once. An installed tool can be shown in Finder or removed
 (−), which deletes its folder and reloads.
 
-A tool's badge in the panel, the panel's toolbar and the main window is `ToolBadge`
-(`Sources/AppContracts/ToolBadge.swift`), made from the manifest's `icon`: its SF
-Symbol and color, `wand.and.stars` on orange when the tool has no `icon`, and
-`wand.and.stars` for a symbol name the system does not have.
+A tool's symbol in the panel, the panel's toolbar and the main window is `ToolBadge`
+(`Sources/AppContracts/ToolBadge.swift`), made from the manifest's `icon`:
+`wrench.and.screwdriver` when the tool has no `icon` or names a symbol the system does
+not have. It also reads the icon's color, which this interface does not draw.
+
+## How it looks
+
+[DESIGN.md](../../DESIGN.md) has the design system. Three things in the code to know:
+
+- Colours come from `Zones`, made from the palette in `DisplaySettings`. The shell passes
+  it to the panel, the tool list and the result (`TooleryShell.applyZones`); the main window
+  and the setup guide read it from `SettingsModel`; a page gets the palette's name from the
+  core. The CSS has the same values, and `packages/view-kit/test/node/palettes.test.ts`
+  compares the two.
+- Only `FrameMaterial` is translucent: behind the panel's bars, and behind the title bar and
+  sidebar of a window. Everything the user reads lies on an opaque colour over it.
+- The forms are the system's controls in `WellSection` and `WellRow` (`SettingsUI/Wells.swift`).
 
 ## Reading aloud
 

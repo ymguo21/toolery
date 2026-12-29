@@ -195,7 +195,7 @@ You can copy any of them, give the copy a new `id`, and change it however you li
 
 ## Made for the Mac
 
-- **A native menu-bar app** written in Swift, for macOS 26 and later on Apple silicon, with Liquid Glass throughout.
+- **A native menu-bar app** written in Swift, for macOS 26 and later on Apple silicon, with three palettes in light and dark.
 - **Works in every app** where you can select text, from Safari, Mail and Notes to Preview and your editor. Screenshots cover everything else, with on-device OCR.
 - **A panel next to your pointer** with a native toolbar. Press Esc to close it.
 - **Your AI, your bill, your data.** No account, no subscription, no Toolery server in between. Requests go straight from your Mac to your provider.
