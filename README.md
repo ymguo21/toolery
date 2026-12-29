@@ -46,7 +46,7 @@ Toolery takes care of the rest of the pipeline: hotkeys, reading the selection, 
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/en/list-dark.webp">
-        <img src="docs/images/screenshots/en/list-light.webp" width="100%" alt="The Toolery panel next to selected text, listing Formula to LaTeX, English grammar, Translate and Summarize, each with its hotkey">
+        <img src="docs/images/screenshots/en/list-light.webp" width="100%" alt="The Toolery panel for selected text, listing Explain, Formula to LaTeX, English grammar, Extract table, Translate and Summarize, each with its shortcut">
       </picture>
       <br><sub>One hotkey opens your tools next to the pointer.</sub>
     </td>
