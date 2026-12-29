@@ -26,7 +26,7 @@ export {
   type CommandBarOptions,
   type CommandSpec,
 } from "./commands.ts";
-export { SpeechControl, speakButton, updateSpeakButton, selectedText, headwordOf } from "./speech.ts";
+export { SpeechControl, speakButton, updateSpeakButton, selectedText, renderedText, headwordOf } from "./speech.ts";
 export { applyTheme } from "./theme.ts";
 export { t, pickStrings, errorText, localize, languageName, type MessageKey } from "./i18n.ts";
 export { COPIED_FEEDBACK_MS } from "./constants.ts";
@@ -199,7 +199,7 @@ export function speakCommand(
     {
       id: "speak",
       label: t(snapshot.locale, speaking ? "stopSpeaking" : "speak"),
-      icon: speaking ? "cancel" : "speak",
+      icon: speaking ? "stop-speak" : "speak",
       enabled: speaking || options.enabled,
       shortcut: SHORTCUTS.speak,
       group: "output",

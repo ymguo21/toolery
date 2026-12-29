@@ -13,6 +13,7 @@ import {
   el,
   ErrorArea,
   headwordOf,
+  renderedText,
   replaceCommand,
   retryCommand,
   selectedText,
@@ -51,7 +52,8 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
   const thread = new FollowUpThread({ renderAnswer: markdownAnswers(view) });
   const container = el("div", { class: "tb-view tb-markdown-view" }, [toolbar, reasoning.element, card, thread.element]);
   root.replaceChildren(container);
-  const markdown = hostMarkdown(content, view);
+  // While streaming, a render may come after the snapshot that caused it and draw a heading anew.
+  const markdown = hostMarkdown(content, view, { onRender: () => updateHeadwords() });
   let currentText = "";
   const revisions = new RevisionTracker();
   let markedKey = "";
@@ -83,7 +85,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
 
   const whatToSpeak = (): { id: string; text: string } => {
     const prop = view.snapshot ? stringProp(view.snapshot, "speak")?.trim() : "";
-    const text = selectedText(container) || headwords()[0]?.word || prop || Array.from(content.children, (block) => readableText(block).trim()).join("\n");
+    const text = selectedText(container) || headwords()[0]?.word || prop || renderedText(content);
     return { id: text, text };
   };
 
@@ -91,7 +93,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
     ...cancelCommand(view, snapshot),
     ...retryCommand(view, snapshot),
     ...speakCommand(snapshot, speech, {
-      enabled: currentText !== "" || (stringProp(snapshot, "speak") ?? "").trim() !== "",
+      enabled: currentText.trim() !== "" || (stringProp(snapshot, "speak") ?? "").trim() !== "",
       what: whatToSpeak,
     }),
     {

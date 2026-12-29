@@ -44,6 +44,14 @@ describe("simulated toolbar model", () => {
     expect(matchesShortcut(press("enter"), { key: "Enter" }, true)).toBe(false);
   });
 
+  it("matches a letter with Option by its physical key, because Option changes the character on a Mac", () => {
+    const speak = { key: "s", mod: true, alt: true };
+    expect(matchesShortcut(press("ß", { code: "KeyS", metaKey: true, altKey: true }), speak, true)).toBe(true);
+    expect(matchesShortcut(press("s", { ctrlKey: true, altKey: true }), speak, false)).toBe(true);
+    expect(matchesShortcut(press("∂", { code: "KeyD", metaKey: true, altKey: true }), speak, true)).toBe(false);
+    expect(matchesShortcut(press("ß", { code: "KeyS", metaKey: true }), { key: "s", mod: true }, true)).toBe(false);
+  });
+
   it("finds the first enabled command for a key press", () => {
     const commands: ViewCommand[] = [
       { id: "off", label: "Off", enabled: false, shortcut: { key: "j" } },

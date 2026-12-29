@@ -16,6 +16,7 @@ import {
   markRevision,
   autoGrow,
   ReasoningBlock,
+  renderedText,
   renderMarkdown,
   RevisionTracker,
   selectedText,
@@ -116,8 +117,9 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     bar.refresh();
   });
 
+  /** The translation as it is shown, without Markdown syntax; as it is when nothing of it reads as text (a formula alone). */
   function translationSpeech(): { id: string; text: string; language: string | null } {
-    return { id: "translation", text: translation, language: view.snapshot && stringProp(view.snapshot, "targetLanguage") };
+    return { id: "translation", text: renderedText(content) || translation, language: view.snapshot && stringProp(view.snapshot, "targetLanguage") };
   }
 
   function syncSpeakButtons(): void {

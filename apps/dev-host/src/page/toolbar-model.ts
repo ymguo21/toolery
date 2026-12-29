@@ -30,6 +30,7 @@ export const ICON_GLYPHS: { readonly [icon: string]: string } = {
   edit: "✎",
   swap: "⇅",
   speak: "♪",
+  "stop-speak": "♪✕",
 };
 
 export interface CommandGroup {
@@ -70,6 +71,8 @@ export function shortcutText(shortcut: CommandShortcut, mac: boolean): string {
 /** The parts of a KeyboardEvent that matter for shortcuts. */
 export interface KeyPress {
   key: string;
+  /** The physical key, e.g. "KeyS". */
+  code?: string;
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
@@ -79,13 +82,15 @@ export interface KeyPress {
 /**
  * True when the key press is the shortcut: same key (letters without regard
  * to case), and exactly the modifiers it asks for. "mod" is Command on a Mac
- * and Control elsewhere.
+ * and Control elsewhere. With Option a letter also matches by its physical
+ * key, because Option changes the character on a Mac (⌥S types "ß").
  */
 export function matchesShortcut(press: KeyPress, shortcut: CommandShortcut, mac: boolean): boolean {
   const same = press.key.length === 1 && shortcut.key.length === 1 ? press.key.toLowerCase() === shortcut.key.toLowerCase() : press.key === shortcut.key;
+  const physical = shortcut.alt === true && /^[a-z]$/i.test(shortcut.key) && press.code === `Key${shortcut.key.toUpperCase()}`;
   const mod = mac ? press.metaKey : press.ctrlKey;
   const other = mac ? press.ctrlKey : press.metaKey;
-  return same && mod === (shortcut.mod === true) && !other && press.shiftKey === (shortcut.shift === true) && press.altKey === (shortcut.alt === true);
+  return (same || physical) && mod === (shortcut.mod === true) && !other && press.shiftKey === (shortcut.shift === true) && press.altKey === (shortcut.alt === true);
 }
 
 /** The first enabled command whose shortcut the key press is, if any. */

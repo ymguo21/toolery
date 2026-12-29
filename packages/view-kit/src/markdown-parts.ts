@@ -2,13 +2,14 @@
 
 import type { TooleryView } from "@toolery/protocol";
 import type { AnswerRenderer } from "./follow-up.ts";
-import { createMarkdownView, type MarkdownView } from "./view.ts";
+import { createMarkdownView, type MarkdownView, type MarkdownViewOptions } from "./view.ts";
 import { copyText, el, openUrl } from "./ui.ts";
 import { t } from "./i18n.ts";
 
 /** A Markdown area whose links go to the host and whose code blocks can be copied. */
-export function hostMarkdown(element: HTMLElement, view: TooleryView): MarkdownView {
+export function hostMarkdown(element: HTMLElement, view: TooleryView, options: Pick<MarkdownViewOptions, "onRender"> = {}): MarkdownView {
   return createMarkdownView(element, {
+    ...options,
     coalesce: true,
     onOpenUrl: (url) => openUrl(view, url),
     onCopyCode: (code) => void copyText(view, view.snapshot, code),

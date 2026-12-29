@@ -6,6 +6,7 @@
 import type { TooleryView } from "@toolery/protocol";
 import { SPEECH_BASE_MS, SPEECH_MS_PER_CHAR, SPEECH_MS_PER_WIDE_CHAR } from "./constants.ts";
 import { t } from "./i18n.ts";
+import { readableText } from "./revision.ts";
 import { el, speakText } from "./ui.ts";
 
 /** Characters read as a syllable or a word of their own: Chinese, Japanese, Korean, and digits. */
@@ -111,17 +112,40 @@ export function updateSpeakButton(button: HTMLButtonElement, locale: string, sta
   button.disabled = !state.enabled && !state.speaking;
 }
 
-/** The text the user selected inside `root`, trimmed; "" when there is none. */
+/**
+ * The text the user selected inside `root`, trimmed; "" when there is none. A
+ * text field keeps its selection to itself, so the one with the focus is asked first.
+ */
 export function selectedText(root: HTMLElement): string {
+  const active = root.ownerDocument.activeElement;
+  if (active && root.contains(active) && (active.tagName === "TEXTAREA" || active.tagName === "INPUT")) {
+    // A control without text, such as a check box, has null for both.
+    const { value, selectionStart, selectionEnd } = active as HTMLTextAreaElement | HTMLInputElement;
+    const selected = value.slice(selectionStart ?? 0, selectionEnd ?? 0).trim();
+    if (selected) return selected;
+  }
   const selection = root.ownerDocument.getSelection();
   if (!selection || selection.isCollapsed || !selection.anchorNode || !root.contains(selection.anchorNode)) return "";
   return selection.toString().trim();
 }
 
+/** Rendered Markdown as text to read: as shown, without syntax, buttons or formulas, one line per block. */
+export function renderedText(content: HTMLElement): string {
+  return Array.from(content.children, (block) => readableText(block).trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Letters and marks of the phonetic alphabet that ordinary words do not have. */
 const IPA = /[\u0250-\u02ffæðœŋ]/;
-/** What may stand between a headword and its pronunciation: "(verb)", "UK", ":". */
-const AFTER_HEADWORD = /(?:\s*[(（][^()（）]*[)）]|\s+(?:UK|US|BrE|AmE)\.?|[\s:：,，–—-]+)+$/;
+/** Phonetic letters that words and formulas use too ("façade", "α/β"). */
+const SHARED_IPA = /[θøçβχ]/;
+/** A pronunciation: /…/ or […]. */
+const SOUND = /\/([^/]+)\/|\[([^[\]]+)\]/g;
+/** What may stand between a headword and its pronunciation: "(verb)", "UK", ":", "(". */
+const AFTER_HEADWORD = /(?:[(（][^()（）]*[)）]|(?<=\s)(?:UK|US|BrE|AmE)\.?|[\s:：,，(（–—-])+$/;
+/** What may stand beside pronunciations in a heading: "(noun)", "UK", ",". */
+const BESIDE_SOUNDS = /^(?:[(（][^()（）]*[)）]|\b(?:UK|US|BrE|AmE)\b\.?|[\s,，;；])*$/;
 /** Tone marks of pinyin, as combining characters. */
 const TONE = /[\u0300\u0301\u0304\u030c]/;
 
@@ -132,14 +156,19 @@ const TONE = /[\u0300\u0301\u0304\u030c]/;
  * Chinese word.
  */
 export function headwordOf(heading: string): string | null {
-  const text = heading.replace(/\s+/g, " ").trim();
-  const phonetic = /^([^/[\]]+)(?:\/([^/]+)\/|\[([^[\]]+)\])(.*)$/.exec(text);
+  const text = heading.normalize("NFC").replace(/\s+/g, " ").trim();
+  const phonetic = /^([^/[\]]+)((?:\/[^/]+\/|\[[^[\]]+\]).*)$/.exec(text);
   if (phonetic) {
-    const [, before = "", slashed, bracketed, rest = ""] = phonetic;
+    const [, before = "", after = ""] = phonetic;
     const word = before.trim().replace(AFTER_HEADWORD, "");
-    // Some words need no special letter ("bed /bed/"): then only a single word with nothing after it counts.
-    const plain = slashed !== undefined && /^[a-z.' ]+$/i.test(slashed) && !rest.trim() && !/\s/.test(word);
-    if (word && (IPA.test(slashed ?? bracketed ?? "") || plain)) return word;
+    const sounds = Array.from(after.matchAll(SOUND), (match) => match[1] ?? match[2] ?? "");
+    const spelled = sounds.some((sound) => IPA.test(sound));
+    // A shared letter counts in a sound of more than itself that is set off from the word: not in "α/β/γ" or "[θ in radians]".
+    const shared = /[\s(（]$/.test(before) && sounds.some((sound) => SHARED_IPA.test(sound) && /^\S{2,}$/.test(sound));
+    // Some words need no special letter ("bed /bed/"): then only a single word counts, with nothing else in the heading.
+    // Brackets are too common for that ("See [docs]").
+    const plain = !/\s/.test(word) && /^\/[a-z.' ]+\//i.test(after) && BESIDE_SOUNDS.test(after.replace(SOUND, ""));
+    if (word && (spelled || shared || plain)) return word;
   }
   const chinese = /^(\p{Script=Han}[\p{Script=Han}，、·…]*)\s*(.+)$/u.exec(text);
   if (chinese) {

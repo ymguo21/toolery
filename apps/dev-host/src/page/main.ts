@@ -9,7 +9,7 @@
 import type { FollowUpState, ParamSpec, ViewToolbar } from "@toolery/protocol";
 import { FRAME_CHANNEL } from "@toolery/view-bridge";
 import { followUpBar } from "./follow-up-model.ts";
-import { speak, stopSpeaking } from "./speech.ts";
+import { speakForPanel, stopSpeaking } from "./speech.ts";
 import { localized, setLocale, tr, translatePage } from "./strings.ts";
 import { renderNativeToolbar, toolbarShortcut } from "./toolbar.ts";
 
@@ -554,7 +554,8 @@ function confirmUrl(url: string): Promise<boolean> {
   });
 }
 
-async function perform(action: string, payload: JsonObject): Promise<Json> {
+/** `panelId`: the panel whose view asked, which may have closed since. */
+async function perform(action: string, payload: JsonObject, panelId: string | null): Promise<Json> {
   const doc = $("doc") as HTMLTextAreaElement;
   const text = typeof payload.text === "string" ? payload.text : "";
   switch (action) {
@@ -586,17 +587,16 @@ async function perform(action: string, payload: JsonObject): Promise<Json> {
       return { opened: true };
     }
     case "speak":
-      // A request that arrives after its panel closed must not start reading.
-      if (panel) speak(text, typeof payload.language === "string" ? payload.language : undefined);
+      speakForPanel(panelId, panel?.id ?? null, text, typeof payload.language === "string" ? payload.language : undefined);
       return null;
     default:
       throw { code: "bad_request", message: `Unknown action ${action}` };
   }
 }
 
-async function answerAction(id: string, action: string, payload: JsonObject): Promise<void> {
+async function answerAction(id: string, panelId: string | null, action: string, payload: JsonObject): Promise<void> {
   try {
-    const value = await perform(action, payload);
+    const value = await perform(action, payload, panelId);
     await api(`/api/actions/${id}`, { ok: true, value });
   } catch (error) {
     const info = error && typeof error === "object" && "code" in error ? (error as ErrorInfo) : { code: "unknown", message: String(error) };
@@ -660,7 +660,7 @@ function onEvent(event: PageEvent): void {
       if (panel && event.panelId === panel.id) closePanelUi();
       break;
     case "action":
-      void answerAction(event.id, event.action, event.payload);
+      void answerAction(event.id, event.panelId, event.action, event.payload);
       break;
     case "settings":
       void loadState();

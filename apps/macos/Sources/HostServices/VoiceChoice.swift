@@ -21,7 +21,7 @@ enum VoiceChoice {
     /// else what `detect` finds in a text long enough or with letters English
     /// does not have, else the language its script suggests, else English.
     static func language(of text: String, declared: String?, detect: (String) -> String?) -> String {
-        if let declared, LanguageTag(declared) != nil { return declared }
+        if let declared = declared?.trimmingCharacters(in: .whitespacesAndNewlines), LanguageTag(declared) != nil { return declared }
         let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
         if letters.count >= minimumLettersToDetect, let found = detect(text) { return found }
         if letters.contains(where: { (0x3040...0x30FF).contains($0.value) }) { return "ja" }
@@ -55,14 +55,15 @@ enum VoiceChoice {
     }
 }
 
-/// The parts of a BCP 47 tag that matter for a voice. Nil for an empty or undetermined ("und") tag.
+/// The parts of a BCP 47 tag that matter for a voice, spaces around it aside.
+/// Nil for an empty or undetermined ("und") tag.
 struct LanguageTag: Equatable {
     var language: String
     var script: String?
     var region: String?
 
     init?(_ tag: String) {
-        let parts = tag.split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
+        let parts = tag.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
         guard let first = parts.first?.lowercased(), first != "und" else { return nil }
         language = first
         for part in parts.dropFirst() {

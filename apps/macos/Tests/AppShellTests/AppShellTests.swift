@@ -51,7 +51,7 @@ final class ToolbarTests: XCTestCase {
     func testEveryProtocolIconHasASymbol() {
         // COMMAND_ICONS in packages/protocol/src/view.ts.
         let names = ["copy", "replace", "insert", "accept", "reject", "accept-all", "reject-all", "undo", "redo",
-                     "previous", "next", "explain", "explain-all", "retry", "cancel", "close", "edit", "swap", "speak"]
+                     "previous", "next", "explain", "explain-all", "retry", "cancel", "close", "edit", "swap", "speak", "stop-speak"]
         XCTAssertEqual(Set(CommandIcons.symbols.keys), Set(names))
         for name in names {
             XCTAssertNotNil(CommandIcons.image(for: name, label: name), "no SF Symbol for \(name)")
@@ -674,26 +674,34 @@ final class SpeechTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func perform(_ action: String, _ payload: JSONValue = [:]) -> Result<String, ErrorInfo>? {
+    /// Asks as the view of `session`; as the view shown now when it is nil.
+    private func perform(_ action: String, _ payload: JSONValue = [:], session: String? = nil) -> Result<String, ErrorInfo>? {
         var answer: Result<String, ErrorInfo>?
-        shell.perform(action, payload: payload) { answer = $0 }
+        shell.perform(action, payload: payload, sessionId: session ?? shell.shownSession ?? "none") { answer = $0 }
         return answer
     }
 
-    /// Opens a result with the tool's hotkey and starts reading once its session is there.
-    private func openAndSpeak() {
-        hotkeys.pressTool("explain")
+    /// Opens a result with the tool's hotkey and returns its session once it is shown.
+    private func open(_ tool: String) throws -> String {
+        hotkeys.pressTool(tool)
         let deadline = Date().addingTimeInterval(10)
-        while speech.speaking == nil && Date() < deadline {
+        while shell.shownSession == nil && Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            _ = perform("speak", ["text": "serendipity", "language": "en"])
         }
+        return try XCTUnwrap(shell.shownSession)
+    }
+
+    @discardableResult
+    private func openAndSpeak() throws -> String {
+        let session = try open("explain")
+        _ = perform("speak", ["text": "serendipity", "language": "en"])
         XCTAssertEqual(speech.speaking, "serendipity")
         XCTAssertEqual(speech.language, "en")
+        return session
     }
 
     func testAnswersAtOnceReplacesAndStops() throws {
-        openAndSpeak()
+        try openAndSpeak()
         XCTAssertEqual(try perform("speak", ["text": "another"])?.get(), "null")
         XCTAssertEqual(speech.speaking, "another")
         XCTAssertNil(speech.language)
@@ -703,16 +711,22 @@ final class SpeechTests: XCTestCase {
     }
 
     func testClosingThePanelStopsReadingAndALateRequestDoesNotStartIt() throws {
-        openAndSpeak()
+        let session = try openAndSpeak()
         XCTAssertEqual(try perform("close")?.get(), "null")
         XCTAssertNil(speech.speaking)
-        XCTAssertEqual(try perform("speak", ["text": "late"])?.get(), "null")
+        XCTAssertEqual(try perform("speak", ["text": "late"], session: session)?.get(), "null")
         XCTAssertNil(speech.speaking)
     }
 
-    func testAnotherToolStopsReading() {
-        openAndSpeak()
-        hotkeys.pressTool("translate")
+    func testAnotherToolStopsReadingAndTheClosedOneCannotReadOrStopForIt() throws {
+        let closed = try openAndSpeak()
+        XCTAssertNotEqual(try open("translate"), closed)
         XCTAssertNil(speech.speaking)
+
+        XCTAssertEqual(try perform("speak", ["text": "late"], session: closed)?.get(), "null")
+        XCTAssertNil(speech.speaking)
+        _ = perform("speak", ["text": "你好"])
+        XCTAssertEqual(try perform("speak", ["text": ""], session: closed)?.get(), "null")
+        XCTAssertEqual(speech.speaking, "你好")
     }
 }

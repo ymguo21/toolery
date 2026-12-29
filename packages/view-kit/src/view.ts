@@ -16,6 +16,11 @@ export interface MarkdownViewOptions {
    * and every non-streaming update render at once. Default false.
    */
   coalesce?: boolean;
+  /**
+   * Called after every render, also a coalesced one that runs after `update`
+   * returned. For what a view adds to the content: new blocks come without it.
+   */
+  onRender?: () => void;
 }
 
 export interface MarkdownView {
@@ -66,6 +71,7 @@ export function createMarkdownView(element: HTMLElement, options: MarkdownViewOp
     const slow = Date.now() - started > SLOW_RENDER_MS || text.length > LARGE_CONTENT_CHARS;
     interval = slow ? SLOW_FRAME_INTERVAL_MS : 0;
     renderedOnce = true;
+    options.onRender?.();
   };
 
   const cancelFrame = (): void => {

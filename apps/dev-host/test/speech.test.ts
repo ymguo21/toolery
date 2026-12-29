@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { speak, stopSpeaking, type SpeechScope } from "../src/page/speech.ts";
+import { speak, speakForPanel, stopSpeaking, type SpeechScope } from "../src/page/speech.ts";
 
 function browser(): { calls: unknown[]; scope: SpeechScope } {
   const calls: unknown[] = [];
@@ -27,6 +27,17 @@ describe("the page's speak action", () => {
     speak(" \n", "en", scope);
     stopSpeaking(scope);
     expect(calls).toEqual(["cancel", "cancel"]);
+  });
+
+  it("neither reads nor stops for a panel that is no longer the open one", () => {
+    const { calls, scope } = browser();
+    speakForPanel("p-old", "p-new", "late", "en", scope);
+    speakForPanel("p-old", "p-new", "", undefined, scope);
+    speakForPanel("p-old", null, "late", undefined, scope);
+    speakForPanel(null, null, "late", undefined, scope);
+    expect(calls).toEqual([]);
+    speakForPanel("p-new", "p-new", "Hello", "en", scope);
+    expect(calls).toEqual(["cancel", { text: "Hello", lang: "en" }]);
   });
 
   it("does nothing in a browser without speech synthesis", () => {

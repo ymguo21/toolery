@@ -194,6 +194,15 @@ func awaitMain<T>(_ start: (@escaping (T) -> Void) -> Void) -> (value: T?, onMai
         #expect(pick("") == nil)
     }
 
+    @Test func spacesAroundATagDoNotCount() {
+        for blank in ["", "   ", "\n\t"] { #expect(LanguageTag(blank) == nil) }
+        #expect(LanguageTag(" en-US ") == LanguageTag("en-US"))
+        #expect(LanguageTag("\nzh-Hant-HK")?.regional == "zh-HK")
+        #expect(pick(" en-GB\n") == "daniel")
+        #expect(VoiceChoice.language(of: "你好", declared: "   ", detect: { _ in nil }) == "zh")
+        #expect(VoiceChoice.language(of: "chat", declared: " fr ", detect: { _ in nil }) == "fr")
+    }
+
     @Test func tagsGetTheRegionTheSystemNamesItsVoicesWith() {
         #expect(VoiceChoice.regionalTag("en") == "en-US")
         #expect(VoiceChoice.regionalTag("en-GB") == "en-GB")

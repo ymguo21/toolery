@@ -117,6 +117,7 @@ export const COMMAND_ICONS = [
   "edit",
   "swap",
   "speak",
+  "stop-speak",
 ] as const;
 
 export type CommandIcon = (typeof COMMAND_ICONS)[number];

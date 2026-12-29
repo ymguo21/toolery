@@ -27,6 +27,15 @@ export function speak(text: string, language?: string, scope: SpeechScope = glob
   synthesis.speak(utterance);
 }
 
+/**
+ * What the view of panel `panelId` asked to be read or stopped. Ignored unless
+ * that is the open panel: a late request must not read or stop anything for the next one.
+ */
+export function speakForPanel(panelId: string | null, openPanelId: string | null, text: string, language?: string, scope?: SpeechScope): void {
+  if (panelId === null || panelId !== openPanelId) return;
+  speak(text, language, scope);
+}
+
 /** Stops reading, when a panel closes or another one takes its place. */
 export function stopSpeaking(scope?: SpeechScope): void {
   speak("", undefined, scope);

@@ -602,8 +602,11 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
 
     // MARK: - Actions
 
-    /// Carries out what a view asked for (`ActionPerformer`, on the main thread).
-    func perform(_ action: String, payload: JSONValue, completion: @escaping (Result<String, ErrorInfo>) -> Void) {
+    /// The session shown in the panel.
+    var shownSession: String? { result?.session }
+
+    /// Carries out what the view of `sessionId` asked for (`ActionPerformer`, on the main thread).
+    func perform(_ action: String, payload: JSONValue, sessionId: String, completion: @escaping (Result<String, ErrorInfo>) -> Void) {
         switch action {
         case "copy":
             completion(ActionPayload.text(payload).map { text in
@@ -617,8 +620,8 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             }
         case "speak":
             completion(ActionPayload.speech(payload).map { speech in
-                // A request that arrives after its panel closed must not start reading.
-                if result != nil { services.speech.speak(speech.text, language: speech.language) }
+                // A request that arrives after its panel closed must not read or stop anything for the next one.
+                if shownSession == sessionId { services.speech.speak(speech.text, language: speech.language) }
                 return "null"
             })
         case "close":
@@ -684,7 +687,7 @@ private final class ShellActions: ActionPerformer {
     func perform(_ action: String, payload: JSONValue, context: ActionContext, completion: @escaping (Result<String, ErrorInfo>) -> Void) {
         DispatchQueue.main.async { [weak shell] in
             guard let shell else { return completion(.failure(ErrorInfo(code: "cancelled", message: "The app is quitting"))) }
-            shell.perform(action, payload: payload, completion: completion)
+            shell.perform(action, payload: payload, sessionId: context.sessionId, completion: completion)
         }
     }
 }

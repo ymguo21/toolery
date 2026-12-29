@@ -10,7 +10,7 @@
 
 ### For tool authors
 
-- New action `speak` (`{ text, language? }`) and command icon `speak`. `core/markdown` offers reading aloud to a tool that declares the action, and takes a `speak` prop: what to read when nothing is selected and the result is not a dictionary entry.
+- New action `speak` (`{ text, language? }`) and command icons `speak` and `stop-speak`. `core/markdown` offers reading aloud to a tool that declares the action, and takes a `speak` prop: what to read when nothing is selected and the result is not a dictionary entry.
 - `@toolery/view-kit` has `speakText`, `SpeechControl`, `speakButton` and `speakCommand` for a view of your own.
 
 ## 0.2.3
