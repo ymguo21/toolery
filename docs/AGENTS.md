@@ -19,7 +19,7 @@ The project maintains the core. People write tools and share them. Everything yo
 - **Follow the format exactly.** The tool format is api version 0; `docs/tool-reference.md` lists every field, and the validator rejects unknown keys.
 - **Use the core first**: `core/llm` for AI calls, the other core steps, and the `core/markdown` and `core/diff-review` views. Write a step only for work a prompt cannot do reliably (choosing between prompts, cleaning up an answer, computing a value). Write a view only when neither core view can show the result.
 - **No network, no keys.** Steps and views cannot reach the internet, and a tool never sees an API key. The AI is the provider the user chose, reached through `core/llm` or, in a step, `context.host.ai.complete(…)`. `toolery build` fails when a view refers to a network address.
-- **Declare only the actions the view uses**: `copy`, `replace-selection`, `insert-after-selection`, `open-url`, `close`. The install dialog shows them to the user.
+- **Declare only the actions the view uses**: `copy`, `replace-selection`, `insert-after-selection`, `open-url`, `speak`, `close`. The install dialog shows them to the user.
 - **Keep follow-up**: the scaffold writes `"followUp": { "step": "answer" }`. Point it at the tool's AI step, and remove it only when the tool must not take follow-ups.
 - **Prompts**: `prompts/system.md` says what the AI should do and how to answer; `prompts/user.md` carries the input through `{{name}}` placeholders filled from `vars`. Keep user text in `vars`, never in the template.
 - **Names in the user's language**: give `name`, `description` and the follow-up `placeholder` as `{ "en": "…", "zh-Hans": "…" }` when you know more than English is wanted.

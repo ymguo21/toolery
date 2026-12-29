@@ -146,6 +146,22 @@
   color: var(--tb-green);
 }
 
+/* Speaker button: an icon alone, tinted while its text is being read */
+.tb-speak-btn {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.tb-card-btn.tb-speaking,
+.tb-card-btn.tb-speaking:hover:not(:disabled) {
+  background: var(--tb-accent-soft);
+  color: var(--tb-accent);
+}
+.tb-markdown h3 > .tb-speak-btn {
+  margin: -4px 0 -4px 5px;
+  vertical-align: middle;
+}
+
 /* Split copy pill + compact frosted popover menu */
 .tb-split-copy {
   display: inline-flex;

@@ -207,6 +207,7 @@ The tool's author decides; it is not a user setting. `formula-latex` and `table-
 | `replace-selection` | `{ text: string }` | Replaces the text the input was taken from, in the other app. Meaningful only when `input.source` is `"selection"`. |
 | `insert-after-selection` | `{ text: string }` | Inserts the text after that selection. |
 | `open-url` | `{ url: string }` | Shows the address and opens it only if the user agrees. The app opens only `http` and `https` addresses. |
+| `speak` | `{ text: string, language?: string }` | Reads the text aloud with a voice installed on the Mac, offline, in place of anything it is still reading. `language` is a BCP 47 tag; without it the host detects the language. Text that is empty or only whitespace stops reading, and so does closing the panel. The answer comes when reading starts or stops, not when it ends. |
 | `close` | `{}` | Closes the panel; a run still going is cancelled. |
 
 The result of an action is a JSON value, usually `null`, or an error.
@@ -389,6 +390,7 @@ The general result view.
 |---|---|---|
 | `text` | string | Markdown with math (KaTeX) and highlighted code, rendered as it streams. |
 | `reasoning` | string or null | A collapsed card above the text. |
+| `speak` | string or null | For a tool that may `speak`: what the `speak` command reads when no text is selected and the result is not a dictionary entry, for example the text that was looked up (`"$input.text"`). Default: the result. |
 | `params` | array of parameter names | The tool's parameters to offer as controls in the toolbar; changing one reruns the tool. Default: none. |
 
 It emits no events. Commands (see [Views](views.md#commands-and-the-toolbar)):
@@ -397,11 +399,14 @@ It emits no events. Commands (see [Views](views.md#commands-and-the-toolbar)):
 |---|---|---|
 | `cancel` | none (Esc closes the panel, which stops the run) | while running |
 | `retry` | ⌘R | after an error (the error panel has the button) or a cancellation; once there is a result, "Regenerate" with no toolbar button |
+| `speak` | ⌥⌘S | when `speak` is allowed; reads the selected text, else the headword of a dictionary entry, else the `speak` prop, else the result; while something is read, it stops it |
 | `copy` | ⌘C (selected text is copied as usual) | primary; enabled when there is text |
 | `replace` | ⌘↩ | when `replace-selection` is allowed and the input came from a selection |
 | `close` | Esc | when `close` is allowed; no toolbar button |
 
-Actions it uses: `copy` (the copy command and the copy button of code blocks), `replace-selection`, `open-url` (links in the text), `close`. Without `copy` it falls back to the page's clipboard API.
+Actions it uses: `copy` (the copy command and the copy button of code blocks), `replace-selection`, `open-url` (links in the text), `speak`, `close`. Without `copy` it falls back to the page's clipboard API.
+
+When `speak` is allowed, a level-3 heading made of a word and its pronunciation (`### run /rʌn/`, `### 你好 nǐ hǎo`) gets a small speaker button that reads the word without the pronunciation. A second click stops it.
 
 With a [follow-up](#follow-up) it shows the conversation below the result: each message, each answer as Markdown (the pending one as it streams), a line for each revision (dimmed once undone), and why a message failed. A new version from a revision or an undo arrives as `text` like any result; the copy command copies the version shown. Once a revision is done, the words it changed relative to the version before it are marked (new text on a soft blue background, a thin blue bar where text was removed); an undo brings back the marks of the version it returns to. The user can turn the marks off in Settings (`markRevisions` in the snapshot).
 

@@ -3,7 +3,7 @@ import { FollowUpThread } from "../../src/follow-up.ts";
 import { hostMarkdown, markdownAnswers, ReasoningBlock } from "../../src/markdown-parts.ts";
 import { renderMarkdown } from "../../src/markdown.ts";
 import { setHtml } from "../../src/dom.ts";
-import { markRevision, RevisionTracker } from "../../src/revision.ts";
+import { markRevision, readableText, RevisionTracker } from "../../src/revision.ts";
 import {
   applyTheme,
   cancelCommand,
@@ -12,13 +12,19 @@ import {
   createCommandBar,
   el,
   ErrorArea,
+  headwordOf,
   replaceCommand,
   retryCommand,
+  selectedText,
   SHORTCUTS,
+  speakButton,
+  speakCommand,
+  SpeechControl,
   StatusLine,
   stringListProp,
   stringProp,
   t,
+  updateSpeakButton,
   type CommandSpec,
   type ViewOptions,
 } from "../../src/page.ts";
@@ -30,6 +36,10 @@ import {
  * the tool's parameters to offer as toolbar controls. The follow-up
  * conversation follows below the result; a new version from a revision or
  * an undo arrives as `props.text` like any result.
+ *
+ * For a tool that may `speak`, a dictionary-style heading ("run /rʌn/") gets
+ * a button that reads its headword, and a command reads the selected text,
+ * else the headword, else `props.speak`, else the whole result.
  */
 export function startMarkdownView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
   const toolbar = el("div");
@@ -45,10 +55,45 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
   let currentText = "";
   const revisions = new RevisionTracker();
   let markedKey = "";
+  const speech = new SpeechControl(view, () => {
+    updateHeadwords();
+    bar.refresh();
+  });
+
+  /** The dictionary headings of the result, with the word each is about. */
+  const headwords = (): { heading: HTMLElement; word: string }[] =>
+    Array.from(content.querySelectorAll<HTMLElement>("h3")).flatMap((heading) => {
+      const word = headwordOf(readableText(heading));
+      return word === null ? [] : [{ heading, word }];
+    });
+
+  /** Gives each dictionary heading its button, and every button its current state. */
+  function updateHeadwords(): void {
+    const snapshot = view.snapshot;
+    if (!snapshot?.tool.actions.includes("speak")) return;
+    for (const { heading, word } of headwords()) {
+      let button = heading.querySelector<HTMLButtonElement>(".tb-speak-btn");
+      if (!button) {
+        button = speakButton("tb-speak-headword", () => speech.toggle(word, word));
+        heading.append(button);
+      }
+      updateSpeakButton(button, snapshot.locale, { speaking: speech.speaking === word, enabled: true });
+    }
+  }
+
+  const whatToSpeak = (): { id: string; text: string } => {
+    const prop = view.snapshot ? stringProp(view.snapshot, "speak")?.trim() : "";
+    const text = selectedText(container) || headwords()[0]?.word || prop || Array.from(content.children, (block) => readableText(block).trim()).join("\n");
+    return { id: text, text };
+  };
 
   const commands = (snapshot: ViewSnapshot): CommandSpec[] => [
     ...cancelCommand(view, snapshot),
     ...retryCommand(view, snapshot),
+    ...speakCommand(snapshot, speech, {
+      enabled: currentText !== "" || (stringProp(snapshot, "speak") ?? "").trim() !== "",
+      what: whatToSpeak,
+    }),
     {
       id: "copy",
       label: t(snapshot.locale, "copy"),
@@ -86,6 +131,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
       markedKey = markKey;
       markRevision(content, before, (source, into) => setHtml(into, renderMarkdown(source)), t(locale, "removedPrefix"));
     }
+    updateHeadwords();
     errors.update(snapshot);
     thread.update(snapshot);
     bar.refresh();
@@ -94,6 +140,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
 
   return () => {
     unsubscribe();
+    speech.destroy();
     bar.destroy();
     stopResize();
     markdown.destroy();

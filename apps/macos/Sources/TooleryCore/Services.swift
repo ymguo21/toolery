@@ -90,7 +90,7 @@ public final class RecordingLogger: CoreLogger {
 // MARK: - Actions
 
 /// Performs what a view asks for: "copy", "replace-selection",
-/// "insert-after-selection", "open-url", "close". The core has already checked
+/// "insert-after-selection", "open-url", "speak", "close". The core has already checked
 /// that the tool's manifest allows the action, and for "close" it has
 /// already cancelled the run.
 public protocol ActionPerformer: AnyObject {

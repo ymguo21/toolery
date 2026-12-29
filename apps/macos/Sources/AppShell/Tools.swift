@@ -87,8 +87,18 @@ enum InputChoice: Equatable {
 
 /// Reads the payloads of host actions (packages/protocol/src/view.ts):
 /// copy, replace-selection and insert-after-selection carry `{ text }`,
-/// open-url carries `{ url }`, close carries nothing.
+/// open-url carries `{ url }`, speak carries `{ text, language? }`, close carries nothing.
 enum ActionPayload {
+    struct Speech: Equatable {
+        /// Empty (or only whitespace) means: stop.
+        var text: String
+        var language: String?
+    }
+
+    static func speech(_ payload: JSONValue) -> Result<Speech, ErrorInfo> {
+        text(payload).map { Speech(text: $0, language: payload["language"]?.stringValue) }
+    }
+
     static func text(_ payload: JSONValue) -> Result<String, ErrorInfo> {
         guard let text = payload["text"]?.stringValue else { return .failure(ErrorInfo(code: "bad_request", message: "The payload has no \"text\" string")) }
         return .success(text)

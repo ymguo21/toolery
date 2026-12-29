@@ -44,8 +44,8 @@ describe("explain tool", () => {
     ]);
 
     const snapshot = view.lastSnapshot()!;
-    expect(snapshot.props).toEqual({ text: FAKE_EXPLAIN_ANSWER, reasoning: null, params: ["level"] });
-    expect(snapshot.tool).toMatchObject({ id: "explain", name: "Explain", actions: ["copy", "open-url", "close"] });
+    expect(snapshot.props).toEqual({ text: FAKE_EXPLAIN_ANSWER, reasoning: null, speak: fromXcode.kind === "text" ? fromXcode.text : "", params: ["level"] });
+    expect(snapshot.tool).toMatchObject({ id: "explain", name: "Explain", actions: ["copy", "open-url", "speak", "close"] });
     expect(snapshot.state.params).toEqual({ level: "plain", language: "auto", sendImage: true });
   });
 
@@ -126,12 +126,13 @@ describe("explain tool", () => {
     expect(view.lastSnapshot()!.props.text).toBe(FAKE_EXPLAIN_ANSWER);
   });
 
-  it("copies and opens links, but never writes over the user's text", async () => {
+  it("copies, opens links and reads aloud, but never writes over the user's text", async () => {
     t = makeHost();
     const { view } = await runTool(t.host, "explain", fromXcode);
     expect((await view.act("copy", { text: FAKE_EXPLAIN_ANSWER })).result.ok).toBe(true);
     expect((await view.act("open-url", { url: "https://git-scm.com/docs/git-stash" })).result.ok).toBe(true);
-    expect(t.page.actions.map((a) => a.action)).toEqual(["copy", "open-url"]);
+    expect((await view.act("speak", { text: "git stash" })).result.ok).toBe(true);
+    expect(t.page.actions.map((a) => a.action)).toEqual(["copy", "open-url", "speak"]);
     expect((await view.act("replace-selection", { text: "x" })).result).toMatchObject({ ok: false, error: { code: "permission_denied" } });
   });
 });

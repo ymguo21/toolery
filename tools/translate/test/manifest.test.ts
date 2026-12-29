@@ -27,7 +27,7 @@ describe("tool.json", () => {
     expect(manifest.id).toBe("translate");
     expect(manifest.input).toEqual(["text"]);
     expect(manifest.view.use).toBe("./view/index.html");
-    expect(manifest.actions).toEqual(["copy", "replace-selection", "close"]);
+    expect(manifest.actions).toEqual(["copy", "replace-selection", "speak", "close"]);
   });
 
   it("runs the steps in the agreed order", () => {

@@ -144,3 +144,76 @@ func awaitMain<T>(_ start: (@escaping (T) -> Void) -> Void) -> (value: T?, onMai
         ]))
     }
 }
+
+@Suite struct VoiceChoiceTests {
+    private let voices = [
+        Voice(id: "bells", language: "en-US", quality: 3, isNovelty: true),
+        Voice(id: "fred", language: "en-US", quality: 1),
+        Voice(id: "samantha", language: "en-US", quality: 1),
+        Voice(id: "daniel", language: "en-GB", quality: 2),
+        Voice(id: "sinji", language: "zh-HK", quality: 3),
+        Voice(id: "tingting", language: "zh-CN", quality: 1),
+        Voice(id: "yue", language: "zh-CN", quality: 3),
+        Voice(id: "meijia", language: "zh-TW", quality: 1),
+        Voice(id: "thomas", language: "fr-FR", quality: 2),
+        Voice(id: "amelie", language: "fr-CA", quality: 3),
+    ]
+
+    private func pick(_ tag: String, systemDefault: String? = nil) -> String? {
+        VoiceChoice.pick(tag, from: voices, systemDefault: systemDefault)
+    }
+
+    @Test func theExactRegionComesBeforeQuality() {
+        #expect(pick("fr-FR") == "thomas")
+        #expect(pick("fr_ca") == "amelie")
+        #expect(pick("en-US", systemDefault: "samantha") == "samantha")
+    }
+
+    @Test func theLanguageAloneTakesTheBestVoiceOfAnyRegion() {
+        #expect(pick("en") == "daniel")
+        #expect(pick("en-AU") == "daniel")
+        #expect(pick("fr") == "amelie")
+    }
+
+    @Test func equalsGoToTheSystemsChoiceAndJokeVoicesAreNeverPicked() {
+        #expect(pick("en-US") == "fred")
+        #expect(pick("en-US", systemDefault: "bells") == "fred")
+    }
+
+    @Test func chineseGoesByItsScriptNotToTheBestVoiceOfAnotherRegion() {
+        #expect(pick("zh-Hans") == "yue")
+        #expect(pick("zh") == "yue")
+        #expect(pick("zh-Hans-US") == "yue")
+        #expect(pick("zh-Hant") == "meijia")
+        #expect(pick("zh-Hant-HK") == "sinji")
+    }
+
+    @Test func noVoiceForTheLanguageIsNil() {
+        #expect(pick("ja") == nil)
+        #expect(pick("und") == nil)
+        #expect(pick("") == nil)
+    }
+
+    @Test func tagsGetTheRegionTheSystemNamesItsVoicesWith() {
+        #expect(VoiceChoice.regionalTag("en") == "en-US")
+        #expect(VoiceChoice.regionalTag("en-GB") == "en-GB")
+        #expect(VoiceChoice.regionalTag("zh-Hans") == "zh-CN")
+        #expect(VoiceChoice.regionalTag("ja") == "ja-JP")
+    }
+
+    @Test func theLanguageIsTheDeclaredOneElseDetectedElseTheScripts() {
+        func language(_ text: String, _ declared: String? = nil, detected: String? = nil) -> String {
+            VoiceChoice.language(of: text, declared: declared, detect: { _ in detected })
+        }
+        #expect(language("chat", "fr") == "fr")
+        // "und" is what a tool's own detection says when it does not know.
+        #expect(language("chat", "und", detected: "fr") == "en")
+        #expect(language("La vie est belle et longue", detected: "fr") == "fr")
+        #expect(language("La vie est belle et longue") == "en")
+        #expect(language("été", detected: "fr") == "fr")
+        #expect(language("你好", detected: "ja") == "zh")
+        #expect(language("食べる") == "ja")
+        #expect(language("안녕") == "ko")
+        #expect(language("42") == "en")
+    }
+}

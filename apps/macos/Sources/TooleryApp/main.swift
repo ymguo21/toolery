@@ -25,6 +25,7 @@ TooleryShell.runApp(settings: store) {
         selection: SystemSelectionService(),
         capture: SystemCaptureService(),
         tools: settings,
-        hotkeys: settings
+        hotkeys: settings,
+        speech: SystemSpeechService()
     )
 }

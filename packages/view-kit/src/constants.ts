@@ -19,6 +19,16 @@ export const MAX_DATA_IMAGE_URL_LENGTH = 2 * 1024 * 1024;
 /** Time a "copied" confirmation stays visible, in ms. */
 export const COPIED_FEEDBACK_MS = 2000;
 
+// ───────────── reading aloud ─────────────
+
+/**
+ * Estimated reading time, a little longer than the system's voices take, so a
+ * button still means "stop" until a long text has ended.
+ */
+export const SPEECH_BASE_MS = 500;
+export const SPEECH_MS_PER_CHAR = 75;
+export const SPEECH_MS_PER_WIDE_CHAR = 260;
+
 // ───────────── KaTeX limits ─────────────
 
 /** Number of rendered formulas kept in memory (keyed by display mode and TeX). */

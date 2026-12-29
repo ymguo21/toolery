@@ -18,12 +18,17 @@ import {
   ReasoningBlock,
   renderMarkdown,
   RevisionTracker,
+  selectedText,
   setHtml,
   replaceCommand,
   SHORTCUTS,
+  speakButton,
+  speakCommand,
+  SpeechControl,
   StatusLine,
   stringProp,
   t,
+  updateSpeakButton,
   type CommandSpec,
   type ViewOptions,
 } from "@toolery/view-kit";
@@ -39,7 +44,8 @@ import { strings } from "./strings.ts";
  * language), and Replace original (primary CTA, when input is from a
  * replaceable selection).
  * Copy buttons sit cleanly in the top-right corner of both the Source and
- * Translation cards. Pressing Enter in the source field retranslates immediately
+ * Translation cards, each with a speaker button before it that reads the card
+ * aloud (a second click stops). Pressing Enter in the source field retranslates immediately
  * (Shift+Enter inserts a newline).
  */
 export function startTranslateView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
@@ -49,13 +55,17 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const sourceTitle = el("span", { class: "tb-pane-title" });
   const sourceLang = el("span", { class: "tb-lang tb-pill", attrs: { hidden: "" } });
   const retranslatePill = el("button", { class: "tb-pill-button tb-retranslate-pill", attrs: { type: "button", hidden: "" } });
+  const speakSourceBtn = speakButton("tb-speak-source", () => {
+    // The detected language is that of the text that was translated, not of an edit since.
+    speech.toggle("source", sourceInput.value, dirty ? null : view.snapshot && stringProp(view.snapshot, "sourceLanguage"));
+  });
   const copySourceBtn = el("button", { class: "tb-card-btn tb-copy-source", attrs: { type: "button" } });
   const sourceInput = el("textarea", { class: "tb-source-input", attrs: { rows: "1", spellcheck: "false" } });
   const fitSource = autoGrow(sourceInput);
   const sourcePane = el("section", { class: "tb-card tb-pane tb-source-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceLang]),
-      el("div", { class: "tb-pane-header-right" }, [retranslatePill, copySourceBtn]),
+      el("div", { class: "tb-pane-header-right" }, [retranslatePill, speakSourceBtn, copySourceBtn]),
     ]),
     sourceInput,
   ]);
@@ -63,6 +73,10 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   // ── Translation card ──
   const targetTitle = el("span", { class: "tb-pane-title" });
   const targetLang = el("span", { class: "tb-lang tb-pill tb-pill-accent", attrs: { hidden: "" } });
+  const speakTranslationBtn = speakButton("tb-speak-translation", () => {
+    const { id, text, language } = translationSpeech();
+    speech.toggle(id, text, language);
+  });
   const copyTranslationBtn = el("button", { class: "tb-card-btn tb-copy-translation", attrs: { type: "button" } });
   const reasoning = new ReasoningBlock(view);
   const status = new StatusLine();
@@ -71,7 +85,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const targetPane = el("section", { class: "tb-card-open tb-pane tb-target-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [targetTitle, targetLang]),
-      el("div", { class: "tb-pane-header-right" }, [copyTranslationBtn]),
+      el("div", { class: "tb-pane-header-right" }, [speakTranslationBtn, copyTranslationBtn]),
     ]),
     reasoning.element,
     status.element,
@@ -96,6 +110,22 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   let dirty = false;
   let sourceCopyTimer: ReturnType<typeof setTimeout> | null = null;
   let translationCopyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const speech = new SpeechControl(view, () => {
+    syncSpeakButtons();
+    bar.refresh();
+  });
+
+  function translationSpeech(): { id: string; text: string; language: string | null } {
+    return { id: "translation", text: translation, language: view.snapshot && stringProp(view.snapshot, "targetLanguage") };
+  }
+
+  function syncSpeakButtons(): void {
+    const allowed = view.snapshot?.tool.actions.includes("speak") ?? false;
+    speakSourceBtn.hidden = speakTranslationBtn.hidden = !allowed;
+    updateSpeakButton(speakSourceBtn, locale, { speaking: speech.speaking === "source", enabled: sourceInput.value.trim() !== "" });
+    updateSpeakButton(speakTranslationBtn, locale, { speaking: speech.speaking === "translation", enabled: translation.trim() !== "" });
+  }
 
   function flashButton(btn: HTMLButtonElement, kind: "source" | "translation", ok: boolean): void {
     const prev = kind === "source" ? sourceCopyTimer : translationCopyTimer;
@@ -183,6 +213,16 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
         run: () => void copyWithFeedback(view, bar, "copy", translation),
       },
     ];
+    // The cards have the buttons; the key reads selected text, else the translation.
+    list.push(
+      ...speakCommand(snapshot, speech, {
+        enabled: translation.trim() !== "",
+        what: () => {
+          const selected = selectedText(container);
+          return selected ? { id: "selection", text: selected } : translationSpeech();
+        },
+      }).map((c) => ({ ...c, toolbar: false })),
+    );
     // Only a selection has a place to write back to (not the clipboard, typed text or a screenshot).
     list.push(...replaceCommand(view, snapshot, { label: strings(loc).replace, enabled: translation !== "", run: replaceOriginal }));
     return [
@@ -207,6 +247,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
     // The ⇧↩ tip lives in the pill's tooltip: a hint line under the box would push the translation down.
     retranslatePill.title = strings(locale).retranslateHint;
     copySourceBtn.disabled = !hasText;
+    syncSpeakButtons();
   }
 
   retranslatePill.addEventListener("click", (event) => {
@@ -326,6 +367,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
 
   return () => {
     unsubscribe();
+    speech.destroy();
     bar.destroy();
     stopResize();
     markdown.destroy();

@@ -17,7 +17,7 @@ describe("explain manifest", () => {
   });
 
   it("names the tool in English and Simplified Chinese, with its icon", () => {
-    expect(manifest).toMatchObject({ api: 0, id: "explain", version: "0.2.0", input: ["text"] });
+    expect(manifest).toMatchObject({ api: 0, id: "explain", version: "0.3.0", input: ["text"] });
     expect(manifest.name).toEqual({ en: "Explain", "zh-Hans": "解释" });
     expect(manifest.description).toEqual(BOTH);
     expect(manifest.icon).toEqual({ symbol: "lightbulb", color: "orange" });
@@ -64,9 +64,9 @@ describe("explain manifest", () => {
   it("shows the answer in core/markdown with the level in the toolbar, and asks only for the actions core/markdown uses", () => {
     expect(manifest.view).toEqual({
       use: "core/markdown",
-      with: { text: "$steps.explain.text", reasoning: "$steps.explain.reasoning", params: ["level"] },
+      with: { text: "$steps.explain.text", reasoning: "$steps.explain.reasoning", speak: "$input.text", params: ["level"] },
     });
-    expect(manifest.actions).toEqual(["copy", "open-url", "close"]);
+    expect(manifest.actions).toEqual(["copy", "open-url", "speak", "close"]);
   });
 
   it("takes follow-ups on the explain step", () => {

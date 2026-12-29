@@ -12,7 +12,7 @@ const read = (path: string): string => readFileSync(join(folder, path), "utf8");
 
 const STEP_ID = /^[a-z0-9-]+$/;
 const RESERVED = new Set(["input", "params", "steps", "event", "settings"]);
-const ACTIONS: ActionName[] = ["copy", "replace-selection", "insert-after-selection", "open-url", "close"];
+const ACTIONS: ActionName[] = ["copy", "replace-selection", "insert-after-selection", "open-url", "speak", "close"];
 /** Fields the core/diff-review view sends with "explain" (see packages/view-kit/views/diff-review/app.ts). */
 const EXPLAIN_PAYLOAD = new Set(["changeId", "before", "after", "context", "contextAfter", "locale"]);
 /** Output fields of the steps this tool uses. */

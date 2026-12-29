@@ -108,6 +108,7 @@ enum CommandIcons {
         "close": "xmark",
         "edit": "pencil",
         "swap": "arrow.up.arrow.down",
+        "speak": "speaker.wave.2",
     ]
 
     static func image(for icon: String?, label: String) -> NSImage? {

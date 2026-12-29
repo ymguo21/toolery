@@ -45,7 +45,7 @@ import { createNodeTransport, type HttpRecord } from "./transport.ts";
 /** Every core step, keyed "core/<name>". */
 export const CORE_STEPS: { [name: string]: StepDefinition } = { ...runtimeSteps, ...textSteps, ...diffSteps };
 
-/** Performs the actions that need the page: copy, replace-selection, insert-after-selection, open-url, close. */
+/** Performs the actions that need the page: copy, replace-selection, insert-after-selection, open-url, speak, close. */
 export interface PageActions {
   perform(action: ActionName, payload: JsonObject, context: { runId: string; toolId: string }): Promise<Json>;
 }

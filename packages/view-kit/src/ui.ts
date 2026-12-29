@@ -53,6 +53,22 @@ export async function copyText(view: TooleryView, snapshot: ViewSnapshot | null,
   }
 }
 
+/**
+ * Reads `text` aloud through the host, in place of whatever it is reading;
+ * empty text stops it. `language` is a BCP 47 tag; without one (or with "und")
+ * the host detects the language. Resolves true once reading has started or
+ * stopped, false when the manifest does not allow `speak` or the host refused.
+ */
+export async function speakText(view: TooleryView, snapshot: ViewSnapshot | null, text: string, language?: string | null): Promise<boolean> {
+  if (!snapshot?.tool.actions.includes("speak")) return false;
+  try {
+    await view.act("speak", language && language !== "und" ? { text, language } : { text });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Asks the host to close the panel, if the manifest allows it. */
 export function requestClose(view: TooleryView, snapshot: ViewSnapshot | null): void {
   if (snapshot && !snapshot.tool.actions.includes("close")) return;

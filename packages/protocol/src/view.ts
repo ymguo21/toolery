@@ -116,6 +116,7 @@ export const COMMAND_ICONS = [
   "close",
   "edit",
   "swap",
+  "speak",
 ] as const;
 
 export type CommandIcon = (typeof COMMAND_ICONS)[number];
@@ -207,6 +208,12 @@ export type RuntimeToViewMessage =
  *   replace-selection       { text: string }   replaces the text the input was taken from
  *   insert-after-selection  { text: string }
  *   open-url                { url: string }    the host shows the address and asks the user first
+ *   speak                   { text: string; language?: string }
+ *                                              reads the text aloud, offline, in place of whatever is being read;
+ *                                              text that is empty or only whitespace stops reading. `language` is a
+ *                                              BCP 47 tag; without it the host detects the language. Answered as
+ *                                              soon as reading starts or stops, not when it ends. Closing the panel
+ *                                              stops it.
  *   close                   {}                 closes the panel and cancels the run if it is still going
  */
 export type ViewToRuntimeMessage =

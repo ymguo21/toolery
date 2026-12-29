@@ -73,6 +73,7 @@ struct Strings {
             case "replace-selection": return t("替换选中的文字", "replace the selected text")
             case "insert-after-selection": return t("在选中的文字后面插入", "insert text after the selection")
             case "open-url": return t("打开网页链接（先问你）", "open web links (asking you first)")
+            case "speak": return t("朗读文字", "read text aloud")
             case "close": return t("关闭面板", "close the panel")
             default: return action
             }

@@ -99,7 +99,7 @@ export interface ToolIcon {
 }
 
 /** What the view may ask the host to do. Payloads: see ViewToRuntimeMessage in view.ts. */
-export type ActionName = "copy" | "replace-selection" | "insert-after-selection" | "open-url" | "close";
+export type ActionName = "copy" | "replace-selection" | "insert-after-selection" | "open-url" | "speak" | "close";
 
 /**
  * Lets the user keep working on a finished result by typing below it. For

@@ -29,6 +29,7 @@ export const ICON_GLYPHS: { readonly [icon: string]: string } = {
   close: "✕",
   edit: "✎",
   swap: "⇅",
+  speak: "♪",
 };
 
 export interface CommandGroup {

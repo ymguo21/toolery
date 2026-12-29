@@ -11,10 +11,11 @@
 
 import type { CommandShortcut, TooleryView, ViewSnapshot } from "@toolery/protocol";
 import type { CommandBar, CommandSpec } from "./commands.ts";
+import type { SpeechControl } from "./speech.ts";
 import { copyText, el, renderError, requestClose } from "./ui.ts";
 import { t } from "./i18n.ts";
 
-export { el, button, copyText, requestClose, openUrl, renderError, autoGrow } from "./ui.ts";
+export { el, button, copyText, speakText, requestClose, openUrl, renderError, autoGrow } from "./ui.ts";
 export {
   createCommandBar,
   formatShortcut,
@@ -25,6 +26,7 @@ export {
   type CommandBarOptions,
   type CommandSpec,
 } from "./commands.ts";
+export { SpeechControl, speakButton, updateSpeakButton, selectedText, headwordOf } from "./speech.ts";
 export { applyTheme } from "./theme.ts";
 export { t, pickStrings, errorText, localize, languageName, type MessageKey } from "./i18n.ts";
 export { COPIED_FEEDBACK_MS } from "./constants.ts";
@@ -35,13 +37,14 @@ export { RevisionTracker, revisionEdits, markEdits, markRevision, clearMarks, re
 /**
  * The shortcuts every tool shares, so a key does the same thing everywhere:
  * ⌘C copies the result (selected text is copied as usual), ⌘↩ writes it over
- * the selection, ⌘R makes the result again, Esc closes the panel. Stopping a
- * run has no shortcut: closing the panel stops it.
+ * the selection, ⌘R makes the result again, ⌥⌘S reads aloud (again: stops), Esc
+ * closes the panel. Stopping a run has no shortcut: closing the panel stops it.
  */
 export const SHORTCUTS = {
   copy: { key: "c", mod: true },
   replace: { key: "Enter", mod: true },
   rerun: { key: "r", mod: true },
+  speak: { key: "s", mod: true, alt: true },
   close: { key: "Escape" },
 } satisfies { [name: string]: CommandShortcut };
 
@@ -176,6 +179,35 @@ export function replaceCommand(
       shortcut: SHORTCUTS.replace,
       group: "output",
       run: options.run,
+    },
+  ];
+}
+
+/**
+ * ⌥⌘S: reads aloud, or stops whatever the view is reading. Only for a tool
+ * that may `speak`. `what` says what to read when the command runs: the text,
+ * its language when known, and its id in `speech`.
+ */
+export function speakCommand(
+  snapshot: ViewSnapshot,
+  speech: SpeechControl,
+  options: { enabled: boolean; what: () => { id: string; text: string; language?: string | null } },
+): CommandSpec[] {
+  if (!snapshot.tool.actions.includes("speak")) return [];
+  const speaking = speech.speaking !== null;
+  return [
+    {
+      id: "speak",
+      label: t(snapshot.locale, speaking ? "stopSpeaking" : "speak"),
+      icon: speaking ? "cancel" : "speak",
+      enabled: speaking || options.enabled,
+      shortcut: SHORTCUTS.speak,
+      group: "output",
+      run: () => {
+        if (speech.speaking !== null) return speech.stop();
+        const { id, text, language } = options.what();
+        speech.toggle(id, text, language);
+      },
     },
   ];
 }

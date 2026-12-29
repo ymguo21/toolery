@@ -51,7 +51,7 @@ final class ToolbarTests: XCTestCase {
     func testEveryProtocolIconHasASymbol() {
         // COMMAND_ICONS in packages/protocol/src/view.ts.
         let names = ["copy", "replace", "insert", "accept", "reject", "accept-all", "reject-all", "undo", "redo",
-                     "previous", "next", "explain", "explain-all", "retry", "cancel", "close", "edit", "swap"]
+                     "previous", "next", "explain", "explain-all", "retry", "cancel", "close", "edit", "swap", "speak"]
         XCTAssertEqual(Set(CommandIcons.symbols.keys), Set(names))
         for name in names {
             XCTAssertNotNil(CommandIcons.image(for: name, label: name), "no SF Symbol for \(name)")
@@ -484,6 +484,10 @@ final class ToolsTests: XCTestCase {
             XCTAssertThrowsError(try ActionPayload.webURL(["url": .string(refused)]).get(), refused) { XCTAssertEqual(($0 as? ErrorInfo)?.code, "permission_denied") }
         }
         XCTAssertThrowsError(try ActionPayload.webURL([:]).get()) { XCTAssertEqual(($0 as? ErrorInfo)?.code, "bad_request") }
+
+        XCTAssertEqual(try ActionPayload.speech(["text": "Hello", "language": "en-GB"]).get(), ActionPayload.Speech(text: "Hello", language: "en-GB"))
+        XCTAssertEqual(try ActionPayload.speech(["text": ""]).get(), ActionPayload.Speech(text: "", language: nil))
+        XCTAssertThrowsError(try ActionPayload.speech(["language": "en"]).get()) { XCTAssertEqual(($0 as? ErrorInfo)?.code, "bad_request") }
     }
 
     func testParamFieldsFromSpecs() throws {
@@ -643,5 +647,72 @@ final class FakeServicesTests: XCTestCase {
         let ref = try ImageStore().put(png)
         XCTAssertEqual(ref.width, 360)
         XCTAssertEqual(ref.height, 120)
+    }
+}
+
+/// The shell with fake services and the bundled tools: what a view asks to
+/// be read aloud never outlives the panel it was asked from.
+final class SpeechTests: XCTestCase {
+    private var speech: FakeSpeechService!
+    private var hotkeys: FakeHotkeyCenter!
+    private var shell: TooleryShell!
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        _ = NSApplication.shared
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("toolery-speech-\(UUID().uuidString)", isDirectory: true)
+        speech = FakeSpeechService()
+        hotkeys = FakeHotkeyCenter()
+        shell = TooleryShell(
+            services: ShellServices(selection: FakeSelectionService(text: "serendipity"), capture: FakeCaptureService(), tools: FakeToolSettings(), hotkeys: hotkeys, speech: speech),
+            settings: SettingsStore(url: folder.appendingPathComponent("settings.json")))
+        try shell.start()
+    }
+
+    override func tearDown() {
+        shell.shutdown()
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func perform(_ action: String, _ payload: JSONValue = [:]) -> Result<String, ErrorInfo>? {
+        var answer: Result<String, ErrorInfo>?
+        shell.perform(action, payload: payload) { answer = $0 }
+        return answer
+    }
+
+    /// Opens a result with the tool's hotkey and starts reading once its session is there.
+    private func openAndSpeak() {
+        hotkeys.pressTool("explain")
+        let deadline = Date().addingTimeInterval(10)
+        while speech.speaking == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            _ = perform("speak", ["text": "serendipity", "language": "en"])
+        }
+        XCTAssertEqual(speech.speaking, "serendipity")
+        XCTAssertEqual(speech.language, "en")
+    }
+
+    func testAnswersAtOnceReplacesAndStops() throws {
+        openAndSpeak()
+        XCTAssertEqual(try perform("speak", ["text": "another"])?.get(), "null")
+        XCTAssertEqual(speech.speaking, "another")
+        XCTAssertNil(speech.language)
+        XCTAssertEqual(try perform("speak", ["text": " "])?.get(), "null")
+        XCTAssertNil(speech.speaking)
+        XCTAssertThrowsError(try perform("speak")?.get()) { XCTAssertEqual(($0 as? ErrorInfo)?.code, "bad_request") }
+    }
+
+    func testClosingThePanelStopsReadingAndALateRequestDoesNotStartIt() throws {
+        openAndSpeak()
+        XCTAssertEqual(try perform("close")?.get(), "null")
+        XCTAssertNil(speech.speaking)
+        XCTAssertEqual(try perform("speak", ["text": "late"])?.get(), "null")
+        XCTAssertNil(speech.speaking)
+    }
+
+    func testAnotherToolStopsReading() {
+        openAndSpeak()
+        hotkeys.pressTool("translate")
+        XCTAssertNil(speech.speaking)
     }
 }

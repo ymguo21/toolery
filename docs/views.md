@@ -120,7 +120,7 @@ view-kit holds what views share. Import only the subpath you need, so a view tha
 | Import | Contents |
 |---|---|
 | `@toolery/view-kit` | Everything below, plus Markdown and math: `renderMarkdown`, `createMarkdownView`, `hostMarkdown` (Markdown whose links and code-copy buttons go through the host), `ReasoningBlock`, `FollowUpThread` and `markdownAnswers`, `renderMath`, `normalizeMathDelimiters`, `highlightCode`, `setHtml`, `interceptLinks`, `isAllowedUrl`, `escapeHtml`, `constants`. |
-| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `replaceCommand`, `closeCommand`, `copyWithFeedback`, `SHORTCUTS`, `RevisionTracker`, `markRevision`, `revisionEdits`, `markEdits`, `clearMarks`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
+| `@toolery/view-kit/page` | Page pieces without Markdown or KaTeX: `el`, `button`, `copyText`, `speakText`, `requestClose`, `openUrl`, `renderError`, `StatusLine`, `ErrorArea`, `createCommandBar`, `cancelCommand`, `retryCommand`, `replaceCommand`, `closeCommand`, `speakCommand`, `SpeechControl`, `speakButton`, `updateSpeakButton`, `selectedText`, `headwordOf`, `copyWithFeedback`, `SHORTCUTS`, `RevisionTracker`, `markRevision`, `revisionEdits`, `markEdits`, `clearMarks`, `stringProp`, `stringListProp`, `applyTheme`, `t`, `pickStrings`, `errorText`, `localize`, `languageName`. |
 | `@toolery/view-kit/math` | `renderMath`, `adaptTex`, `setHtml`: formulas without Markdown. |
 | `@toolery/view-kit/testing` | `harness`, `snapshot`, `key`, `tick` for tests. |
 | `@toolery/view-kit/styles/base.css` | Tokens, controls, cards, Markdown and KaTeX styles. `…/styles/tokens.css` and `…/styles/commandbar.css` on their own. |
@@ -131,6 +131,7 @@ Notes on the pieces most views use:
 - Markdown is rendered with HTML off and cleaned by an allow-list. Links are kept only for `http`, `https` and `mailto`; remote images become links, so nothing is fetched. Formulas are found before Markdown sees them and rendered with KaTeX (`$…$`, `$$…$$`, `\(…\)`, `\[…\]` and bare environments); a formula that does not render shows its source.
 - `applyTheme(snapshot)` sets `data-theme` and `color-scheme` on the document from the snapshot. Call it on every snapshot.
 - `t(locale, key)` and `errorText(locale, code)` return view-kit's strings in English or Simplified Chinese: the words of the shared pieces (Copy, Retry, Cancel, Close, …); `errorText` explains an [error code](tool-reference.md#errors) to the user. Keep your view's own words in a table of its own and pick it with `pickStrings(snapshot.locale, { en, zh })`, which chooses as `t` does; `tools/translate/view/strings.ts` is an example.
+- `speakText(view, snapshot, text, language?)` reads text aloud through the `speak` action, and does nothing when the manifest does not allow it. For buttons that start and stop, keep one `SpeechControl` per view: `toggle(id, text, language?)` starts reading or stops what has that id, and `speaking` says which id is being read. The host does not report the end of reading, so the control estimates it from the length of the text. `speakButton` and `updateSpeakButton` make the speaker button and keep it current; `tools/translate/view/app.ts` is an example.
 - `ErrorArea` shows the run's error with a retry button; `StatusLine` shows "Working…" while nothing has arrived yet.
 
 ## Follow-ups
@@ -196,12 +197,12 @@ bar.refresh();
 
 Rules both toolbars follow:
 
-- `icon` names what a command means, not a picture: `copy`, `replace`, `insert`, `accept`, `reject`, `accept-all`, `reject-all`, `undo`, `redo`, `previous`, `next`, `explain`, `explain-all`, `retry`, `cancel`, `close`, `edit`, `swap`. A host that does not know a name shows the label alone.
+- `icon` names what a command means, not a picture: `copy`, `replace`, `insert`, `accept`, `reject`, `accept-all`, `reject-all`, `undo`, `redo`, `previous`, `next`, `explain`, `explain-all`, `retry`, `cancel`, `close`, `edit`, `swap`, `speak`. A host that does not know a name shows the label alone.
 - `shortcut` is `{ key, mod?, shift?, alt? }`, with `key` a `KeyboardEvent.key` value; `mod` is ⌘ on macOS and Ctrl elsewhere. Shortcuts without `mod` (other than Escape) are ignored while the focus is in a text field, and so are the standard editing shortcuts (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A), which keep their editing meaning there. ⌘C also leaves selected text to the system's copy. Every shortcut is ignored while an input method is composing. When two enabled commands share a shortcut, the earlier one gets it.
 - At most one command should be `primary`. Commands with the same `group` are drawn together; a host short of room moves the last groups into an overflow menu, so put Close last.
 - Declare the complete list every time; a command that disappears is removed.
 
-`SHORTCUTS` has the shortcuts every tool shares, so a key does the same thing in each: copy ⌘C, replace the selection ⌘↩, make the result again ⌘R, close Esc. Stopping a run has no key (Esc closes the panel, which stops it). `cancelCommand`, `retryCommand`, `replaceCommand` and `closeCommand` return the usual commands for a snapshot. Use these rather than keys of your own; a view-specific key should be one without a modifier that only makes sense in that view (grammar review's ↑ ↓ ↩ ⌫).
+`SHORTCUTS` has the shortcuts every tool shares, so a key does the same thing in each: copy ⌘C, replace the selection ⌘↩, make the result again ⌘R, read aloud ⌥⌘S, close Esc. Stopping a run has no key (Esc closes the panel, which stops it). `cancelCommand`, `retryCommand`, `replaceCommand`, `speakCommand` and `closeCommand` return the usual commands for a snapshot. Use these rather than keys of your own; a view-specific key should be one without a modifier that only makes sense in that view (grammar review's ↑ ↓ ↩ ⌫).
 
 The snapshot also carries two display settings: `textSize` (`applyTheme` sets it on the page; content sizes in the stylesheet should be written as `calc(<size> * var(--tb-text-scale))`), and `markRevisions`. `RevisionTracker` tells a view which version a follow-up revision replaced, and `markRevision` marks the changed words in rendered content.
 
@@ -218,7 +219,7 @@ and follow these conventions:
 - **Transparent background, the main result open on the panel.** The page background stays transparent so the panel's material shows through. The main result (the translation, the review, the preview, the Markdown answer) sits directly on it in `.tb-card-open`, which has no fill or border. Secondary content (an editable source, a list of changes) goes in translucent `.tb-card`s with a hairline border; `.tb-card.tb-card-elevated` is a brighter card for content that needs to stand out. Wrap the page in `.tb-view`.
 - **System colours through tokens.** Colours are CSS variables. In WKWebView they map to the system's semantic colours (label, secondary label, separator, control accent), and `applyTheme` makes them follow the snapshot's theme even when the system appearance differs; other engines use close approximations.
 - **The toolbar is for actions on the whole result.** Put there what acts on the whole session or text (Replace original, Accept all, Explain all), with at most one primary command, and the parameter controls. Leave out repeated Copy buttons, Retry (the error panel has it) and Close (Esc): declare those with `toolbar: false`.
-- **Card headers are for actions on that card.** A small copy button (`.tb-card-btn`, with `.tb-copied` for the confirmation), an edit toggle, a language pill. Header structure: `.tb-pane-header` with `.tb-pane-header-left` (holding `.tb-pane-title`) and `.tb-pane-header-right`.
+- **Card headers are for actions on that card.** A small copy button (`.tb-card-btn`, with `.tb-copied` for the confirmation), a speaker button (`speakButton`), an edit toggle, a language pill. Header structure: `.tb-pane-header` with `.tb-pane-header-left` (holding `.tb-pane-title`) and `.tb-pane-header-right`.
 - **Editable text reruns on Enter.** In a field the user edits, Enter runs again (`view.rerun({ text })`) and Shift+Enter inserts a line break. Ignore Enter while an input method is composing (`event.isComposing`).
 
 Tokens (`styles/tokens.css`):
@@ -232,7 +233,7 @@ Classes (`styles/base.css`):
 
 - layout and cards: `.tb-view`, `.tb-card-open`, `.tb-card`, `.tb-card-elevated`, `.tb-content`
 - card header: `.tb-pane-header`, `.tb-pane-header-left`, `.tb-pane-header-right`, `.tb-pane-title`
-- pills and small buttons: `.tb-pill`, `.tb-pill-accent`, `.tb-pill-button`, `.tb-card-btn`, `.tb-copied`
+- pills and small buttons: `.tb-pill`, `.tb-pill-accent`, `.tb-pill-button`, `.tb-card-btn`, `.tb-copied`, `.tb-speak-btn` with `.tb-speaking`
 - a copy button with a menu of formats: `.tb-split-copy` holding `.tb-card-btn`, `.tb-split-caret` and `.tb-copy-menu` with `.tb-copy-menu-item`; when Copy is in the toolbar, a "Copy as" `.tb-card-btn` opens the same `.tb-copy-menu`
 - reasoning, status and errors: `.tb-reasoning`, `.tb-status` with `.tb-spinner`, `.tb-error`
 
@@ -240,9 +241,9 @@ How the bundled views apply this:
 
 | View | Toolbar | First card | Second card |
 |---|---|---|---|
-| `core/markdown` | the controls its `params` prop names; Copy (primary) | reasoning, collapsed, when there is any | the Markdown answer (open) |
+| `core/markdown` | the controls its `params` prop names; Read aloud, when `speak` is allowed; Copy (primary) | reasoning, collapsed, when there is any | the Markdown answer (open) |
 | `core/diff-review` | the controls its `params` prop names (grammar-review: `strength`); Accept all, Explain all, Replace original (primary) | the text with inline changes (open), with copy and edit | the list of changes, each with its decision and explanation |
-| translate (`tools/translate/view/`) | target language; Replace original (primary) | the editable source, Enter translates again | the translation (open) |
+| translate (`tools/translate/view/`) | target language; Replace original (primary) | the editable source, Enter translates again, with read aloud and copy | the translation (open), with read aloud and copy |
 | formula-latex (`tools/formula-latex/view/`) | source image toggle, for screenshots | the rendered preview (open) | the editable LaTeX source, Enter renders, copy with a format menu |
 | table-extract (`tools/table-extract/view/`) | source image toggle, for screenshots; Copy (primary, in the format the `copyFormat` parameter sets) | the tables (open), filled in row by row while the answer streams, with "Copy as" for the other formats, the model's note and a warning when the answer was cut off | none |
 

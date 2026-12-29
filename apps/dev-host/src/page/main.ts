@@ -9,6 +9,7 @@
 import type { FollowUpState, ParamSpec, ViewToolbar } from "@toolery/protocol";
 import { FRAME_CHANNEL } from "@toolery/view-bridge";
 import { followUpBar } from "./follow-up-model.ts";
+import { speak, stopSpeaking } from "./speech.ts";
 import { localized, setLocale, tr, translatePage } from "./strings.ts";
 import { renderNativeToolbar, toolbarShortcut } from "./toolbar.ts";
 
@@ -494,6 +495,7 @@ async function runTool(tool: ToolInfo): Promise<void> {
   }
   try {
     const result = await api<{ panelId: string; viewUrl: string | null; viewProblem: string | null }>("/api/run", { toolId: tool.id, input: built.input });
+    stopSpeaking();
     panel = { id: result.panelId, toolId: tool.id, selection: built.selection, queue: Promise.resolve(), toolbar: null, params: null, followUp: null };
     pipeline = null;
     renderPipeline();
@@ -514,6 +516,7 @@ async function runTool(tool: ToolInfo): Promise<void> {
 
 function closePanelUi(): void {
   panel = null;
+  stopSpeaking();
   $("panel").hidden = true;
   $("panel-empty").hidden = false;
   ($("frame") as HTMLIFrameElement).removeAttribute("src");
@@ -582,6 +585,10 @@ async function perform(action: string, payload: JsonObject): Promise<Json> {
       window.open(url, "_blank", "noopener,noreferrer");
       return { opened: true };
     }
+    case "speak":
+      // A request that arrives after its panel closed must not start reading.
+      if (panel) speak(text, typeof payload.language === "string" ? payload.language : undefined);
+      return null;
     default:
       throw { code: "bad_request", message: `Unknown action ${action}` };
   }

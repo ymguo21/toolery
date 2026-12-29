@@ -25,7 +25,7 @@ export const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 export const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 /** Step ids that would be ambiguous with reference roots. */
 export const RESERVED_STEP_IDS: readonly string[] = ["input", "params", "steps", "event", "settings"];
-export const KNOWN_ACTIONS: readonly ActionName[] = ["copy", "replace-selection", "insert-after-selection", "open-url", "close"];
+export const KNOWN_ACTIONS: readonly ActionName[] = ["copy", "replace-selection", "insert-after-selection", "open-url", "speak", "close"];
 export const ICON_COLORS: readonly IconColor[] = ["blue", "green", "purple", "orange", "red", "pink", "teal", "yellow", "gray"];
 const CORE_REF = /^core\/[a-z0-9][a-z0-9-]*$/;
 

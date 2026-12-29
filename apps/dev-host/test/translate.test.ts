@@ -38,7 +38,7 @@ describe("translate tool", () => {
       kind: "sentence",
     });
     expect(view.lastSnapshot()!.tool).toMatchObject({ id: "translate", name: "Translate" });
-    expect(view.lastSnapshot()!.tool.actions).toEqual(["copy", "replace-selection", "close"]);
+    expect(view.lastSnapshot()!.tool.actions).toEqual(["copy", "replace-selection", "speak", "close"]);
   });
 
   it("uses the translation prompt for a single word as for a sentence", async () => {
@@ -133,9 +133,11 @@ describe("translate tool", () => {
     const replaced = await view.act("replace-selection", { text: FAKE_TRANSLATION });
     expect(replaced.result.ok).toBe(true);
     expect(t.page.actions).toMatchObject([{ action: "replace-selection", payload: { text: FAKE_TRANSLATION }, toolId: "translate" }]);
+    expect((await view.act("speak", { text: FAKE_TRANSLATION, language: "zh-Hans" })).result.ok).toBe(true);
+    expect(t.page.actions[1]).toMatchObject({ action: "speak", payload: { text: FAKE_TRANSLATION, language: "zh-Hans" }, toolId: "translate" });
     const refused = await view.act("open-url", { url: "https://example.com" });
     expect(refused.result).toMatchObject({ ok: false, error: { code: "permission_denied" } });
-    expect(t.page.actions).toHaveLength(1);
+    expect(t.page.actions).toHaveLength(2);
   });
 
   it("rejects an image input, which this tool does not take", async () => {

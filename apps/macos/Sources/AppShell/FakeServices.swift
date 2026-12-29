@@ -28,7 +28,9 @@ extension TooleryShell {
 
 extension ShellServices {
     public static func fake() -> ShellServices {
-        ShellServices(selection: FakeSelectionService(), capture: FakeCaptureService(), tools: FakeToolSettings(), hotkeys: FakeHotkeyCenter())
+        ShellServices(
+            selection: FakeSelectionService(), capture: FakeCaptureService(), tools: FakeToolSettings(), hotkeys: FakeHotkeyCenter(),
+            speech: FakeSpeechService())
     }
 }
 
@@ -103,6 +105,29 @@ public final class FakeCaptureService: CaptureService {
         (formula as NSString).draw(at: NSPoint(x: 24, y: 40), withAttributes: [.font: NSFont.systemFont(ofSize: 32), .foregroundColor: NSColor.black])
         NSGraphicsContext.restoreGraphicsState()
         return bitmap.representation(using: .png, properties: [:])
+    }
+}
+
+/// Makes no sound: remembers what it was asked to read, and "reads" it until it is stopped.
+public final class FakeSpeechService: SpeechService {
+    /// What is being read; nil after a stop.
+    public private(set) var speaking: String?
+    /// The language given with it.
+    public private(set) var language: String?
+
+    public init() {}
+
+    public func speak(_ text: String, language: String?) {
+        stop()
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        NSLog("Toolery (fake): speak %@ (%@)", text, language ?? "no language")
+        speaking = text
+        self.language = language
+    }
+
+    public func stop() {
+        speaking = nil
+        language = nil
     }
 }
 
