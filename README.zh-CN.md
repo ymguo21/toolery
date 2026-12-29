@@ -46,7 +46,7 @@ Toolery 不去猜你需要哪些工具。它给你一套造工具的机器，让
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/zh/list-dark.webp">
-        <img src="docs/images/screenshots/zh/list-light.webp" width="100%" alt="选中文字旁的 Toolery 面板，列出公式转 LaTeX、英语语法检查、翻译和总结，各自带有快捷键">
+        <img src="docs/images/screenshots/zh/list-light.webp" width="100%" alt="选中文字后打开的 Toolery 面板，列出解释、公式转 LaTeX、英语语法检查、提取表格、翻译和总结，各自标着快捷键">
       </picture>
       <br><sub>一个快捷键，在鼠标旁打开你的所有工具。</sub>
     </td>
