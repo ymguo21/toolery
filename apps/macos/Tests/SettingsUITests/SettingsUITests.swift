@@ -71,6 +71,13 @@ final class SettingsControllerTests: XCTestCase {
         XCTAssertEqual(again.model.display.palette, "paper")
     }
 
+    func testReloadReadsTheDisplaySettingsAgain() {
+        XCTAssertEqual(controller.model.display.palette, "neutral")
+        DisplaySettings(textSize: "larger", palette: "slate").save(scratch.defaults)
+        controller.model.reload()
+        XCTAssertEqual(controller.model.display, DisplaySettings(textSize: "larger", palette: "slate"))
+    }
+
     func testEveryPaletteHasANameInBothLanguages() {
         for language in ["zh-Hans", "en"] {
             let names = DisplaySettings.palettes.map(Strings(language: language).paletteName)

@@ -98,6 +98,17 @@ function contrast(color: Color, ground: Color): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
+describe("Increase Contrast", () => {
+  it("strengthens the same colours by the same amount in tokens.css and in Zones.swift", () => {
+    const block = css.slice(css.indexOf("@media (prefers-contrast: more)"));
+    for (const name of ["line", "hairline", "secondaryText", "faintText", "fieldEdge"] as const) {
+      const alpha = Number(new RegExp(`dynamic\\(\\\\.${name}, strong: ([\\d.]+)\\)`).exec(swift)?.[1]);
+      const value = new RegExp(`--tb-${TOKENS[name]}: ([^;]+);`).exec(block)?.[1];
+      expect(value, name).toBe(alpha === 1 ? "var(--tb-fg)" : `color-mix(in srgb, var(--tb-fg) ${Math.round(alpha * 100)}%, transparent)`);
+    }
+  });
+});
+
 describe.each([...PALETTES])("the %s palette", (palette) => {
   it.each(THEMES)("has the same colours in tokens.css and in Zones.swift (%s)", (theme) => {
     for (const [name, token] of Object.entries(TOKENS)) {

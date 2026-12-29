@@ -55,6 +55,7 @@ final class SettingsModel: ObservableObject {
     /// Reads everything again; called each time the window opens.
     func reload() {
         settings = store.current()
+        display = DisplaySettings.load(defaults)
         fileProblem = store.problem
         saveError = nil
         refreshKeys()

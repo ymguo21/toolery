@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { harness, snapshot, tick } from "../src/testing.ts";
 import { startMarkdownView } from "../views/markdown/app.ts";
+import { layOutEntry } from "../views/markdown/entry.ts";
 
 describe("a dictionary entry in core/markdown", () => {
   let root: HTMLElement;
@@ -43,6 +44,31 @@ describe("a dictionary entry in core/markdown", () => {
     expect(content().querySelectorAll(".tb-entry-example")).toHaveLength(2);
     expect(content().querySelectorAll(".tb-entry-senses")).toHaveLength(1);
     expect(texts(".tb-entry-translation")).toEqual(["熟透的番茄。"]);
+  });
+
+  it("takes a label with its colon outside the bold text for a label, not for the first sentence", () => {
+    const h = mount();
+    for (const label of ["**Examples**:", "**例句**：", "**Examples:**", "**Examples** :"]) {
+      h.push(snapshot({ props: { text: ENTRY.replace("**Examples**", label) } }));
+      expect(texts(".tb-entry-translation"), label).toEqual(["我每天跑步。", "他去跑步了。"]);
+    }
+    // Bold text that opens a sentence is no label.
+    h.push(snapshot({ props: { text: ENTRY.replace("**Examples**\nI *run* every day.", "**Run** every day.") } }));
+    expect(texts(".tb-entry-translation")).toEqual(["我每天跑步。", "他去跑步了。"]);
+  });
+
+  it("takes the layout off unchanged blocks when the heading stops being a headword", () => {
+    const h = mount();
+    h.push(snapshot({ props: { text: ENTRY } }));
+    const list = content().querySelector("ul")!;
+    expect(list.classList.contains("tb-entry-senses")).toBe(true);
+    layOutEntry(content(), () => null);
+    expect(content().querySelector("ul")).toBe(list);
+    expect(content().classList.contains("tb-entry")).toBe(false);
+    expect(content().querySelector(".tb-entry-senses, .tb-entry-example")).toBeNull();
+    layOutEntry(content(), () => "run");
+    expect(list.classList.contains("tb-entry-senses")).toBe(true);
+    expect(texts(".tb-entry-translation")).toEqual(["我每天跑步。", "他去跑步了。"]);
   });
 
   it("follows the entry as it streams, and stays off ordinary answers", async () => {

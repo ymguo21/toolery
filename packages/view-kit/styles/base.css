@@ -225,7 +225,7 @@
 .tb-format > .tb-kbd {
   margin-right: -4px;
 }
-/* "Copied" takes the place of the name without changing the button's width. */
+/* "Copied", or a cross, takes the place of the name without changing the button's width. */
 .tb-format-faces {
   display: grid;
   justify-items: center;
@@ -236,7 +236,8 @@
 .tb-format-faces > [data-label]::after {
   content: attr(data-label);
 }
-.tb-format:not(.tb-copied, .tb-failed) .tb-format-done,
+.tb-format:not(.tb-copied) .tb-format-done,
+.tb-format:not(.tb-failed) .tb-format-fail,
 .tb-format.tb-copied .tb-format-name,
 .tb-format.tb-failed .tb-format-name {
   visibility: hidden;

@@ -285,22 +285,75 @@ final class ZoneLayoutTests: XCTestCase {
         XCTAssertFalse(ToolbarView.fitsSegments(options("Only what is wrong", "Rewrite for fluency")))
     }
 
+    /// Lays the toolbar out at `width` and returns what shows, from the left, having checked that it is in the bar and nothing overlaps.
+    private func laidOut(_ bar: ToolbarView, width: CGFloat, file: StaticString = #filePath, line: UInt = #line) -> [NSView] {
+        bar.frame = NSRect(x: 0, y: 0, width: width, height: PanelGeometry.toolbarHeight)
+        bar.needsLayout = true
+        bar.layoutSubtreeIfNeeded()
+        let shown = bar.subviews.filter { !$0.isHidden && !($0 is ZoneFill) }.sorted { $0.frame.minX < $1.frame.minX }
+        for view in shown {
+            XCTAssertGreaterThan(view.frame.width, 0, "\(view) at \(width)", file: file, line: line)
+            XCTAssertGreaterThanOrEqual(view.frame.minX, 0, "\(view) at \(width)", file: file, line: line)
+            XCTAssertLessThanOrEqual(view.frame.maxX, width, "\(view) at \(width)", file: file, line: line)
+        }
+        for (left, right) in zip(shown, shown.dropFirst()) {
+            XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX, "\(left) and \(right) at \(width)", file: file, line: line)
+        }
+        return shown
+    }
+
+    func testALongParameterGivesWayInANarrowToolbar() throws {
+        let strength = ParamField(name: "strength", label: "How much to change", kind: .choice([
+            .init(value: "errors", label: "Fix errors only"), .init(value: "fluency", label: "Fix errors and awkward wording"),
+        ]))
+        let bar = ToolbarView(strings: Strings(locale: "en"), toolTitle: "English grammar", badge: ToolBadge(icon: nil))
+        bar.update(try XCTUnwrap(ToolbarSpec.parse(#"""
+        {"params":["strength"],"commands":[
+          {"id":"accept-all","label":"Accept all","icon":"accept-all","group":"all"},{"id":"explain-all","label":"Explain all","icon":"explain-all","group":"all"},
+          {"id":"copy","label":"Copy","icon":"copy","group":"output"},{"id":"replace","label":"Replace","primary":true,"group":"output"}]}
+        """#)), fields: ["strength": strength])
+        bar.setValues(["strength": "fluency"])
+        let popup = try XCTUnwrap(bar.subviews.compactMap { $0 as? NSPopUpButton }.first)
+
+        _ = laidOut(bar, width: 900)
+        let whole = popup.frame.width
+        let narrow = laidOut(bar, width: PanelGeometry.minResultSize.width)
+        XCTAssertEqual((narrow.last as? NSButton)?.title, "Replace")
+        XCTAssertTrue(narrow.contains { $0.accessibilityLabel() == Strings(locale: "en").more }, "the other commands are in the menu")
+        XCTAssertTrue(narrow.contains(popup))
+        XCTAssertLessThan(popup.frame.width, whole)
+        XCTAssertGreaterThanOrEqual(popup.frame.width, 56)
+        XCTAssertEqual(popup.lineBreakMode, .byTruncatingTail)
+        _ = laidOut(bar, width: 900)
+        XCTAssertEqual(popup.frame.width, whole, "it takes its width back")
+    }
+
+    func testMoreParametersThanFitNeverOverlap() throws {
+        let long = ParamField.Kind.choice(["one", "two", "three"].map { .init(value: $0, label: "A rather long option, number \($0)") })
+        let kinds: [ParamField.Kind] = [long, .toggle, .text, long, .number(min: nil, max: nil)]
+        let fields = Dictionary(uniqueKeysWithValues: kinds.enumerated().map { ("p\($0)", ParamField(name: "p\($0)", label: "Parameter \($0)", kind: $1)) })
+        let bar = ToolbarView(strings: Strings(locale: "en"), toolTitle: "Everything", badge: ToolBadge(icon: nil))
+        bar.update(try XCTUnwrap(ToolbarSpec.parse(#"{"params":["p0","p1","p2","p3","p4"],"commands":[{"id":"swap","label":"Swap","group":"a"},{"id":"copy","label":"Copy","primary":true,"group":"b"}]}"#)), fields: fields)
+        for width in stride(from: PanelGeometry.minResultSize.width, through: 1200, by: 40) {
+            XCTAssertEqual((laidOut(bar, width: width).last as? NSButton)?.title, "Copy")
+        }
+        XCTAssertEqual(laidOut(bar, width: 1200).count, 3 + 6 + 1, "pin, name, a command, every parameter and the primary command")
+    }
+
+    func testShrunkWidthsShareWhatIsMissing() {
+        XCTAssertEqual(ToolbarLayout.shrunk([100, 40], minimums: [50, 40], available: 200), [100, 40])
+        XCTAssertEqual(ToolbarLayout.shrunk([100, 40], minimums: [50, 40], available: 120), [80, 40])
+        XCTAssertEqual(ToolbarLayout.shrunk([150, 100], minimums: [50, 50], available: 175), [100, 75])
+        XCTAssertEqual(ToolbarLayout.shrunk([100, 40], minimums: [50, 40], available: 10), [50, 40], "never below the minimum")
+    }
+
     func testThePrimaryCommandKeepsItsPlaceInANarrowToolbar() throws {
         let bar = ToolbarView(strings: Strings(locale: "en"), toolTitle: "A tool with a long name", badge: ToolBadge(icon: nil))
         let others = (0..<8).map { #"{"id":"c\#($0)","label":"Command \#($0)","group":"g\#($0)"}"# }.joined(separator: ",")
         let spec = try XCTUnwrap(ToolbarSpec.parse(#"{"params":[],"commands":[{"id":"replace","label":"Replace","primary":true,"group":"output"},\#(others)]}"#))
         bar.update(spec, fields: [:])
         for width in [PanelGeometry.minResultSize.width, 500, 900] {
-            bar.frame = NSRect(x: 0, y: 0, width: width, height: PanelGeometry.toolbarHeight)
-            bar.needsLayout = true
-            bar.layoutSubtreeIfNeeded()
-            let shown = bar.subviews.filter { !$0.isHidden && !($0 is ZoneFill) }.sorted { $0.frame.minX < $1.frame.minX }
-            let primary = try XCTUnwrap(shown.last as? ToolbarButton)
-            XCTAssertEqual(primary.title, "Replace", "at \(width)")
-            XCTAssertLessThanOrEqual(primary.frame.maxX, width)
-            for (left, right) in zip(shown, shown.dropFirst()) {
-                XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX, "nothing overlaps at \(width)")
-            }
+            XCTAssertEqual((laidOut(bar, width: width).last as? ToolbarButton)?.title, "Replace", "at \(width)")
         }
     }
 }

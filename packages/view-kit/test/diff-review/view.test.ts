@@ -337,7 +337,7 @@ describe("keyboard", () => {
     expect(transport.of("emit")).toHaveLength(1);
   });
 
-  it("shows the keys on the change card's buttons, and no hint line", () => {
+  it("shows the keys on the buttons of the change's row, and no hint line", () => {
     mount(reviewOf(ORIGINAL, REVISED));
     expect(root.querySelector('button[data-action="accept"] kbd')?.textContent).toBe("↩");
     expect(root.querySelector('button[data-action="reject"] kbd')?.textContent).toBe("⌫");
@@ -746,7 +746,7 @@ describe("follow-ups", () => {
     expect(root.querySelectorAll(".dr-chg")).toHaveLength(4);
     expect(root.textContent).toContain("went");
     expect(states()).toEqual(["accepted", "pending", "accepted", "pending"]);
-    // The first change still to decide opens, and the change the revision brought in has a blue dot.
+    // The first change still to decide opens, and the change the revision brought in has a revision dot.
     expect(currentId()).toBe("c1");
     expect([...root.querySelectorAll(".dr-acc-item.is-expanded")].map((n) => n.getAttribute("data-id"))).toEqual(["c1"]);
     expect([...root.querySelectorAll(".dr-chg[data-fresh]")].map((n) => n.getAttribute("data-id"))).toEqual(["c1"]);

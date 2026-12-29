@@ -37,11 +37,11 @@ export function layOutEntry(content: HTMLElement, headword: (heading: HTMLElemen
     block.classList.toggle(`${EXAMPLE}-first`, index === 0);
     block.classList.toggle(`${EXAMPLE}-last`, index >= 0 && index === examples.length - 1);
   }
+  for (const list of content.querySelectorAll("ul, ol")) {
+    list.classList.toggle("tb-entry-senses", heading !== null && !list.closest(`.${EXAMPLE}`) && isSenseList(list));
+  }
   if (!heading || word === null) return;
   markPronunciation(heading, word);
-  for (const list of content.querySelectorAll("ul, ol")) {
-    list.classList.toggle("tb-entry-senses", !list.closest(`.${EXAMPLE}`) && isSenseList(list));
-  }
   for (const block of examples) for (const lines of block.querySelectorAll("p, li")) markTranslations(lines);
 }
 
@@ -91,6 +91,11 @@ function markPronunciation(heading: HTMLElement, word: string): void {
   }
 }
 
+/** Whether a line is a bold label and nothing else; its colon may stand outside the bold text. */
+function isLabel([first, ...rest]: Node[]): boolean {
+  return first?.nodeName === "STRONG" && rest.every((node) => /^[\s:：-]*$/.test(node.textContent ?? ""));
+}
+
 /**
  * An example is a sentence and, on the next line, its translation. The lines
  * of `parent` are taken in pairs, after a bold label on a line of its own, and
@@ -115,7 +120,7 @@ function markTranslations(parent: Element): void {
     node = next;
   }
   const written = lines.filter((line) => line.some((node) => node.textContent?.trim()));
-  if (written[0]?.length === 1 && written[0][0]!.nodeName === "STRONG") written.shift();
+  if (written[0] && isLabel(written[0])) written.shift();
   written.forEach((line, index) => {
     if (index % 2 === 0) return;
     const span = el("span", { class: "tb-entry-translation" });

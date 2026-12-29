@@ -37,21 +37,6 @@
   box-shadow: none;
 }
 .tb-latex-backdrop {
-  font-family: var(--tb-mono);
-  font-size: calc(12.5px * var(--tb-text-scale));
-  line-height: 1.6;
-  padding: 3px 0;
-  border-radius: 0;
-}
-.tb-latex-input {
-  position: relative;
-  display: block;
-  min-height: 4.5em;
-  max-height: 18em;
-  background: transparent;
-  box-shadow: none;
-}
-.tb-latex-backdrop {
   position: absolute;
   inset: 0;
   box-sizing: border-box;

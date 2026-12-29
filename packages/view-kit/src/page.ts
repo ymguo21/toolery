@@ -131,12 +131,15 @@ export class CopyFormats<Format extends string> {
   }
 
   private formatButton(locale: string, format: { id: Format; label: string }, chosen: boolean): HTMLButtonElement {
-    const done = el("span", { class: "tb-format-done", attrs: { "data-label": t(locale, "copied"), "aria-hidden": "true" } });
+    // Every state is there from the start, so the button never changes its
+    // width. "Could not copy" is longer than most names: it shows as a cross,
+    // with the words as the tooltip and the accessible name.
+    const face = (name: string, label: string): HTMLElement => el("span", { class: name, attrs: { "data-label": label, "aria-hidden": "true" } });
     const item = button("tb-format", () => {
       void this.copy(format.id).then((ok) => {
         const result = t(locale, ok ? "copied" : "copyFailed");
-        done.dataset.label = result;
         item.setAttribute("aria-label", `${format.label}: ${result}`);
+        item.title = ok ? "" : result;
         item.classList.toggle("tb-copied", ok);
         item.classList.toggle("tb-failed", !ok);
         clearTimeout(this.timers.get(item));
@@ -146,12 +149,19 @@ export class CopyFormats<Format extends string> {
             this.timers.delete(item);
             item.classList.remove("tb-copied", "tb-failed");
             item.removeAttribute("aria-label");
+            item.removeAttribute("title");
           }, COPIED_FEEDBACK_MS),
         );
       });
     });
     item.dataset.copyFormat = format.id;
-    item.append(el("span", { class: "tb-format-faces" }, [el("span", { class: "tb-format-name", text: format.label }), done]));
+    item.append(
+      el("span", { class: "tb-format-faces" }, [
+        el("span", { class: "tb-format-name", text: format.label }),
+        face("tb-format-done", t(locale, "copied")),
+        face("tb-format-fail", "✕"),
+      ]),
+    );
     if (chosen) item.append(el("kbd", { class: "tb-kbd", text: formatShortcut(SHORTCUTS.copy, this.options.mac) }));
     return item;
   }

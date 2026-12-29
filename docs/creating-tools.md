@@ -604,7 +604,7 @@ How the pieces fit:
 2. `clean` (`core/clean-rewrite`) takes what is between the tags and removes preambles, notes, code fences and quotes the original did not have. It fails when the answer was cut off by the token limit (`finishReason: "length"`), because a truncated rewrite would show up as deleted text.
 3. `diff` (`core/diff`) compares the original with the cleaned rewrite, word by word (character by character in Chinese and Japanese).
 4. The view shows `revised` while the answer streams and the changes once `diff` is there. Its Replace command writes the result back with `replace-selection`, offered only when the input was selected text.
-5. When the user asks for an explanation, the view emits `explain` with `before`, `after`, `context` (the sentence the change is in), `contextAfter` (the next sentence), `changeId` and `locale` (the interface language). The handler's answer streams into the change card; a first line `[required]`, `[recommended]` or `[optional]` becomes a badge.
+5. When the user asks for an explanation, the view emits `explain` with `before`, `after`, `context` (the sentence the change is in), `contextAfter` (the next sentence), `changeId` and `locale` (the interface language). The handler's answer streams into the row of the change; a first line `[required]`, `[recommended]` or `[optional]` becomes a word at its start.
 
 To let the user choose how much to change from the toolbar, declare a parameter, pass it to the prompt, and name it in the view's `params` prop: `"params": ["strength"]` makes `core/diff-review` offer it as a control. The fake AI of the development host answers every request with the same sentence, so there the whole text shows as one change.
 

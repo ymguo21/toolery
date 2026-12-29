@@ -84,6 +84,16 @@ enum ToolbarLayout {
         while count > 0 && total(count) + gap + overflowWidth > available { count -= 1 }
         return count
     }
+
+    /// `widths` made to fit into `available` points: each gives up the same
+    /// share of what it has above its minimum, and none goes below that.
+    static func shrunk(_ widths: [CGFloat], minimums: [CGFloat], available: CGFloat) -> [CGFloat] {
+        let excess = widths.reduce(0, +) - available
+        let slack = zip(widths, minimums).reduce(0) { $0 + max($1.0 - $1.1, 0) }
+        guard excess > 0, slack > 0 else { return widths }
+        let share = min(excess / slack, 1)
+        return zip(widths, minimums).map { width, minimum in (width - max(width - minimum, 0) * share).rounded(.down) }
+    }
 }
 
 /// SF Symbols for the semantic icon names of `COMMAND_ICONS`. A name not in

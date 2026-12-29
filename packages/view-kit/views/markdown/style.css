@@ -13,7 +13,7 @@
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
-.tb-entry-sound {
+.tb-entry .tb-entry-sound {
   font-size: calc(14.5px * var(--tb-text-scale));
   font-weight: 400;
   letter-spacing: 0;
@@ -24,19 +24,20 @@
   list-style: none;
   padding: 0;
 }
-.tb-entry-senses > li {
+.tb-entry .tb-entry-senses > li {
   padding-left: 44px;
   text-indent: -44px;
 }
-.tb-entry-senses > li + li {
+.tb-entry .tb-entry-senses > li + li {
   margin-top: 6px;
 }
-.tb-entry-senses > li > * {
+.tb-entry .tb-entry-senses > li > * {
   text-indent: 0;
 }
-.tb-entry-senses > li > em:first-child {
+.tb-entry .tb-entry-senses > li > em:first-child {
   display: inline-block;
   min-width: 40px;
+  font-family: ui-serif, "New York", Georgia, serif;
   color: var(--tb-muted);
 }
 
@@ -79,7 +80,7 @@
   font-weight: 600;
   color: var(--tb-muted);
 }
-.tb-entry-translation {
+.tb-entry .tb-entry-translation {
   font-size: calc(12.5px * var(--tb-text-scale));
   color: var(--tb-muted);
 }

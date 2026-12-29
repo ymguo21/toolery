@@ -70,7 +70,7 @@ final class ToolbarButton: NSButton {
             let plate: NSColor
             let ink: NSColor
             if isPrimaryAction {
-                plate = pressed ? zones.primaryButtonPressed : (hovered ? zones.primaryButtonHover : zones.primaryButton)
+                plate = pressed ? zones.primaryButtonPressed : (isEnabled && hovered ? zones.primaryButtonHover : zones.primaryButton)
                 ink = zones.primaryButtonText
             } else {
                 plate = !isEnabled ? .clear : (pressed ? zones.pressed : (hovered ? zones.hover : .clear))
@@ -239,6 +239,7 @@ final class ToolbarView: NSView {
     var zones = Zones() { didSet { applyZones() } }
 
     private typealias Item = (command: ToolbarCommand, button: ToolbarButton)
+    private typealias ParamItem = (field: ParamField, views: [NSView], control: NSControl)
 
     private let strings: Strings
     private let line = ZoneFill(Zones().line)
@@ -250,7 +251,7 @@ final class ToolbarView: NSView {
     private var primary: [Item] = []
     private var overflow: [ToolbarCommand] = []
     private var paramNames: [String] = []
-    private var paramViews: [(field: ParamField, views: [NSView], control: NSControl)] = []
+    private var paramViews: [ParamItem] = []
     private var values: [String: JSONValue] = [:]
 
     private static let margin: CGFloat = 10
@@ -300,7 +301,7 @@ final class ToolbarView: NSView {
         for item in paramViews { paint(item) }
     }
 
-    private func paint(_ item: (field: ParamField, views: [NSView], control: NSControl)) {
+    private func paint(_ item: ParamItem) {
         for case let label as NSTextField in item.views where label !== item.control { label.textColor = zones.secondaryText }
         (item.control as? TintedSwitch)?.zones = zones
         (item.control as? QuietPopUpButton)?.zones = zones
@@ -373,7 +374,7 @@ final class ToolbarView: NSView {
         return button
     }
 
-    private func makeParamControl(_ field: ParamField) -> (field: ParamField, views: [NSView], control: NSControl) {
+    private func makeParamControl(_ field: ParamField) -> ParamItem {
         let control: NSControl
         var views: [NSView] = []
         switch field.kind {
@@ -388,6 +389,7 @@ final class ToolbarView: NSView {
             let popup = QuietPopUpButton()
             popup.font = Self.controlFont
             (popup.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
+            popup.lineBreakMode = .byTruncatingTail
             for option in options {
                 popup.addItem(withTitle: option.label)
                 popup.lastItem?.representedObject = option.value
@@ -399,6 +401,8 @@ final class ToolbarView: NSView {
         case .toggle:
             let label = NSTextField(labelWithString: field.label)
             label.font = .systemFont(ofSize: 12)
+            label.lineBreakMode = .byTruncatingTail
+            label.toolTip = field.label
             label.sizeToFit()
             views.append(label)
             let toggle = TintedSwitch(label: field.label)
@@ -433,7 +437,6 @@ final class ToolbarView: NSView {
             switch item.control {
             case let popup as NSPopUpButton:
                 if let index = popup.itemArray.firstIndex(where: { $0.representedObject as? String == value?.stringValue }) { popup.selectItem(at: index) }
-                fitToSelection(popup)
             case let segments as SegmentBar:
                 if case .choice(let options) = item.field.kind {
                     segments.selectedSegment = options.firstIndex { $0.value == value?.stringValue } ?? -1
@@ -451,11 +454,19 @@ final class ToolbarView: NSView {
         needsLayout = true
     }
 
-    private func fitToSelection(_ popup: NSPopUpButton) {
-        let title = (popup.titleOfSelectedItem ?? "") as NSString
-        let width = title.size(withAttributes: [.font: popup.font ?? Self.controlFont]).width
-        popup.setFrameSize(NSSize(width: (width + 30).rounded(.up), height: ToolbarButton.height))
-        needsLayout = true
+    /// The width a view of a parameter asks for, and the least it can do with:
+    /// a pop-up and the label of a switch can cut their text, other controls keep their size.
+    private func widths(of view: NSView) -> (wanted: CGFloat, least: CGFloat) {
+        if let popup = view as? QuietPopUpButton {
+            let title = (popup.titleOfSelectedItem ?? "") as NSString
+            let wanted = (title.size(withAttributes: [.font: popup.font ?? Self.controlFont]).width + 30).rounded(.up)
+            return (wanted, min(wanted, 56))
+        }
+        if let label = view as? NSTextField, !label.isEditable {
+            let wanted = label.intrinsicContentSize.width.rounded(.up)
+            return (wanted, min(wanted, 32))
+        }
+        return (view.frame.width, view.frame.width)
     }
 
     override func layout() {
@@ -480,17 +491,30 @@ final class ToolbarView: NSView {
         place(pinButton, x: left)
         left += pinButton.frame.width + 6
 
-        let params = paramViews.map { item in item.views.reduce(0) { $0 + $1.frame.width } + 4 * CGFloat(item.views.count - 1) }
-        let paramsWidth = params.reduce(0) { $0 + $1 + Self.groupGap }
+        // Room for "…" is kept whenever there are commands that may go into it.
+        let moreWidth = groups.isEmpty ? 0 : moreButton.frame.width + Self.groupGap
+        let paramsRoom = right - left - moreWidth - (identityView == nil ? 0 : ToolIdentityView.symbolWidth + 8)
+        // Parameters that do not fit even at their least width are left out,
+        // from the last; a wider panel and the Tools page have them.
+        func gaps(_ items: ArraySlice<ParamItem>) -> CGFloat { items.reduce(0) { $0 + 4 * CGFloat($1.views.count - 1) + Self.groupGap } }
+        var shown = paramViews[...]
+        while !shown.isEmpty, gaps(shown) + shown.flatMap(\.views).reduce(0, { $0 + widths(of: $1).least }) > paramsRoom { shown.removeLast() }
+        for (index, item) in paramViews.enumerated() { item.views.forEach { $0.isHidden = index >= shown.count } }
+        let views = shown.flatMap(\.views)
+        let sizes = views.map(widths(of:))
+        let fitted = ToolbarLayout.shrunk(sizes.map(\.wanted), minimums: sizes.map(\.least), available: paramsRoom - gaps(shown))
+        for (view, width) in zip(views, fitted) {
+            view.setFrameSize(NSSize(width: width, height: view is QuietPopUpButton ? ToolbarButton.height : view.frame.height))
+        }
+        let paramsWidth = fitted.reduce(0, +) + gaps(shown)
         if let identityView {
             // The name gives way before a parameter or the menu button does.
-            let moreWidth = groups.isEmpty ? 0 : moreButton.frame.width + Self.groupGap
             let room = right - left - 8 - paramsWidth - moreWidth
             identityView.setFrameSize(NSSize(width: max(ToolIdentityView.symbolWidth, min(identityView.fullWidth, room)), height: ToolbarButton.height))
             place(identityView, x: left)
             left += identityView.frame.width + 8
         }
-        for item in paramViews {
+        for item in shown {
             for view in item.views {
                 place(view, x: left)
                 left += view.frame.width + 4
@@ -569,7 +593,7 @@ final class ToolbarView: NSView {
 
     @objc private func choiceChanged(_ sender: NSPopUpButton) {
         guard let name = sender.identifier?.rawValue, let value = sender.selectedItem?.representedObject as? String else { return }
-        fitToSelection(sender)
+        needsLayout = true
         changed(name, .string(value))
     }
 

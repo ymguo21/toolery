@@ -217,7 +217,8 @@
 @media (prefers-contrast: more) {
   :root:root:root {
     --tb-muted: var(--tb-fg);
-    --tb-faint: var(--tb-fg);
+    /* Disabled controls have only this colour to tell them from enabled ones. */
+    --tb-faint: color-mix(in srgb, var(--tb-fg) 70%, transparent);
     --tb-line: color-mix(in srgb, var(--tb-fg) 55%, transparent);
     --tb-hairline: color-mix(in srgb, var(--tb-fg) 45%, transparent);
     --tb-border: color-mix(in srgb, var(--tb-fg) 60%, transparent);
