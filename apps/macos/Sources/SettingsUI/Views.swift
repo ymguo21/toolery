@@ -2,14 +2,13 @@ import AppContracts
 import AppKit
 import ApplicationServices
 import CoreGraphics
-import KeyboardShortcuts
 import SwiftUI
 import TooleryCore
 
-// The main window: a native macOS unified toolbar with centered segmented page
-// switching (Tools, AI Provider, Settings). Tools and AI Provider show a list
-// on a sidebar material beside the selected item's grouped form, with colored
-// SF Symbol badges.
+// The main window: a unified toolbar with the page switcher (Tools, AI
+// Provider, Settings). The title bar and, on Tools and AI Provider, the list
+// at the left are the window's frame; the selected item's form lies on the
+// canvas in wells.
 
 enum MainPage: String, CaseIterable, Identifiable {
     case tools, ai, settings
@@ -19,7 +18,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .tools: return "wrench.and.screwdriver"
-        case .ai: return "sparkles"
+        case .ai: return "cpu"
         case .settings: return "gearshape"
         }
     }
@@ -33,58 +32,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     }
 }
 
-/// A symbol and tint for a squircle badge.
-private struct BadgeStyle {
-    let symbol: String
-    let color: Color
-
-    static func forTool(_ tool: ToolSummary?) -> BadgeStyle {
-        let badge = ToolBadge(icon: tool?.icon)
-        return BadgeStyle(symbol: badge.symbol, color: badge.color)
-    }
-
-    static func forProvider(_ kind: ProviderKind?) -> BadgeStyle {
-        switch kind {
-        case .openAICompatible?: return BadgeStyle(symbol: "globe", color: .blue)
-        case .anthropic?: return BadgeStyle(symbol: "sparkle", color: .orange)
-        case .gemini?: return BadgeStyle(symbol: "sparkles", color: .purple)
-        case nil: return BadgeStyle(symbol: "cpu", color: .secondary)
-        }
-    }
-}
-
-private struct SquircleBadge: View {
-    let style: BadgeStyle
-    var size: CGFloat = 26
-    var iconSize: CGFloat = 12.5
-    var radius: CGFloat = 8
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(style.color.opacity(0.15))
-            Image(systemName: style.symbol)
-                .symbolRenderingMode(.hierarchical)
-                .font(.system(size: iconSize, weight: .semibold))
-                .foregroundStyle(style.color)
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-/// Native translucent sidebar material behind the master list column.
-private struct SidebarMaterial: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .sidebar
-        view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
-        return view
-    }
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
-}
-
-private let listWidth: CGFloat = 236
+private let listWidth: CGFloat = 232
 
 struct MainView: View {
     @ObservedObject var model: SettingsModel
@@ -92,6 +40,7 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Hairline(strong: true)
             Messages(model: model)
             switch state.page {
             case .tools: ToolsPage(model: model, state: state, showAI: { state.page = .ai })
@@ -102,6 +51,26 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 700, minHeight: 480)
+        .background { FrameBackdrop(model.zones).ignoresSafeArea() }
+        .painted(model.zones)
+    }
+}
+
+/// A list at the left, part of the window's frame, beside a page on the canvas.
+private struct SplitPage<Sidebar: View, Detail: View>: View {
+    @Environment(\.zones) private var zones
+    @ViewBuilder let sidebar: Sidebar
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar.frame(width: listWidth)
+            Hairline(strong: true, vertical: true)
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: zones.canvas))
+                .clipped()
+        }
     }
 }
 
@@ -110,22 +79,24 @@ private struct Messages: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        let lines = [model.fileProblem.map { (model.strings.fileProblem + $0, Color.orange) }, model.saveError.map { ($0, Color.red) }].compactMap { $0 }
+        let zones = model.zones
+        let lines = [model.fileProblem.map { (model.strings.fileProblem + $0, zones.amber) }, model.saveError.map { ($0, zones.red) }].compactMap { $0 }
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(lines.indices, id: \.self) { index in
                     HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(lines[index].1)
-                            .font(.callout)
-                        Text(lines[index].0).foregroundStyle(lines[index].1).font(.callout).lineLimit(3)
+                        Image(systemName: "exclamationmark.triangle").font(.callout)
+                        Text(lines[index].0).font(.callout).lineLimit(3)
                     }
+                    .foregroundStyle(Color(nsColor: lines[index].1))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(Color.orange.opacity(0.08))
-            Divider()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: zones.amberSoft))
+            .background(Color(nsColor: zones.canvas))
+            Hairline(strong: true)
         }
     }
 }
@@ -151,11 +122,12 @@ private struct ToolsPage: View {
 
     var body: some View {
         let s = model.strings
-        HStack(spacing: 0) {
+        SplitPage {
             VStack(alignment: .leading, spacing: 0) {
                 List(selection: Binding<String?>(get: { current?.id }, set: { selected = $0 })) {
                     ForEach(model.tools, id: \.toolId) { entry in
                         ToolRow(model: model, entry: entry)
+                            .sidebarRow(selected: entry.toolId == current?.id, model.zones)
                             .tag(entry.toolId)
                             .contextMenu {
                                 Button(s.remove, role: .destructive) {
@@ -169,26 +141,21 @@ private struct ToolsPage: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(s.toolsHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(s.toolsHint).secondary(model.zones, size: 11.5)
                     if model.hasRemovedBundledTools {
                         Button(s.restoreBundledTools, action: restoreBundled)
                             .controlSize(.small)
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 10)
             }
-            .frame(width: listWidth)
-            .background(SidebarMaterial())
-            Divider()
+        } detail: {
             if let tool = current {
                 ToolDetail(model: model, tool: tool, showAI: showAI, onRemove: { confirmingRemoval = true }).id(tool.id)
             } else {
                 Text(model.tools.isEmpty ? s.noTools : s.chooseTool)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .foregroundStyle(Color(nsColor: model.zones.secondaryText))
             }
         }
         .onAppear { state.onAdd = chooseFolder }
@@ -276,26 +243,30 @@ private struct ToolRow: View {
         let name = model.tool(entry.toolId).map(model.toolName) ?? entry.toolId
         let providerName = model.toolProvider(entry.toolId).map(model.providerName)
         HStack(spacing: 9) {
-            SquircleBadge(style: BadgeStyle.forTool(model.tool(entry.toolId)), size: 24, iconSize: 12, radius: 6)
-                .opacity(entry.enabled ? 1 : 0.45)
+            Image(systemName: ToolBadge(icon: model.tool(entry.toolId)?.icon).symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color(nsColor: model.zones.secondaryText))
+                .frame(width: 20)
+                .opacity(entry.enabled ? 1 : 0.55)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
-                    .opacity(entry.enabled ? 1 : 0.5)
+                    .opacity(entry.enabled ? 1 : 0.55)
                 if let providerName {
                     Text(providerName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .secondary(model.zones, size: 11.5)
                         .lineLimit(1)
-                        .opacity(entry.enabled ? 1 : 0.6)
+                        .opacity(entry.enabled ? 1 : 0.55)
                 }
             }
             Spacer(minLength: 4)
-            Toggle("", isOn: Binding(get: { entry.enabled }, set: { model.setEnabled(entry.toolId, $0) }))
+            // A column of switches in the accent colour would outrank the page beside it.
+            Toggle(name, isOn: Binding(get: { entry.enabled }, set: { model.setEnabled(entry.toolId, $0) }))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                .tint(Color(nsColor: model.zones.quietSwitch))
         }
         .padding(.vertical, 3)
     }
@@ -312,93 +283,58 @@ private struct ToolDetail: View {
         let enabled = model.tools.first { $0.toolId == tool.id }?.enabled ?? true
         let description = localizedText(tool.description, locale: s.language)
         let fields = ParamField.fields(of: tool, language: s.language)
-        let caps = capabilities(s)
-        Form {
-            Section {
-                HStack(alignment: .top, spacing: 13) {
-                    SquircleBadge(style: BadgeStyle.forTool(tool), size: 40, iconSize: 19, radius: 10)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(model.toolName(tool)).font(.title3.weight(.semibold))
-                        if !description.isEmpty {
-                            Text(description)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        if !caps.isEmpty {
-                            HStack(spacing: 6) {
-                                ForEach(caps, id: \.self) { cap in
-                                    Text(cap)
-                                        .font(.system(size: 10.5, weight: .medium))
-                                        .foregroundStyle(.secondary)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(Color.primary.opacity(0.06)))
-                                }
-                            }
-                            .padding(.top, 2)
-                        }
+        let zones = model.zones
+        WellForm {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: ToolBadge(tool).symbol)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(Color(nsColor: zones.secondaryText))
+                    .frame(width: 30, height: 24)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.toolName(tool)).font(.system(size: 19, weight: .semibold))
+                    if !description.isEmpty {
+                        Text(description).secondary(zones, size: 13).fixedSize(horizontal: false, vertical: true)
                     }
-                }
-                .padding(.vertical, 4)
-                Toggle(s.enabled, isOn: Binding(get: { enabled }, set: { model.setEnabled(tool.id, $0) }))
-                LabeledContent(s.shortcut) {
-                    KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.tool(tool.id))) { _ in model.hotkeyChanged() }
-                }
-                if HotkeyNames.hasScreenshot(tool) {
-                    LabeledContent {
-                        KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.screenshot(tool.id))) { _ in model.hotkeyChanged() }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.screenshotShortcut)
-                            Text(s.screenshotShortcutHint).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+                    Text(capabilities(s).joined(separator: " · ")).secondary(zones)
                 }
             }
-            Section(s.ai) {
+            .padding(.horizontal, 2)
+            WellSection {
+                WellToggle(s.enabled, isOn: Binding(get: { enabled }, set: { model.setEnabled(tool.id, $0) }))
+                WellRecorder(s.shortcut, hotkey: HotkeyNames.tool(tool.id), model: model)
+                if HotkeyNames.hasScreenshot(tool) {
+                    WellRecorder(s.screenshotShortcut, hint: s.screenshotShortcutHint, hotkey: HotkeyNames.screenshot(tool.id), model: model)
+                }
+            }
+            WellSection(s.ai) {
                 if model.providerIds.isEmpty {
-                    HStack {
-                        Text(s.noAIYet).foregroundStyle(.secondary)
-                        Spacer()
-                        Button(s.goToAI, action: showAI)
-                    }
+                    WellRow(s.noAIYet) { Button(s.goToAI, action: showAI) }
                 } else {
-                    Picker(s.model, selection: Binding(get: { model.toolProvider(tool.id) ?? "" }, set: { model.setToolProvider(tool.id, $0) })) {
-                        ForEach(model.providerIds, id: \.self) { Text(model.providerName($0)).tag($0) }
-                    }
+                    WellPicker(
+                        s.model, selection: Binding(get: { model.toolProvider(tool.id) ?? "" }, set: { model.setToolProvider(tool.id, $0) }),
+                        options: model.providerIds.map { ($0, model.providerName($0)) })
                 }
             }
             if !fields.isEmpty {
-                Section(s.parameters) {
+                WellSection(s.parameters) {
                     ForEach(fields, id: \.name) { field in
                         ParamControl(model: model, toolId: tool.id, field: field)
                     }
                 }
             }
-            Section {
+            WellSection {
                 if model.isInstalled(tool), let folder = model.folder(of: tool) {
-                    LabeledContent {
+                    WellRow(s.installedTool, hint: folder.path) {
                         HStack(spacing: 8) {
                             Button(s.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                             Button(s.remove, role: .destructive, action: onRemove)
                         }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.installedTool)
-                            Text(folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        }
                     }
                 } else {
-                    LabeledContent {
-                        Button(s.remove, role: .destructive, action: onRemove)
-                    } label: {
-                        Text(s.bundledTool).foregroundStyle(.secondary)
-                    }
+                    WellRow(s.bundledTool) { Button(s.remove, role: .destructive, action: onRemove) }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func capabilities(_ s: Strings) -> [String] {
@@ -422,11 +358,11 @@ private struct ParamControl: View {
         let value = model.paramValue(field, tool: toolId)
         switch field.kind {
         case .choice(let options):
-            Picker(field.label, selection: Binding(get: { value.stringValue ?? "" }, set: { model.setParam(.string($0), of: field, tool: toolId) })) {
-                ForEach(options, id: \.value) { Text($0.label).tag($0.value) }
-            }
+            WellPicker(
+                field.label, selection: Binding(get: { value.stringValue ?? "" }, set: { model.setParam(.string($0), of: field, tool: toolId) }),
+                options: options.map { ($0.value, $0.label) })
         case .toggle:
-            Toggle(field.label, isOn: Binding(get: { value.boolValue ?? false }, set: { model.setParam(.bool($0), of: field, tool: toolId) }))
+            WellToggle(field.label, isOn: Binding(get: { value.boolValue ?? false }, set: { model.setParam(.bool($0), of: field, tool: toolId) }))
         case .number:
             CommittedField(label: field.label, multiline: false, initial: value.numberValue.map(displayNumber) ?? "") { text in
                 if let number = Double(text.trimmingCharacters(in: .whitespaces)) { model.setParam(.number(number), of: field, tool: toolId) }
@@ -453,12 +389,15 @@ private struct CommittedField: View {
     }
 
     var body: some View {
-        Group {
-            if multiline {
-                TextField(label, text: $text, axis: .vertical).lineLimit(3...8)
-            } else {
-                TextField(label, text: $text)
+        WellRow(label) {
+            Group {
+                if multiline {
+                    TextField(label, text: $text, axis: .vertical).lineLimit(3...8)
+                } else {
+                    TextField(label, text: $text)
+                }
             }
+            .modifier(WellFieldStyle())
         }
         .onSubmit { commit(text) }
         .onDisappear { commit(text) }
@@ -489,13 +428,14 @@ private struct ProviderPage: View {
 
     var body: some View {
         let s = model.strings
-        HStack(spacing: 0) {
+        SplitPage {
             List(selection: Binding(get: { current }, set: { next in
                 selected = next
                 if next != nil { creating = false }
             })) {
                 ForEach(model.providerIds, id: \.self) { id in
                     ProviderRow(model: model, id: id)
+                        .sidebarRow(selected: id == current, model.zones)
                         .tag(id)
                         .contextMenu {
                             Button(s.remove, role: .destructive) {
@@ -508,9 +448,7 @@ private struct ProviderPage: View {
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
-            .frame(width: listWidth)
-            .background(SidebarMaterial())
-            Divider()
+        } detail: {
             if creating || current != nil {
                 ProviderForm(model: model, id: current, onRemove: current == nil ? nil : { confirmingRemoval = true }) { id in
                     creating = false
@@ -518,19 +456,19 @@ private struct ProviderPage: View {
                 }
                 .id(current ?? "new")
             } else {
-                VStack(spacing: 12) {
-                    SquircleBadge(style: BadgeStyle(symbol: "sparkles", color: .accentColor), size: 48, iconSize: 22, radius: 14)
-                    Text(s.noAIsTitle).font(.headline)
+                VStack(spacing: 10) {
+                    Image(systemName: "cpu")
+                        .font(.system(size: 34, weight: .regular))
+                        .foregroundStyle(Color(nsColor: model.zones.secondaryText))
+                    Text(s.noAIsTitle).font(.system(size: 15, weight: .semibold))
                     Text(s.noAIsSubtitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .secondary(model.zones, size: 13)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 300)
                     Button(s.addFirstAI) { creating = true }
-                        .buttonStyle(.borderedProminent)
+                        .primaryButton(model.zones)
                         .padding(.top, 4)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .onAppear { state.onAdd = { creating = true } }
@@ -553,31 +491,28 @@ private struct ProviderRow: View {
     let id: String
 
     var body: some View {
-        let kind = model.provider(id)?.kind
         HStack(spacing: 9) {
-            SquircleBadge(style: BadgeStyle.forProvider(kind), size: 24, iconSize: 12, radius: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.providerName(id))
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
                 Text(model.provider(id)?.model ?? "")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .secondary(model.zones, size: 11.5)
                     .lineLimit(1)
             }
             Spacer()
             if let color = dotColor {
-                Circle().fill(color).frame(width: 7.5, height: 7.5)
+                Circle().fill(Color(nsColor: color)).frame(width: 7, height: 7)
             }
         }
         .padding(.vertical, 3)
     }
 
-    private var dotColor: Color? {
+    private var dotColor: NSColor? {
         switch model.checks[id] {
-        case .running?: return .gray
-        case .passed?: return .green
-        case .failed?: return .red
+        case .running?: return model.zones.faintText
+        case .passed?: return model.zones.green
+        case .failed?: return model.zones.red
         case nil: return nil
         }
     }
@@ -587,8 +522,8 @@ struct ProviderForm: View {
     @ObservedObject var model: SettingsModel
     /// Nil for a new provider.
     let id: String?
-    /// Inside the setup guide: no divider of its own and a plain Save, so the
-    /// guide's Continue stays the one prominent button.
+    /// Inside the setup guide: the well and its buttons alone, with a plain
+    /// Save, so the guide's Continue stays the one prominent button.
     let inGuide: Bool
     let onRemove: (() -> Void)?
     let created: (String) -> Void
@@ -612,70 +547,87 @@ struct ProviderForm: View {
 
     private var dirty: Bool { id == nil || draft != original }
 
+    private var zones: Zones { model.zones }
+
     var body: some View {
         let s = model.strings
+        if inGuide {
+            VStack(spacing: 10) {
+                rows(s)
+                actions(s)
+            }
+        } else {
+            VStack(spacing: 0) {
+                WellForm { rows(s) }
+                Hairline(strong: true)
+                actions(s)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color(nsColor: zones.log))
+            }
+        }
+    }
+
+    private func rows(_ s: Strings) -> some View {
         let hasKey = id.map { model.keyStatus[$0] == true } ?? false
-        VStack(spacing: 0) {
-            Form {
-                Section(id == nil ? s.newAI : model.providerName(id!)) {
-                    TextField(s.name, text: $draft.name, prompt: Text(s.namePlaceholder))
-                    Picker(s.kind, selection: Binding(get: { draft.kind }, set: { draft.switchKind(to: $0, followSuggestion: id == nil) })) {
-                        ForEach(Self.kinds, id: \.self) { Text(s.kindName($0)).tag($0) }
-                    }
-                    TextField(s.baseUrl, text: $draft.baseUrl, prompt: Text(ProviderDraft.exampleBaseUrl(draft.kind)))
-                    LabeledContent(s.apiKey) {
-                        HStack(spacing: 6) {
-                            Group {
-                                if showKey {
-                                    TextField("", text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
-                                } else {
-                                    SecureField("", text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
-                                }
-                            }
-                            .labelsHidden()
-                            Button {
-                                showKey.toggle()
-                            } label: {
-                                Image(systemName: showKey ? "eye.slash" : "eye")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .help(showKey ? s.hideKey : s.showKey)
-                            .disabled(draft.key.isEmpty)
+        return WellSection(inGuide ? nil : (id == nil ? s.newAI : model.providerName(id!))) {
+            WellRow(s.name) { TextField(s.name, text: $draft.name, prompt: Text(s.namePlaceholder)).modifier(WellFieldStyle()) }
+            WellPicker(
+                s.kind, selection: Binding(get: { draft.kind }, set: { draft.switchKind(to: $0, followSuggestion: id == nil) }),
+                options: Self.kinds.map { ($0, s.kindName($0)) })
+            WellRow(s.baseUrl) {
+                TextField(s.baseUrl, text: $draft.baseUrl, prompt: Text(ProviderDraft.exampleBaseUrl(draft.kind))).modifier(WellFieldStyle())
+            }
+            WellRow(s.apiKey) {
+                HStack(spacing: 6) {
+                    Group {
+                        if showKey {
+                            TextField(s.apiKey, text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
+                        } else {
+                            SecureField(s.apiKey, text: $draft.key, prompt: Text(hasKey ? s.keyKeep : s.keyEnter))
                         }
                     }
-                    TextField(s.model, text: $draft.model, prompt: Text(ProviderDraft.exampleModel(draft.kind)))
-                }
-                if !problems.isEmpty {
-                    Section {
-                        ForEach(problems.indices, id: \.self) { index in
-                            Text(s.problem(problems[index])).foregroundStyle(.red)
-                        }
+                    .modifier(WellFieldStyle(width: 220))
+                    Button {
+                        showKey.toggle()
+                    } label: {
+                        Image(systemName: showKey ? "eye.slash" : "eye")
+                            .foregroundStyle(Color(nsColor: zones.secondaryText))
+                            .frame(width: 22)
                     }
+                    .buttonStyle(.plain)
+                    .help(showKey ? s.hideKey : s.showKey)
+                    .accessibilityLabel(showKey ? s.hideKey : s.showKey)
+                    .disabled(draft.key.isEmpty)
                 }
             }
-            .formStyle(.grouped)
-            if !inGuide { Divider() }
-            HStack(alignment: .center, spacing: 8) {
-                if let onRemove, !inGuide {
-                    Button(s.remove, role: .destructive, action: onRemove)
-                }
-                status(s)
-                Spacer(minLength: 12)
-                Button(s.check) { check() }
-                    .disabled(model.checks[id ?? ""] == .running)
-                if inGuide {
-                    Button(s.save) { save() }
-                        .disabled(!dirty)
-                } else {
-                    Button(s.save) { save() }
-                        .buttonStyle(.borderedProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!dirty)
-                }
+            WellRow(s.model) {
+                TextField(s.model, text: $draft.model, prompt: Text(ProviderDraft.exampleModel(draft.kind))).modifier(WellFieldStyle())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, inGuide ? 8 : 12)
+            ForEach(problems.indices, id: \.self) { index in
+                Text(s.problem(problems[index])).foregroundStyle(Color(nsColor: zones.red))
+            }
+        }
+    }
+
+    private func actions(_ s: Strings) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            if let onRemove, !inGuide {
+                Button(s.remove, role: .destructive, action: onRemove)
+            }
+            status(s)
+            Spacer(minLength: 12)
+            Button(s.check) { check() }
+                .disabled(model.checks[id ?? ""] == .running)
+            if inGuide {
+                Button(s.save) { save() }
+                    .disabled(!dirty)
+            } else {
+                Button(s.save) { save() }
+                    .primaryButton(zones)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!dirty)
+            }
         }
     }
 
@@ -685,18 +637,13 @@ struct ProviderForm: View {
         case .running?:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text(s.checking).font(.callout).foregroundStyle(.secondary)
+                Text(s.checking).secondary(zones, size: 12.5)
             }
         case .passed(let latency)?:
-            Label(s.available(seconds: latency / 1000), systemImage: "checkmark.circle.fill")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.green)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color.green.opacity(0.13)))
+            GoodStatus(text: s.available(seconds: latency / 1000))
         case .failed(let error)?:
             Text("\(s.checkError(error.code)) \(error.message)")
-                .foregroundStyle(.red).font(.callout).lineLimit(3).textSelection(.enabled)
+                .foregroundStyle(Color(nsColor: zones.red)).font(.callout).lineLimit(3).textSelection(.enabled)
         case nil:
             EmptyView()
         }
@@ -740,98 +687,57 @@ private struct SettingsPage: View {
 
     var body: some View {
         let s = model.strings
-        Form {
-            Section(s.sectionGeneral) {
-                Picker(s.interfaceLanguage, selection: Binding(get: { model.interfaceChoice }, set: { model.setInterfaceChoice($0) })) {
-                    ForEach(CoreSettings.interfaceChoices, id: \.self) { Text(s.interfaceChoiceName($0)).tag($0) }
-                }
-                Toggle(s.launchAtLogin, isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
+        WellForm {
+            WellSection(s.sectionGeneral) {
+                WellPicker(
+                    s.interfaceLanguage, selection: Binding(get: { model.interfaceChoice }, set: { model.setInterfaceChoice($0) }),
+                    options: CoreSettings.interfaceChoices.map { ($0, s.interfaceChoiceName($0)) })
+                WellToggle(s.launchAtLogin, isOn: Binding(get: { launchAtLogin }, set: { setLaunchAtLogin($0) }))
                 if let launchError {
-                    Text(s.launchAtLoginFailed + launchError).font(.caption).foregroundStyle(.red)
+                    Text(s.launchAtLoginFailed + launchError).font(.system(size: 12)).foregroundStyle(Color(nsColor: model.zones.red))
                 }
-                LabeledContent {
-                    Button(s.showSetupGuide) { model.showSetupGuide() }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.setupGuide)
-                        Text(s.setupGuideHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                WellRow(s.setupGuide, hint: s.setupGuideHint) { Button(s.showSetupGuide) { model.showSetupGuide() } }
             }
 
-            Section {
-                LabeledContent {
-                    KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.panel)) { _ in model.hotkeyChanged() }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.panelHotkey)
-                        Text(s.panelHotkeyHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                LabeledContent {
-                    KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.followUpUndo)) { _ in model.hotkeyChanged() }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.followUpUndoShortcut)
-                        Text(s.followUpUndoShortcutHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            } header: {
-                Text(s.sectionShortcuts)
-            } footer: {
-                Text(s.shortcutsReference).font(.caption).foregroundStyle(.secondary)
+            WellSection(s.sectionShortcuts, footer: s.shortcutsReference) {
+                WellRecorder(s.panelHotkey, hint: s.panelHotkeyHint, hotkey: HotkeyNames.panel, model: model)
+                WellRecorder(s.followUpUndoShortcut, hint: s.followUpUndoShortcutHint, hotkey: HotkeyNames.followUpUndo, model: model)
             }
 
-            Section(s.sectionDisplay) {
-                Picker(s.textSize, selection: Binding(get: { model.display.textSize }, set: { model.setTextSize($0) })) {
-                    ForEach(DisplaySettings.textSizes, id: \.self) { Text(s.textSizeName($0)).tag($0) }
+            WellSection(s.sectionDisplay) {
+                PalettePicker(strings: s, selection: model.display.palette) { model.setPalette($0) }
+                WellRow(s.textSize) {
+                    SegmentPicker(
+                        s.textSize, selection: Binding(get: { model.display.textSize }, set: { model.setTextSize($0) }),
+                        options: DisplaySettings.textSizes.map { ($0, s.textSizeName($0)) }, zones: model.zones)
                 }
-                .pickerStyle(.segmented)
-                Toggle(isOn: Binding(get: { model.display.markRevisions }, set: { model.setMarkRevisions($0) })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.markRevisions)
-                        Text(s.markRevisionsHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                WellToggle(
+                    s.markRevisions, hint: s.markRevisionsHint,
+                    isOn: Binding(get: { model.display.markRevisions }, set: { model.setMarkRevisions($0) }))
             }
 
-            Section(s.sectionPermissions) {
+            WellSection(s.sectionPermissions) {
                 // Asked for as in the setup guide: System Settings opens at the
                 // permission, with Toolery's icon to drag into its list.
-                permissionRow(
-                    title: s.permAccessibility,
-                    subtitle: s.permAccessibilityHint,
-                    granted: accessibilityGranted,
-                    s: s
-                ) {
+                permissionRow(title: s.permAccessibility, subtitle: s.permAccessibilityHint, granted: accessibilityGranted, s: s) {
                     model.permissions.ask(.accessibility) {
                         refreshPermissions()
                         // Back to the window the user asked from.
                         NSApp.forceActivate()
                     }
                 }
-                permissionRow(
-                    title: s.permScreen,
-                    subtitle: s.permScreenHint,
-                    granted: screenGranted,
-                    s: s
-                ) {
+                permissionRow(title: s.permScreen, subtitle: s.permScreenHint, granted: screenGranted, s: s) {
                     model.defaults.set(true, forKey: SetupGuideModel.screenRequestedKey)
                     screenRequested = true
                     model.permissions.ask(.screenRecording) { refreshPermissions() }
                 }
                 if screenRequested && !screenGranted {
-                    LabeledContent {
-                        Button(s.guideRelaunch) { AppLocation.relaunch() }
-                    } label: {
-                        Text(s.guideRelaunchHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
+                    WellRow(s.guideRelaunchHint) { Button(s.guideRelaunch) { AppLocation.relaunch() } }
                 }
             }
         }
-        .formStyle(.grouped)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity)
+        .background(Color(nsColor: model.zones.canvas))
+        .clipped()
         .onAppear(perform: refreshPermissions)
         .onDisappear { model.permissions.stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -857,18 +763,11 @@ private struct SettingsPage: View {
     }
 
     private func permissionRow(title: String, subtitle: String, granted: Bool, s: Strings, grant: @escaping () -> Void) -> some View {
-        LabeledContent {
+        WellRow(title, hint: subtitle) {
             if granted {
-                Label(s.permGranted, systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.green)
+                GoodStatus(text: s.permGranted)
             } else {
                 Button(s.grantAccess, action: grant)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

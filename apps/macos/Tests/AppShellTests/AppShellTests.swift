@@ -162,10 +162,12 @@ final class DisplaySettingsTests: XCTestCase {
         let name = "dev.toolery.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        XCTAssertEqual(DisplaySettings.load(defaults), DisplaySettings(textSize: "default", markRevisions: true))
-        DisplaySettings(textSize: "larger", markRevisions: false).save(defaults)
-        XCTAssertEqual(DisplaySettings.load(defaults), DisplaySettings(textSize: "larger", markRevisions: false))
+        XCTAssertEqual(DisplaySettings.load(defaults), DisplaySettings(textSize: "default", markRevisions: true, palette: "neutral"))
+        DisplaySettings(textSize: "larger", markRevisions: false, palette: "paper").save(defaults)
+        XCTAssertEqual(DisplaySettings.load(defaults), DisplaySettings(textSize: "larger", markRevisions: false, palette: "paper"))
         XCTAssertEqual(DisplaySettings(textSize: "huge").textSize, "default")
+        defaults.set("vaporwave", forKey: DisplaySettings.paletteKey)
+        XCTAssertEqual(DisplaySettings.load(defaults).palette, "neutral", "an unknown palette is the default one")
         XCTAssertEqual(DisplaySettings.textSizes.map { DisplaySettings(textSize: $0).textScale }, [0.9, 1, 1.15, 1.3])
     }
 
@@ -180,6 +182,126 @@ final class DisplaySettingsTests: XCTestCase {
         XCTAssertEqual(NSEvent.ModifierFlags.control.rawValue, KeyCombo.control)
         XCTAssertEqual(NSEvent.ModifierFlags.shift.rawValue, KeyCombo.shift)
         XCTAssertEqual(UInt16(kVK_ANSI_Z), undo.keyCode)
+    }
+}
+
+final class ZonesTests: XCTestCase {
+    private func rgba(_ color: NSColor, _ appearance: NSAppearance.Name) throws -> [CGFloat] {
+        var found: NSColor?
+        try XCTUnwrap(NSAppearance(named: appearance)).performAsCurrentDrawingAppearance { found = color.usingColorSpace(.sRGB) }
+        let rgb = try XCTUnwrap(found)
+        return [rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent]
+    }
+
+    /// The luminance of an opaque colour (WCAG).
+    private func luminance(_ color: NSColor, _ appearance: NSAppearance.Name) throws -> CGFloat {
+        let linear = try rgba(color, appearance).prefix(3).map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    }
+
+    func testTheCanvasIsTheLightestZoneInEveryPalette() throws {
+        for palette in DisplaySettings.palettes {
+            let zones = Zones(palette)
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                let canvas = try luminance(zones.canvas, appearance)
+                for (name, zone) in [("frame", zones.frame), ("well", zones.well), ("log", zones.log)] {
+                    XCTAssertLessThan(try luminance(zone, appearance), canvas, "\(palette) \(name) \(appearance.rawValue)")
+                    XCTAssertEqual(try rgba(zone, appearance)[3], 1, "\(palette) \(name) is opaque")
+                }
+            }
+        }
+    }
+
+    func testOnlyTheNeutralPaletteFollowsTheSystemAccent() throws {
+        let system = try rgba(.controlAccentColor, .aqua)
+        XCTAssertEqual(try rgba(Zones("neutral").accent, .aqua), system)
+        XCTAssertEqual(try rgba(Zones("neutral").primaryButton, .aqua), system)
+        for (value, expected) in zip(try rgba(Zones("paper").accent, .aqua), [198.0 / 255, 97.0 / 255, 63.0 / 255, 1]) {
+            XCTAssertEqual(value, expected, accuracy: 0.002)
+        }
+        XCTAssertNotEqual(try rgba(Zones("slate").primaryButton, .aqua), try rgba(Zones("paper").primaryButton, .aqua))
+        XCTAssertEqual(Zones("vaporwave"), Zones("neutral"))
+    }
+}
+
+private final class Clicks: NSObject {
+    var count = 0
+    @objc func clicked(_ sender: Any?) { count += 1 }
+}
+
+final class ZoneLayoutTests: XCTestCase {
+    func testThePanelHasCornersOfItsOwnAndTakesTheKeyboard() {
+        let panel = PanelController().panel
+        XCTAssertFalse(panel.styleMask.contains(.titled), "the system would round a titled window more than the panel")
+        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        XCTAssertTrue(panel.canBecomeKey)
+        XCTAssertEqual(Zones.panelRadius, 12)
+    }
+
+    func testTheBarsAndRowsHaveTheirHeights() {
+        XCTAssertEqual([PanelGeometry.toolbarHeight, PanelGeometry.followUpBarHeight], [44, 44])
+        XCTAssertEqual([ToolListModel.headerHeight, ToolListModel.rowHeight, ToolListModel.footerHeight], [44, 36, 48])
+        let model = ToolListModel()
+        XCTAssertEqual(model.height, 44 + 36 + 12 + 48, "one line says there are no tools")
+        model.rows = ["a", "b", "c"].map { ToolRow(id: $0, name: $0, subtitle: "", badge: ToolBadge(icon: nil)) }
+        XCTAssertEqual(model.height, 44 + 3 * 36 + 12 + 48)
+        model.trustHint = true
+        XCTAssertEqual(model.height, 44 + ToolListModel.hintHeight + 3 * 36 + 12 + 48)
+    }
+
+    func testASegmentedControlTellsWhatWasChosen() throws {
+        let bar = SegmentBar(labels: ["Plain", "Expert"], size: .small)
+        let answer = Clicks()
+        bar.target = answer
+        bar.action = #selector(Clicks.clicked(_:))
+        bar.selectedSegment = 0
+        XCTAssertEqual(answer.count, 0, "setting it is not a click")
+        let buttons = bar.subviews.compactMap { $0 as? NSButton }
+        try XCTUnwrap(buttons.last).performClick(nil)
+        XCTAssertEqual([bar.selectedSegment, answer.count], [1, 1])
+        try XCTUnwrap(buttons.last).performClick(nil)
+        XCTAssertEqual(answer.count, 1, "it was chosen already")
+        XCTAssertEqual(buttons.map { $0.accessibilityLabel() }, ["Plain", "Expert"])
+        XCTAssertEqual(bar.frame.size, bar.intrinsicContentSize)
+    }
+
+    func testTheToolbarSendsTheChosenOption() throws {
+        let field = ParamField(name: "level", label: "Level", kind: .choice([.init(value: "plain", label: "Plain"), .init(value: "expert", label: "Expert")]))
+        let bar = ToolbarView(strings: Strings(locale: "en"))
+        var sent: [String: JSONValue] = [:]
+        bar.onParam = { sent[$0] = $1 }
+        bar.update(try XCTUnwrap(ToolbarSpec.parse(#"{"params":["level"],"commands":[]}"#)), fields: ["level": field])
+        bar.setValues(["level": "plain"])
+        let segments = try XCTUnwrap(bar.subviews.compactMap { $0 as? SegmentBar }.first)
+        XCTAssertEqual(segments.selectedSegment, 0)
+        try XCTUnwrap(segments.subviews.last as? NSButton).performClick(nil)
+        XCTAssertEqual(sent, ["level": "expert"])
+    }
+
+    func testAChoiceOfTwoShortWordsIsASegmentedControl() {
+        func options(_ labels: String...) -> [ParamField.Option] { labels.map { .init(value: $0, label: $0) } }
+        XCTAssertTrue(ToolbarView.fitsSegments(options("修正", "润色")))
+        XCTAssertFalse(ToolbarView.fitsSegments(options("自动", "中文", "英文")))
+        XCTAssertFalse(ToolbarView.fitsSegments(options("Only what is wrong", "Rewrite for fluency")))
+    }
+
+    func testThePrimaryCommandKeepsItsPlaceInANarrowToolbar() throws {
+        let bar = ToolbarView(strings: Strings(locale: "en"), toolTitle: "A tool with a long name", badge: ToolBadge(icon: nil))
+        let others = (0..<8).map { #"{"id":"c\#($0)","label":"Command \#($0)","group":"g\#($0)"}"# }.joined(separator: ",")
+        let spec = try XCTUnwrap(ToolbarSpec.parse(#"{"params":[],"commands":[{"id":"replace","label":"Replace","primary":true,"group":"output"},\#(others)]}"#))
+        bar.update(spec, fields: [:])
+        for width in [PanelGeometry.minResultSize.width, 500, 900] {
+            bar.frame = NSRect(x: 0, y: 0, width: width, height: PanelGeometry.toolbarHeight)
+            bar.needsLayout = true
+            bar.layoutSubtreeIfNeeded()
+            let shown = bar.subviews.filter { !$0.isHidden && !($0 is ZoneFill) }.sorted { $0.frame.minX < $1.frame.minX }
+            let primary = try XCTUnwrap(shown.last as? ToolbarButton)
+            XCTAssertEqual(primary.title, "Replace", "at \(width)")
+            XCTAssertLessThanOrEqual(primary.frame.maxX, width)
+            for (left, right) in zip(shown, shown.dropFirst()) {
+                XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX, "nothing overlaps at \(width)")
+            }
+        }
     }
 }
 
@@ -200,11 +322,11 @@ final class ToolBadgeTests: XCTestCase {
 
     func testDefaultsForNoIconNoColorAndUnknownSymbols() throws {
         let none = ToolBadge(icon: nil)
-        XCTAssertEqual([none.symbol, none.colorName], ["wand.and.stars", "orange"])
+        XCTAssertEqual([none.symbol, none.colorName], ["wrench.and.screwdriver", "orange"])
         let noColor = ToolBadge(icon: try icon(#"{"symbol":"character.bubble"}"#))
         XCTAssertEqual([noColor.symbol, noColor.colorName], ["character.bubble", "orange"])
         let unknown = ToolBadge(icon: try icon(#"{"symbol":"no.such.symbol.anywhere","color":"teal"}"#))
-        XCTAssertEqual([unknown.symbol, unknown.colorName], ["wand.and.stars", "teal"])
+        XCTAssertEqual([unknown.symbol, unknown.colorName], ["wrench.and.screwdriver", "teal"])
     }
 }
 

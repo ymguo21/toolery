@@ -119,5 +119,25 @@ enum UISnapshotFixtures {
 {"type":"snapshot","snapshot":{"props":{"latex":"f(x) = \\int_a^b x^2 \\, dx","image":null,"draft":"f(x) = \\int_a^b x^2 \\, dx"},"state":{"runId":"run-2","toolId":"formula-latex","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{"copyFormat":"inline"},"steps":{}},"tool":{"id":"formula-latex","name":"公式转 LaTeX","actions":["copy","close"],"params":{}},"theme":"dark","locale":"zh-Hans","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[{"kind":"revision","instruction":"上限改成 b","note":null}],"pending":null,"undoable":1}}}
 """#,
         ]),
+        Scene(name: "explain-light", page: "core:markdown", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"text":"### serendipity /ˌserənˈdɪpəti/\n\n- *noun* 意外发现美好事物的运气；机缘巧合\n\n**例句**\nFinding this café was pure serendipity.\n发现这家咖啡馆纯属机缘巧合。\n\nTheir meeting was a happy serendipity.\n他们的相遇是一场美好的巧合。","reasoning":null},"state":{"runId":"run-1","toolId":"explain","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{"level":"plain"},"steps":{}},"tool":{"id":"explain","name":"解释","actions":["copy","speak","close"],"params":{}},"theme":"light","locale":"zh-Hans","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
+        Scene(name: "table-light", page: "tool:table-extract", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"tables":[{"header":["型号","价格","重量","上市"],"rows":[["A1","¥799","1.24 kg","2024"],["A2","¥949","1.51 kg","2024"],["B1","¥1,299","1.55 kg","2023"]],"align":[null,null,null,null]}],"note":null,"truncated":false,"draft":"| 型号 | 价格 | 重量 | 上市 |\n|---|---|---|---|\n| A1 | ¥799 | 1.24 kg | 2024 |\n| A2 | ¥949 | 1.51 kg | 2024 |\n| B1 | ¥1,299 | 1.55 kg | 2023 |"},"state":{"runId":"run-1","toolId":"table-extract","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{},"steps":{}},"tool":{"id":"table-extract","name":"提取表格","actions":["copy","close"],"params":{}},"theme":"light","locale":"zh-Hans","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
+        Scene(name: "explain-dark", page: "core:markdown", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"text":"### serendipity /ˌserənˈdɪpəti/\n\n- *noun* 意外发现美好事物的运气；机缘巧合\n\n**例句**\nFinding this café was pure serendipity.\n发现这家咖啡馆纯属机缘巧合。\n\nTheir meeting was a happy serendipity.\n他们的相遇是一场美好的巧合。","reasoning":null},"state":{"runId":"run-1","toolId":"explain","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{"level":"plain"},"steps":{}},"tool":{"id":"explain","name":"解释","actions":["copy","speak","close"],"params":{}},"theme":"dark","locale":"zh-Hans","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
+        Scene(name: "table-dark", page: "tool:table-extract", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"tables":[{"header":["型号","价格","重量","上市"],"rows":[["A1","¥799","1.24 kg","2024"],["A2","¥949","1.51 kg","2024"],["B1","¥1,299","1.55 kg","2023"]],"align":[null,null,null,null]}],"note":null,"truncated":false,"draft":"| 型号 | 价格 | 重量 | 上市 |\n|---|---|---|---|\n| A1 | ¥799 | 1.24 kg | 2024 |\n| A2 | ¥949 | 1.51 kg | 2024 |\n| B1 | ¥1,299 | 1.55 kg | 2023 |"},"state":{"runId":"run-1","toolId":"table-extract","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{},"steps":{}},"tool":{"id":"table-extract","name":"提取表格","actions":["copy","close"],"params":{}},"theme":"dark","locale":"zh-Hans","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
     ]
 }

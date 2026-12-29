@@ -178,6 +178,9 @@ struct SetupGuideView: View {
         settings = model.settings
     }
 
+    private var zones: Zones { settings.zones }
+    private static let titleBarHeight: CGFloat = 32
+
     var body: some View {
         let s = model.strings
         VStack(spacing: 0) {
@@ -194,63 +197,51 @@ struct SetupGuideView: View {
             .transition(.opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(.easeInOut(duration: 0.18), value: model.step)
-            Divider().opacity(0.6)
+            .background(Color(nsColor: zones.canvas))
+            .clipped()
+            Hairline(strong: true)
             footer(s)
         }
+        .padding(.top, Self.titleBarHeight)
         .frame(width: 600, height: 520)
+        .overlay(alignment: .top) {
+            VStack(spacing: 0) {
+                Text(s.guideTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Hairline(strong: true)
+            }
+            .frame(height: Self.titleBarHeight)
+            // The window's title bar is over it and has the same title for VoiceOver.
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .background(FrameBackdrop(zones))
+        .painted(zones)
     }
 
     // MARK: Steps
 
-    private func guideCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.primary.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5)
-            )
-    }
-
-    private func header(symbol: String?, title: String, text: String, topPadding: CGFloat = 34) -> some View {
-        VStack(spacing: 11) {
+    private func header(symbol: String?, title: String, text: String, symbolSize: CGFloat = 44, topPadding: CGFloat = 34) -> some View {
+        VStack(spacing: 7) {
             if let symbol {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 17, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.accentColor.opacity(0.22), Color.purple.opacity(0.14)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .shadow(color: Color.accentColor.opacity(0.20), radius: 14, y: 6)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 17, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
-                        )
-                    Image(systemName: symbol)
-                        .symbolRenderingMode(.hierarchical)
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(.tint)
-                }
-                .frame(width: 58, height: 58)
+                Image(systemName: symbol)
+                    .font(.system(size: symbolSize * 0.8, weight: .regular))
+                    .foregroundStyle(Color(nsColor: zones.secondaryText))
+                    .frame(height: symbolSize)
             } else {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 72, height: 72)
-                    .shadow(color: Color.black.opacity(0.16), radius: 12, y: 6)
             }
-            Text(title).font(.title2.weight(.semibold))
+            Text(title)
+                .font(.system(size: 21, weight: .semibold))
+                .padding(.top, 4)
             Text(text)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .secondary(zones, size: 13)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 440)
+                .frame(maxWidth: 420)
         }
         .padding(.top, topPadding)
         .padding(.horizontal, 32)
@@ -260,28 +251,19 @@ struct SetupGuideView: View {
         VStack(spacing: 24) {
             header(symbol: nil, title: s.guideWelcomeTitle, text: s.guideWelcomeText)
             if AppLocation.isAppBundle {
-                guideCard {
+                WellSection {
                     if AppLocation.isInApplications {
-                        Label(s.guideInApplications, systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        GoodStatus(text: s.guideInApplications)
                     } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "folder").foregroundStyle(.tint)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(s.guideMoveTitle).font(.headline)
-                                    Text(s.guideMoveText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                }
-                                Spacer(minLength: 8)
-                                Button(s.guideMoveButton) { model.move() }
-                            }
-                            if let error = model.moveError {
-                                HStack {
-                                    Text(s.guideMoveFailed + error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                                    Spacer()
-                                    Button(s.showInFinder) { AppLocation.revealInFinder() }.controlSize(.small)
-                                }
+                        WellRow(s.guideMoveTitle, hint: s.guideMoveText) { Button(s.guideMoveButton) { model.move() } }
+                        if let error = model.moveError {
+                            HStack {
+                                Text(s.guideMoveFailed + error)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color(nsColor: zones.red))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                Button(s.showInFinder) { AppLocation.revealInFinder() }.controlSize(.small)
                             }
                         }
                     }
@@ -292,48 +274,25 @@ struct SetupGuideView: View {
     }
 
     private func permissions(_ s: Strings) -> some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 24) {
             header(symbol: "lock.shield", title: s.guidePermissionsTitle, text: s.guidePermissionsText)
-            guideCard {
-                VStack(spacing: 0) {
-                    permissionRow(s, title: s.permAccessibility, hint: s.permAccessibilityHint, badge: s.guideRequired,
-                                  granted: model.accessibility) { model.grant(.accessibility) }
-                    Divider().padding(.vertical, 10)
-                    permissionRow(s, title: s.permScreen, hint: s.permScreenHint, badge: s.guideOptional,
-                                  granted: model.screenRecording) { model.grant(.screenRecording) }
-                    if model.screenRequested && !model.screenRecording {
-                        HStack {
-                            Text(s.guideRelaunchHint).font(.caption).foregroundStyle(.secondary)
-                            Spacer()
-                            Button(s.guideRelaunch) { AppLocation.relaunch() }.controlSize(.small)
-                        }
-                        .padding(.top, 8)
-                    }
+            WellSection {
+                permissionRow(s, title: s.permAccessibility, hint: s.permAccessibilityHint, tag: s.guideRequired,
+                              granted: model.accessibility) { model.grant(.accessibility) }
+                permissionRow(s, title: s.permScreen, hint: s.permScreenHint, tag: s.guideOptional,
+                              granted: model.screenRecording) { model.grant(.screenRecording) }
+                if model.screenRequested && !model.screenRecording {
+                    WellRow(s.guideRelaunchHint) { Button(s.guideRelaunch) { AppLocation.relaunch() } }
                 }
             }
             .frame(maxWidth: 480)
         }
     }
 
-    private func permissionRow(_ s: Strings, title: String, hint: String, badge: String, granted: Bool, grant: @escaping () -> Void) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(title).font(.headline)
-                    Text(badge)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(Color.secondary.opacity(0.14)))
-                }
-                Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
+    private func permissionRow(_ s: Strings, title: String, hint: String, tag: String, granted: Bool, grant: @escaping () -> Void) -> some View {
+        WellRow(title, hint: hint, tag: tag) {
             if granted {
-                Label(s.permGranted, systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.green)
+                GoodStatus(text: s.permGranted)
             } else {
                 Button(s.grantAccess, action: grant)
             }
@@ -341,39 +300,43 @@ struct SetupGuideView: View {
     }
 
     private func provider(_ s: Strings) -> some View {
-        VStack(spacing: 4) {
-            header(symbol: "sparkles", title: s.guideProviderTitle, text: s.guideProviderText, topPadding: 20)
+        VStack(spacing: 14) {
+            header(symbol: "cpu", title: s.guideProviderTitle, text: s.guideProviderText, symbolSize: 34, topPadding: 20)
             // The same form as on the AI Provider page; the first provider when there is one.
-            // Without its own divider and prominent Save: Continue is the window's one main button.
-            ProviderForm(model: settings, id: settings.providerIds.first, inGuide: true, created: { _ in })
-                .id(settings.providerIds.first ?? "new")
-                .frame(maxWidth: 520)
+            ScrollView {
+                ProviderForm(model: settings, id: settings.providerIds.first, inGuide: true, created: { _ in })
+                    .id(settings.providerIds.first ?? "new")
+                    .frame(maxWidth: 480)
+                    // Room for the focus ring of a field at the edge.
+                    .padding(4)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
     private func shortcut(_ s: Strings) -> some View {
         VStack(spacing: 24) {
             header(symbol: "keyboard", title: s.guideShortcutTitle, text: s.guideShortcutText)
-            guideCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    LabeledContent(s.panelHotkey) {
-                        KeyboardShortcuts.Recorder(for: KeyboardShortcuts.Name(HotkeyNames.panel)) { _ in settings.hotkeyChanged() }
-                    }
-                    Divider()
-                    Text(s.guideKeysTitle).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            WellSection {
+                WellRecorder(s.panelHotkey, hotkey: HotkeyNames.panel, model: settings)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(s.guideKeysTitle).secondary(zones)
                     ForEach(s.guideKeys.indices, id: \.self) { index in
-                        HStack {
+                        HStack(spacing: 9) {
                             Text(s.guideKeys[index].0)
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .frame(minWidth: 38)
-                                .padding(.vertical, 2)
-                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.secondary.opacity(0.12)))
-                            Text(s.guideKeys[index].1).font(.callout)
+                                .secondary(zones, size: 11)
+                                .frame(minWidth: 34, minHeight: 17)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: Zones.keyRadius, style: .continuous)
+                                        .strokeBorder(Color(nsColor: zones.line), lineWidth: 0.5))
+                            Text(s.guideKeys[index].1)
                         }
                     }
                 }
+                .padding(.vertical, 4)
             }
-            .frame(maxWidth: 420)
+            .frame(maxWidth: 480)
         }
     }
 
@@ -389,28 +352,30 @@ struct SetupGuideView: View {
 
     private func footer(_ s: Strings) -> some View {
         HStack(spacing: 10) {
-            HStack(spacing: 5) {
+            HStack(spacing: 7) {
                 ForEach(SetupGuideModel.Step.allCases, id: \.rawValue) { step in
-                    Capsule()
-                        .fill(step == model.step ? Color.accentColor : Color.secondary.opacity(0.3))
-                        .frame(width: step == model.step ? 18 : 6, height: 6)
-                        .animation(.easeInOut(duration: 0.18), value: model.step)
+                    Circle()
+                        .fill(Color(nsColor: step == model.step ? zones.text : (step.rawValue < model.step.rawValue ? zones.faintText : zones.pressed)))
+                        .frame(width: 6, height: 6)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(s.guideStep(model.step.rawValue + 1, of: SetupGuideModel.Step.allCases.count))
             if let note = blockedNote(s) {
-                Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(note).secondary(zones).lineLimit(1)
             }
             Spacer()
             if model.step != .welcome && model.step != .done {
                 Button(s.guideBack) { model.back() }
             }
             Button(model.step == .done ? s.guideDone : s.guideContinue) { model.next() }
-                .buttonStyle(.borderedProminent)
+                .primaryButton(zones)
                 .keyboardShortcut(model.step == .provider ? nil : .defaultAction)
                 .disabled(!model.canContinue)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.leading, 20)
+        .padding(.trailing, 16)
+        .frame(height: 52)
     }
 
     private func blockedNote(_ s: Strings) -> String? {

@@ -5,6 +5,8 @@ import QuartzCore
 /// The one panel of the app. Non-activating from creation (the style mask
 /// only takes reliable effect then): it becomes the key window, so it gets
 /// the keyboard, while the app the user was in stays the active app.
+/// It has no title bar: the system would round a titled window its own way,
+/// more than the panel's corners, and cut into them.
 final class ShellPanel: NSPanel {
     /// Gets every key press first; returns true when it handled it.
     var keyHandler: ((NSEvent) -> Bool)?
@@ -12,26 +14,15 @@ final class ShellPanel: NSPanel {
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.width, height: 200),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered, defer: false)
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        hideWindowButtons()
-    }
-
-    /// The panel has no close, minimise or zoom buttons. AppKit makes them
-    /// again whenever the style mask changes, so call this after each change.
-    func hideWindowButtons() {
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            standardWindowButton(button)?.isHidden = true
-        }
     }
 
     override var canBecomeKey: Bool { true }
@@ -101,8 +92,13 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Called with the new size when the user finished resizing the panel by dragging.
     var onUserResize: (CGSize) -> Void = { _ in }
 
-    /// The panel's Liquid Glass; `container` inside it holds the content.
-    private let backdrop = NSGlassEffectView()
+    /// The colours of the panel's frame.
+    var zones = Zones() {
+        didSet { backdrop.zones = zones }
+    }
+
+    /// The material of the frame; `container` over it holds the content, whose other zones are opaque.
+    private let backdrop = FrameMaterial(cornerRadius: Zones.panelRadius)
     private let container = NSView()
     private let sink = FocusSink(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
     private var content: NSView?
@@ -116,10 +112,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         let initialFrame = NSRect(origin: .zero, size: panel.frame.size)
         container.frame = initialFrame
         container.autoresizingMask = [.width, .height]
+        container.wantsLayer = true
+        container.layer?.cornerRadius = Zones.panelRadius
+        container.layer?.cornerCurve = .continuous
+        container.layer?.masksToBounds = true
         backdrop.frame = initialFrame
-        backdrop.style = .regular
-        backdrop.cornerRadius = 22
-        backdrop.contentView = container
+        backdrop.addSubview(container)
         super.init()
         container.addSubview(sink)
         panel.contentView = backdrop
@@ -141,7 +139,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         } else {
             panel.styleMask.remove(.resizable)
         }
-        panel.hideWindowButtons()
         if swapped {
             content?.removeFromSuperview()
             view.frame = container.bounds
@@ -180,6 +177,9 @@ final class PanelController: NSObject, NSWindowDelegate {
             panel.setFrame(target, display: true)
         }
     }
+
+    /// The shadow follows the panel's shape, not its frame.
+    func windowDidResize(_ notification: Notification) { panel.invalidateShadow() }
 
     func windowDidEndLiveResize(_ notification: Notification) {
         onUserResize(panel.frame.size)

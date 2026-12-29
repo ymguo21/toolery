@@ -180,6 +180,17 @@ final class SettingsModel: ObservableObject {
         changed()
     }
 
+    /// One of `DisplaySettings.palettes`. The app and open panels follow at once.
+    func setPalette(_ palette: String) {
+        guard DisplaySettings.palettes.contains(palette), palette != display.palette else { return }
+        display.palette = palette
+        display.save(defaults)
+        changed()
+    }
+
+    /// The colours of the windows.
+    var zones: Zones { Zones(display.palette) }
+
     // MARK: Providers
 
     var providerIds: [String] { settings.ai.providers.map(\.id) }

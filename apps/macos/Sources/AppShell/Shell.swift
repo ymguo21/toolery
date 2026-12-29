@@ -151,7 +151,8 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
 
         shownLanguage = language
         shownDisplay = DisplaySettings.load()
-        core.setAppearance(textSize: shownDisplay.textSize, markRevisions: shownDisplay.markRevisions)
+        core.setAppearance(textSize: shownDisplay.textSize, markRevisions: shownDisplay.markRevisions, palette: shownDisplay.palette)
+        applyZones()
         installMainMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = BrandIcon.menuBarImage()
@@ -306,10 +307,19 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
         let display = DisplaySettings.load()
         if display != shownDisplay {
             shownDisplay = display
-            core.setAppearance(textSize: display.textSize, markRevisions: display.markRevisions)
+            core.setAppearance(textSize: display.textSize, markRevisions: display.markRevisions, palette: display.palette)
             result?.setTextScale(CGFloat(display.textScale))
+            applyZones()
         }
         if invocation != nil && result == nil { showList() }
+    }
+
+    /// Paints the panel, and what is open in it, in the chosen palette. A page gets it from the core.
+    private func applyZones() {
+        let zones = Zones(shownDisplay.palette)
+        panel.zones = zones
+        list.zones = zones
+        result?.zones = zones
     }
 
     /// Reads the selection first, while the app the user was in still has the
@@ -475,6 +485,7 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             locale: language,
             onPin: { [weak self] in self?.pinned = $0 })
         controller.setTextScale(CGFloat(shownDisplay.textScale))
+        controller.zones = Zones(shownDisplay.palette)
         controller.load(page)
         do {
             _ = try core.start(StartRequest(sessionId: session, toolId: tool.id, input: input, view: .init(nativeToolbar: true)), view: controller.channel)

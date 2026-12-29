@@ -3,8 +3,8 @@ import ScreenCaptureKit
 import XCTest
 
 /// How the UI snapshots are taken: real windows on the main screen, in front
-/// of a backdrop of our own, captured with ScreenCaptureKit so that Liquid
-/// Glass looks as it does on screen. Only the backdrop and the windows under
+/// of a backdrop of our own, captured with ScreenCaptureKit so that the
+/// translucent frame looks as it does on screen. Only the backdrop and the windows under
 /// test are in a capture, never anything else that is on the screen.
 ///
 /// The snapshots check nothing; they draw the interface for a design review.
@@ -34,6 +34,18 @@ enum Snapshot {
         let value = ProcessInfo.processInfo.environment["TOOLERY_UI_SNAPSHOTS_LOCALES"] ?? ""
         let listed = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         return listed.isEmpty ? ["zh-Hans", "en"] : listed
+    }
+
+    /// The palettes to draw: TOOLERY_UI_SNAPSHOTS_PALETTES (comma-separated), else the default one.
+    static var palettes: [String] {
+        let value = ProcessInfo.processInfo.environment["TOOLERY_UI_SNAPSHOTS_PALETTES"] ?? ""
+        let listed = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return listed.isEmpty ? ["neutral"] : listed
+    }
+
+    /// The end of a file name: the appearance, and the palette unless it is the default one.
+    static func suffix(dark: Bool, palette: String) -> String {
+        (dark ? "dark" : "light") + (palette == "neutral" ? "" : "-\(palette)")
     }
 
     static func isChinese(_ locale: String) -> Bool { locale.hasPrefix("zh") }
@@ -75,7 +87,7 @@ enum Snapshot {
     }
 
     /// A borderless window over the stage with a wallpaper-like gradient,
-    /// behind the windows under test, for the glass to show something.
+    /// behind the windows under test, for the frame to show something.
     static func backdrop(dark: Bool) -> NSWindow {
         let window = NSWindow(contentRect: stage, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

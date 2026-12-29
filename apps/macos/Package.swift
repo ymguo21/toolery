@@ -83,7 +83,7 @@ let package = Package(
         ),
         .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: swift5),
         // Draws the panel and the windows to PNG files for design reviews,
-        // with Liquid Glass as on screen. Skipped unless TOOLERY_UI_SNAPSHOTS
+        // as they look on screen. Skipped unless TOOLERY_UI_SNAPSHOTS
         // names a folder (see Tests/UISnapshotTests/Capture.swift).
         .testTarget(
             name: "UISnapshotTests",

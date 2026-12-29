@@ -2,12 +2,12 @@ import AppKit
 import SwiftUI
 import TooleryCore
 
-/// How the app draws a tool: the SF Symbol and tint its manifest's `icon`
-/// asks for, on a rounded badge. The panel's tool list, the panel's toolbar
-/// and the main window all take it from here.
+/// How the app draws a tool: the SF Symbol its manifest's `icon` asks for, in
+/// the colour of the text beside it. The panel's tool list, the panel's
+/// toolbar and the main window all take it from here.
 public struct ToolBadge: Equatable {
     /// What a tool without `icon` gets, and the symbol for a name the system does not know.
-    public static let defaultSymbol = "wand.and.stars"
+    public static let defaultSymbol = "wrench.and.screwdriver"
     public static let defaultColor = "orange"
 
     private static let colors: [String: NSColor] = [
@@ -17,7 +17,7 @@ public struct ToolBadge: Equatable {
 
     /// An SF Symbols name the system has.
     public let symbol: String
-    /// One of the manifest's color names.
+    /// One of the manifest's color names. Part of the tool format; the app's own interface does not use it.
     public let colorName: String
 
     public init(_ tool: ToolSummary) {

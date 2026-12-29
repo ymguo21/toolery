@@ -60,10 +60,22 @@ final class SettingsControllerTests: XCTestCase {
         model.setTextSize("large")
         model.setTextSize("enormous")
         model.setMarkRevisions(false)
-        XCTAssertEqual(changes, 2, "only real changes are announced")
-        XCTAssertEqual(DisplaySettings.load(scratch.defaults), DisplaySettings(textSize: "large", markRevisions: false))
+        model.setPalette("paper")
+        model.setPalette("paper")
+        model.setPalette("vaporwave")
+        XCTAssertEqual(changes, 3, "only real changes are announced")
+        XCTAssertEqual(DisplaySettings.load(scratch.defaults), DisplaySettings(textSize: "large", markRevisions: false, palette: "paper"))
+        XCTAssertEqual(model.zones, Zones("paper"), "the windows follow at once")
         let again = SettingsController(store: store, keys: keys, defaults: scratch.defaults, hotkeys: RecordingHotkeys())
         XCTAssertEqual(again.model.display.textSize, "large")
+        XCTAssertEqual(again.model.display.palette, "paper")
+    }
+
+    func testEveryPaletteHasANameInBothLanguages() {
+        for language in ["zh-Hans", "en"] {
+            let names = DisplaySettings.palettes.map(Strings(language: language).paletteName)
+            XCTAssertEqual(Set(names).count, DisplaySettings.palettes.count, language)
+        }
     }
 
     func testTheFollowUpUndoShortcutComesFromTheBackend() {

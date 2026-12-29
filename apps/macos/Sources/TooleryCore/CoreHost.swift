@@ -231,13 +231,14 @@ public final class CoreHost {
     public func setNativeToolbar(session: String, enabled: Bool) { onQueue { _ = call("setNativeToolbar", [session, enabled]) } }
 
     /// The system appearance, the interface language or a display setting
-    /// (text size, revision marks) changed; open panels follow at once.
-    public func setAppearance(theme: Theme? = nil, locale: String? = nil, textSize: String? = nil, markRevisions: Bool? = nil) {
+    /// (text size, revision marks, palette) changed; open panels follow at once.
+    public func setAppearance(theme: Theme? = nil, locale: String? = nil, textSize: String? = nil, markRevisions: Bool? = nil, palette: String? = nil) {
         var change: [String: JSONValue] = [:]
         if let theme { change["theme"] = .string(theme.rawValue) }
         if let locale { change["locale"] = .string(locale) }
         if let textSize { change["textSize"] = .string(textSize) }
         if let markRevisions { change["markRevisions"] = .bool(markRevisions) }
+        if let palette { change["palette"] = .string(palette) }
         onQueue { _ = call("setAppearance", [JSONValue.object(change).jsonText]) }
     }
 

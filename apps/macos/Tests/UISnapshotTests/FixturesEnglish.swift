@@ -112,5 +112,25 @@ extension UISnapshotFixtures {
 {"type":"snapshot","snapshot":{"props":{"latex":"f(x) = \\int_a^b x^2 \\, dx","image":null,"draft":"f(x) = \\int_a^b x^2 \\, dx"},"state":{"runId":"run-2","toolId":"formula-latex","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{"copyFormat":"inline"},"steps":{}},"tool":{"id":"formula-latex","name":"Formula → LaTeX","actions":["copy","close"],"params":{}},"theme":"dark","locale":"en","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[{"kind":"revision","instruction":"Make the upper limit b","note":null}],"pending":null,"undoable":1}}}
 """#,
         ]),
+        Scene(name: "explain-light", page: "core:markdown", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"text":"### serendipity /ˌserənˈdɪpəti/\n\n- *noun* the luck of finding good things without looking for them\n\n**Examples**\nFinding this café was pure serendipity.\n\nTheir meeting was a happy serendipity.","reasoning":null},"state":{"runId":"run-1","toolId":"explain","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{"level":"plain"},"steps":{}},"tool":{"id":"explain","name":"Explain","actions":["copy","speak","close"],"params":{}},"theme":"light","locale":"en","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
+        Scene(name: "table-light", page: "tool:table-extract", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"tables":[{"header":["Model","Price","Weight","Released"],"rows":[["A1","$99","1.24 kg","2024"],["A2","$119","1.51 kg","2024"],["B1","$159","1.55 kg","2023"]],"align":[null,null,null,null]}],"note":null,"truncated":false,"draft":"| Model | Price | Weight | Released |\n|---|---|---|---|\n| A1 | $99 | 1.24 kg | 2024 |\n| A2 | $119 | 1.51 kg | 2024 |\n| B1 | $159 | 1.55 kg | 2023 |"},"state":{"runId":"run-1","toolId":"table-extract","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{},"steps":{}},"tool":{"id":"table-extract","name":"Extract Table","actions":["copy","close"],"params":{}},"theme":"light","locale":"en","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
+        Scene(name: "explain-dark", page: "core:markdown", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"text":"### serendipity /ˌserənˈdɪpəti/\n\n- *noun* the luck of finding good things without looking for them\n\n**Examples**\nFinding this café was pure serendipity.\n\nTheir meeting was a happy serendipity.","reasoning":null},"state":{"runId":"run-1","toolId":"explain","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{"level":"plain"},"steps":{}},"tool":{"id":"explain","name":"Explain","actions":["copy","speak","close"],"params":{}},"theme":"dark","locale":"en","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
+        Scene(name: "table-dark", page: "tool:table-extract", height: 520, messages: [
+            #"""
+{"type":"snapshot","snapshot":{"props":{"tables":[{"header":["Model","Price","Weight","Released"],"rows":[["A1","$99","1.24 kg","2024"],["A2","$119","1.51 kg","2024"],["B1","$159","1.55 kg","2023"]],"align":[null,null,null,null]}],"note":null,"truncated":false,"draft":"| Model | Price | Weight | Released |\n|---|---|---|---|\n| A1 | $99 | 1.24 kg | 2024 |\n| A2 | $119 | 1.51 kg | 2024 |\n| B1 | $159 | 1.55 kg | 2023 |"},"state":{"runId":"run-1","toolId":"table-extract","status":"done","input":{"kind":"text","text":"","source":"selection"},"params":{},"steps":{}},"tool":{"id":"table-extract","name":"Extract Table","actions":["copy","close"],"params":{}},"theme":"dark","locale":"en","nativeToolbar":true,"followUp":{"placeholder":null,"available":true,"turns":[],"pending":null,"undoable":0}}}
+"""#,
+        ]),
     ]
 }
