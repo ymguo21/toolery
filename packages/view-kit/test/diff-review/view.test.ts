@@ -159,6 +159,23 @@ describe("rendering", () => {
     expect(root.querySelector(".dr-pair del")?.textContent).toBe("(space)");
   });
 
+  it("lists each change once: in its row, with the pair spelled out only for spaces, and no tag for wording", () => {
+    mount(reviewOf(ORIGINAL, REVISED));
+    const ledger = (): Element => root.querySelector(".dr-ledger")!;
+    expect(ledger().textContent?.split("There were")).toHaveLength(2);
+    expect(ledger().querySelector(".dr-pair, .dr-tag, .dr-detail")).toBeNull();
+    // The open row has the three buttons; the closed ones the two quick ones.
+    const items = [...ledger().querySelectorAll(".dr-acc-item")];
+    expect(items.map((item) => item.querySelectorAll("button").length)).toEqual([3, 2, 2, 2]);
+    // The explanation opens in the row, without the change again.
+    click("explain");
+    expect(ledger().querySelector(".is-expanded .dr-detail .dr-explain")).not.toBeNull();
+    expect(ledger().textContent?.split("There were")).toHaveLength(2);
+    mounted?.destroy();
+    mount(reviewOf("Hello , world.", "Hello, world."));
+    expect([...root.querySelectorAll(".dr-ledger .dr-tag")].map((tag) => tag.textContent)).toEqual(["Spacing"]);
+  });
+
   it("rejects line-break removals by default and says so", () => {
     mount(reviewOf("This sentence is\nsplit across lines.", "This sentence is split across lines."));
     expect(states()).toEqual(["rejected"]);
@@ -614,12 +631,12 @@ describe("commands", () => {
     const toolbar = root.querySelector<HTMLElement>(".tb-commandbar")!;
     expect(toolbar.hidden).toBe(false);
     expect([...toolbar.querySelectorAll("button")].map((b) => b.dataset.command)).toEqual(["accept-all", "explain-all", "replace"]);
-    // The expanded change card keeps the actions on the current change.
-    expect([...root.querySelectorAll(".dr-detail button")].map((b) => b.getAttribute("data-action"))).toEqual(["accept", "reject", "explain"]);
+    // The open row keeps the actions on the current change.
+    expect([...root.querySelectorAll(".dr-buttons button")].map((b) => b.getAttribute("data-action"))).toEqual(["accept", "reject", "explain"]);
     transport.push({ type: "snapshot", snapshot: snapshot({ ...reviewOf(ORIGINAL, REVISED), nativeToolbar: true }) });
     expect(toolbar.hidden).toBe(true);
     expect(root.querySelectorAll("button[data-command]")).toHaveLength(0);
-    expect(root.querySelectorAll(".dr-detail button")).toHaveLength(3);
+    expect(root.querySelectorAll(".dr-buttons button")).toHaveLength(3);
     key("Enter");
     expect(states()[0]).toBe("accepted");
     transport.push({ type: "snapshot", snapshot: snapshot({ ...reviewOf(ORIGINAL, REVISED), nativeToolbar: false }) });
@@ -690,7 +707,7 @@ describe("commands", () => {
 
   it("does not take Enter from a focused button", () => {
     mount(reviewOf(ORIGINAL, REVISED));
-    const reject = root.querySelector<HTMLButtonElement>('.dr-detail button[data-action="reject"]')!;
+    const reject = root.querySelector<HTMLButtonElement>('.dr-buttons button[data-action="reject"]')!;
     reject.focus();
     reject.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     expect(states()[0]).toBe("pending");

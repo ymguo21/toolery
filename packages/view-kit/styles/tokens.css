@@ -1,185 +1,226 @@
 /*
  * Colours, typography, surfaces and controls shared by every view that
  * imports "@toolery/view-kit/styles/base.css" (which imports this file).
+ * DESIGN.md at the root of the repository explains the system.
  *
- * The page sits on the panel's native vibrancy material with a transparent
- * background, so colours use macOS semantic system colours wherever WebKit
- * exposes them, paired with translucent grouped cards and crisp 0.5px hairlines.
+ * A panel has four zones. The app draws the frame around the page; the page
+ * draws the other three on opaque colours: the canvas (the result), the well
+ * (one recessed block of supporting material) and the log (the follow-ups).
+ *
+ * Every colour is `light-dark(light, dark)` and follows `color-scheme`. The
+ * three palettes are the blocks below; the app draws its own parts from the
+ * same values in apps/macos/Sources/AppContracts/Zones.swift, and a test
+ * keeps the two in step.
  */
 
-:root,
-:root[data-theme="light"] {
+:root {
+  color-scheme: light dark;
+
   --tb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC",
     "Segoe UI", "Microsoft YaHei", sans-serif;
   --tb-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
   --tb-size: 13px;
-  --tb-size-small: 11.5px;
+  --tb-size-small: 12px;
   /* The result text size from Settings (data-text-size, see applyTheme); controls keep their size. */
   --tb-text-scale: 1;
   --tb-size-content: calc(14px * var(--tb-text-scale));
   --tb-leading: 1.45;
   --tb-leading-content: 1.6;
 
-  /* Light Liquid Glass approximations */
-  --tb-fg: rgba(15, 23, 42, 0.88);
-  --tb-muted: rgba(15, 23, 42, 0.54);
-  --tb-faint: rgba(15, 23, 42, 0.32);
-  --tb-separator: rgba(15, 23, 42, 0.08);
-  --tb-hairline: rgba(15, 23, 42, 0.095);
-  --tb-border: rgba(15, 23, 42, 0.13);
-  --tb-rim: rgba(255, 255, 255, 0.85);
-  --tb-surface: rgba(15, 23, 42, 0.036);
-  --tb-surface-strong: rgba(15, 23, 42, 0.072);
-  --tb-card-bg: rgba(255, 255, 255, 0.54);
-  --tb-card-elevated: rgba(255, 255, 255, 0.72);
-  --tb-card-shadow: inset 0 0.5px 0 var(--tb-rim);
-  --tb-popover-bg: rgba(255, 255, 255, 0.94);
-  --tb-field-bg: rgba(255, 255, 255, 0.68);
-  --tb-control-bg: rgba(255, 255, 255, 0.72);
-  --tb-control-pressed: rgba(15, 23, 42, 0.09);
-  --tb-control-ring: 0 0 0 0.5px rgba(15, 23, 42, 0.12), inset 0 0.5px 0 rgba(255, 255, 255, 0.82);
-  --tb-kbd-bg: rgba(15, 23, 42, 0.055);
-  --tb-kbd-border: rgba(15, 23, 42, 0.09);
-
-  --tb-accent: #007aff;
-  --tb-accent-soft: rgba(0, 122, 255, 0.12);
-  --tb-accent-fg: #ffffff;
-  --tb-link: #0068da;
-  --tb-red: #c91823;
-  --tb-red-soft: rgba(255, 59, 48, 0.13);
-  --tb-green: #1d8338;
-  --tb-green-soft: rgba(52, 199, 89, 0.15);
-  --tb-amber: #b45309;
-  --tb-amber-soft: rgba(245, 158, 11, 0.15);
-  --tb-orange: #c93400;
-  --tb-danger: var(--tb-red);
-  --tb-danger-bg: rgba(255, 59, 48, 0.09);
-  --tb-warn-bg: rgba(255, 196, 0, 0.16);
-  --tb-warn-fg: #7a4f00;
-
-  --tb-code-bg: rgba(0, 0, 0, 0.042);
-  --tb-code-head: rgba(0, 0, 0, 0.028);
-  --tb-hl-keyword: #ad3da4;
-  --tb-hl-string: #c41a16;
-  --tb-hl-number: #1c00cf;
-  --tb-hl-comment: #707f8c;
-  --tb-hl-title: #326d74;
-  --tb-hl-attr: #836c28;
-  --tb-hl-meta: #643820;
+  --tb-radius-well: 8px;
+  --tb-radius-control: 6px;
+  --tb-radius-key: 4px;
+  /* Where the text of the canvas and the log starts. */
+  --tb-inset: 20px;
+}
+:root[data-theme="light"] {
   color-scheme: light;
 }
-
 :root[data-theme="dark"] {
-  --tb-fg: rgba(255, 255, 255, 0.92);
-  --tb-muted: rgba(255, 255, 255, 0.58);
-  --tb-faint: rgba(255, 255, 255, 0.34);
-  --tb-separator: rgba(255, 255, 255, 0.09);
-  --tb-hairline: rgba(255, 255, 255, 0.11);
-  --tb-border: rgba(255, 255, 255, 0.15);
-  --tb-rim: rgba(255, 255, 255, 0.18);
-  --tb-surface: rgba(255, 255, 255, 0.05);
-  --tb-surface-strong: rgba(255, 255, 255, 0.105);
-  --tb-card-bg: rgba(255, 255, 255, 0.06);
-  --tb-card-elevated: rgba(255, 255, 255, 0.085);
-  --tb-card-shadow: inset 0 0.5px 0 var(--tb-rim);
-  --tb-popover-bg: rgba(40, 42, 50, 0.94);
-  --tb-field-bg: rgba(255, 255, 255, 0.055);
-  --tb-control-bg: rgba(255, 255, 255, 0.10);
-  --tb-control-pressed: rgba(255, 255, 255, 0.20);
-  --tb-control-ring: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
-  --tb-kbd-bg: rgba(255, 255, 255, 0.09);
-  --tb-kbd-border: rgba(255, 255, 255, 0.13);
-
-  --tb-accent: #0a84ff;
-  --tb-accent-soft: rgba(10, 132, 255, 0.22);
-  --tb-accent-fg: #ffffff;
-  --tb-link: #419cff;
-  --tb-red: #ff6961;
-  --tb-red-soft: rgba(255, 69, 58, 0.20);
-  --tb-green: #32d74b;
-  --tb-green-soft: rgba(48, 209, 88, 0.18);
-  --tb-amber: #fbbf24;
-  --tb-amber-soft: rgba(251, 191, 36, 0.18);
-  --tb-orange: #ffb340;
-  --tb-danger-bg: rgba(255, 69, 58, 0.15);
-  --tb-warn-bg: rgba(255, 214, 10, 0.14);
-  --tb-warn-fg: #ffd60a;
-
-  --tb-code-bg: rgba(255, 255, 255, 0.052);
-  --tb-code-head: rgba(255, 255, 255, 0.035);
-  --tb-hl-keyword: #ff7ab2;
-  --tb-hl-string: #ff8170;
-  --tb-hl-number: #d9c97c;
-  --tb-hl-comment: #7f8c98;
-  --tb-hl-title: #78c2b3;
-  --tb-hl-attr: #ffa14f;
-  --tb-hl-meta: #fd8f3f;
   color-scheme: dark;
 }
 
-/* Before the first snapshot arrives, follow the system appearance. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --tb-fg: rgba(255, 255, 255, 0.92);
-    --tb-muted: rgba(255, 255, 255, 0.58);
-    --tb-faint: rgba(255, 255, 255, 0.34);
-    --tb-separator: rgba(255, 255, 255, 0.09);
-    --tb-hairline: rgba(255, 255, 255, 0.11);
-    --tb-border: rgba(255, 255, 255, 0.15);
-    --tb-rim: rgba(255, 255, 255, 0.18);
-    --tb-surface: rgba(255, 255, 255, 0.05);
-    --tb-surface-strong: rgba(255, 255, 255, 0.105);
-    --tb-card-bg: rgba(255, 255, 255, 0.06);
-    --tb-card-elevated: rgba(255, 255, 255, 0.085);
-    --tb-card-shadow: inset 0 0.5px 0 var(--tb-rim);
-    --tb-popover-bg: rgba(40, 42, 50, 0.94);
-    --tb-field-bg: rgba(255, 255, 255, 0.055);
-    --tb-control-bg: rgba(255, 255, 255, 0.10);
-    --tb-code-bg: rgba(255, 255, 255, 0.05);
-    color-scheme: dark;
-  }
+/* ───────── palette: neutral (the default) ───────── */
+
+:root {
+  --tb-frame: light-dark(#ececec, #181818);
+  --tb-canvas: light-dark(#ffffff, #323232);
+  --tb-well: light-dark(#f2f2f2, #1e1e1e);
+  --tb-log: light-dark(#f7f7f7, #282828);
+  --tb-line: light-dark(rgba(0, 0, 0, 0.13), rgba(255, 255, 255, 0.15));
+  --tb-hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.085));
+
+  --tb-fg: light-dark(rgba(0, 0, 0, 0.88), rgba(255, 255, 255, 0.92));
+  --tb-muted: light-dark(rgba(0, 0, 0, 0.61), rgba(255, 255, 255, 0.64));
+  --tb-faint: light-dark(rgba(0, 0, 0, 0.38), rgba(255, 255, 255, 0.4));
+
+  /* Fills for controls and rows, from resting to pressed. */
+  --tb-surface: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.045));
+  --tb-hover: light-dark(rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.085));
+  --tb-surface-strong: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.115));
+  --tb-control-pressed: light-dark(rgba(0, 0, 0, 0.15), rgba(255, 255, 255, 0.18));
+  --tb-field-bg: light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.055));
+  --tb-border: light-dark(rgba(0, 0, 0, 0.17), rgba(255, 255, 255, 0.16));
+
+  /* Everything tinted derives from the accent, because the system accent can be any colour. */
+  --tb-accent: light-dark(#007aff, #0a84ff);
+  --tb-accent-fg: #ffffff;
+  --tb-accent-text: light-dark(color-mix(in srgb, var(--tb-accent) 81%, #000000), color-mix(in srgb, var(--tb-accent) 60%, #ffffff));
+  --tb-accent-soft: light-dark(color-mix(in srgb, var(--tb-accent) 11%, transparent), color-mix(in srgb, var(--tb-accent) 24%, transparent));
+  --tb-accent-line: light-dark(
+    color-mix(in srgb, var(--tb-accent) 46%, transparent),
+    color-mix(in srgb, color-mix(in srgb, var(--tb-accent) 70%, #ffffff) 70%, transparent)
+  );
+  --tb-primary: var(--tb-accent);
+  --tb-primary-hover: color-mix(in srgb, var(--tb-accent) 89%, #ffffff);
+  --tb-primary-pressed: color-mix(in srgb, var(--tb-accent) 88%, #000000);
+  --tb-primary-fg: #ffffff;
+  --tb-mark: var(--tb-accent-soft);
+  --tb-mark-line: var(--tb-accent-line);
+  --tb-ring: light-dark(color-mix(in srgb, var(--tb-accent) 36%, transparent), color-mix(in srgb, var(--tb-accent) 50%, transparent));
+
+  --tb-green: light-dark(#1a7034, #6fdc8c);
+  --tb-green-soft: light-dark(rgba(40, 167, 69, 0.14), rgba(48, 209, 88, 0.17));
+  --tb-red: light-dark(#b81d26, #ff9d96);
+  --tb-amber: light-dark(#8a4b00, #ffbf5e);
+  --tb-amber-soft: light-dark(rgba(255, 159, 10, 0.16), rgba(255, 179, 64, 0.14));
 }
 
-/* The user's accent colour, where the engine exposes it (CSS Color 4). */
+/* ───────── palette: paper ───────── */
+
+:root[data-palette="paper"] {
+  --tb-frame: light-dark(#e6e5e0, #141413);
+  --tb-canvas: light-dark(#faf9f5, #30302e);
+  --tb-well: light-dark(#f0eee6, #1f1e1d);
+  --tb-log: light-dark(#f5f4ed, #262624);
+  --tb-line: light-dark(rgba(31, 30, 29, 0.15), rgba(222, 220, 209, 0.15));
+  --tb-hairline: light-dark(rgba(31, 30, 29, 0.1), rgba(222, 220, 209, 0.1));
+
+  --tb-fg: light-dark(#141413, #faf9f5);
+  --tb-muted: light-dark(#595854, #b0aea5);
+  --tb-faint: light-dark(#9c9a92, #73726c);
+
+  --tb-surface: light-dark(rgba(31, 30, 29, 0.04), rgba(250, 249, 245, 0.045));
+  --tb-hover: light-dark(rgba(31, 30, 29, 0.065), rgba(250, 249, 245, 0.085));
+  --tb-surface-strong: light-dark(rgba(31, 30, 29, 0.09), rgba(250, 249, 245, 0.115));
+  --tb-control-pressed: light-dark(rgba(31, 30, 29, 0.15), rgba(250, 249, 245, 0.18));
+  --tb-field-bg: light-dark(rgba(250, 249, 245, 0.8), rgba(250, 249, 245, 0.055));
+  --tb-border: light-dark(rgba(31, 30, 29, 0.17), rgba(250, 249, 245, 0.16));
+
+  --tb-accent: light-dark(#c6613f, #d97757);
+  --tb-accent-text: light-dark(#ad4b29, #f08c6b);
+  --tb-accent-soft: light-dark(rgba(217, 119, 87, 0.15), rgba(217, 119, 87, 0.14));
+  --tb-accent-line: light-dark(rgba(198, 97, 63, 0.8), rgba(217, 119, 87, 0.85));
+  --tb-primary: #bd5937;
+  --tb-primary-hover: #b3502e;
+  --tb-primary-pressed: #a94724;
+  --tb-mark: light-dark(#f6eedf, #4d4c48);
+  --tb-mark-line: light-dark(#c6613f, #d97757);
+  --tb-ring: light-dark(rgba(198, 97, 63, 0.36), rgba(217, 119, 87, 0.5));
+
+  --tb-green: light-dark(#2f7613, #7cbc4b);
+  --tb-green-soft: light-dark(#e9f1dc, rgba(89, 145, 48, 0.2));
+  --tb-red: light-dark(#b23031, #ee8884);
+  --tb-amber: light-dark(#875a08, #d1a041);
+  --tb-amber-soft: light-dark(#f6eedf, #483a0f);
+}
+
+/* ───────── palette: slate ───────── */
+
+:root[data-palette="slate"] {
+  --tb-frame: light-dark(#e6eaef, #0d1117);
+  --tb-canvas: light-dark(#ffffff, #262c36);
+  --tb-well: light-dark(#eff2f5, #151b23);
+  --tb-log: light-dark(#f6f8fa, #212830);
+  --tb-line: light-dark(#d1d9e0, #3d444d);
+  --tb-hairline: light-dark(rgba(209, 217, 224, 0.7), rgba(61, 68, 77, 0.7));
+
+  --tb-fg: light-dark(#1f2328, #f0f6fc);
+  --tb-muted: light-dark(#4d5762, #949ba4);
+  --tb-faint: light-dark(#818b98, #656c76);
+
+  --tb-surface: light-dark(rgba(89, 99, 110, 0.054), rgba(145, 152, 161, 0.056));
+  --tb-hover: light-dark(rgba(89, 99, 110, 0.088), rgba(145, 152, 161, 0.106));
+  --tb-surface-strong: light-dark(rgba(89, 99, 110, 0.121), rgba(145, 152, 161, 0.144));
+  --tb-control-pressed: light-dark(rgba(89, 99, 110, 0.203), rgba(145, 152, 161, 0.225));
+  --tb-field-bg: light-dark(rgba(255, 255, 255, 0.8), rgba(145, 152, 161, 0.055));
+  --tb-border: light-dark(rgba(89, 99, 110, 0.367), rgba(145, 152, 161, 0.32));
+
+  --tb-accent: light-dark(#0969da, #4493f8);
+  --tb-accent-text: light-dark(#0969da, #60a9ff);
+  --tb-accent-soft: light-dark(#ddf4ff, rgba(56, 139, 253, 0.18));
+  --tb-accent-line: light-dark(rgba(9, 105, 218, 0.6), rgba(68, 147, 248, 0.8));
+  --tb-primary: light-dark(#1f883d, #238636);
+  --tb-primary-hover: light-dark(#1c8139, #1e8833);
+  --tb-primary-pressed: light-dark(#197935, #14892f);
+  --tb-mark: var(--tb-accent-soft);
+  --tb-mark-line: var(--tb-accent-line);
+  --tb-ring: light-dark(rgba(9, 105, 218, 0.36), rgba(68, 147, 248, 0.5));
+
+  --tb-green: light-dark(#1a7f37, #3fb950);
+  --tb-green-soft: light-dark(#dafbe1, rgba(46, 160, 67, 0.15));
+  --tb-red: light-dark(#c61226, #f27d83);
+  --tb-amber: light-dark(#9a6700, #d29922);
+  --tb-amber-soft: light-dark(#fff8c5, rgba(187, 128, 9, 0.15));
+}
+
+/*
+ * Only the neutral palette follows the system: its label colour and the
+ * user's accent colour, where the engine exposes them. The other two have an
+ * ink and an accent of their own. Secondary text is not the system's, which
+ * is too light for small text on these surfaces.
+ */
 @supports (color: AccentColor) {
-  :root,
-  :root[data-theme] {
+  :root:not([data-palette="paper"], [data-palette="slate"]) {
     --tb-accent: AccentColor;
-    --tb-accent-fg: AccentColorText;
   }
 }
-
-/* WebKit on macOS: semantic system colours. */
 @supports (color: -apple-system-label) {
-  :root,
-  :root[data-theme] {
+  :root:not([data-palette="paper"], [data-palette="slate"]) {
     --tb-fg: -apple-system-label;
-    --tb-muted: -apple-system-secondary-label;
-    --tb-faint: -apple-system-tertiary-label;
-    --tb-separator: -apple-system-separator;
   }
 }
 @supports (color: -apple-system-control-accent) {
-  :root,
-  :root[data-theme] {
+  :root:not([data-palette="paper"], [data-palette="slate"]) {
     --tb-accent: -apple-system-control-accent;
-    --tb-accent-fg: #ffffff;
   }
 }
-@supports (color: -apple-system-blue) {
-  :root,
-  :root[data-theme] {
-    --tb-link: -apple-system-blue;
-  }
+
+/* ───────── derived, the same in every palette ───────── */
+
+:root {
+  --tb-separator: var(--tb-hairline);
+  --tb-control-bg: var(--tb-hover);
+  --tb-card-bg: var(--tb-well);
+  --tb-popover-bg: var(--tb-canvas);
+  --tb-kbd-bg: var(--tb-surface);
+  --tb-kbd-border: var(--tb-line);
+  --tb-link: var(--tb-accent-text);
+  --tb-red-soft: light-dark(color-mix(in srgb, var(--tb-red) 10%, transparent), color-mix(in srgb, var(--tb-red) 16%, transparent));
+  --tb-orange: var(--tb-amber);
+  --tb-danger: var(--tb-red);
+  --tb-danger-bg: var(--tb-red-soft);
+  --tb-warn-bg: var(--tb-amber-soft);
+  --tb-warn-fg: var(--tb-amber);
+
+  --tb-code-bg: var(--tb-well);
+  --tb-code-head: transparent;
+  --tb-hl-keyword: light-dark(#ad3da4, #ff7ab2);
+  --tb-hl-string: light-dark(#c41a16, #ff8170);
+  --tb-hl-number: light-dark(#1c00cf, #d9c97c);
+  --tb-hl-comment: var(--tb-muted);
+  --tb-hl-title: light-dark(#326d74, #78c2b3);
+  --tb-hl-attr: light-dark(#836c28, #ffa14f);
+  --tb-hl-meta: light-dark(#643820, #fd8f3f);
 }
-/* The soft accent follows the system accent colour too, not a fixed blue. */
-@supports (background: color-mix(in srgb, red 10%, transparent)) {
-  :root,
-  :root[data-theme="light"] {
-    --tb-accent-soft: color-mix(in srgb, var(--tb-accent) 14%, transparent);
-  }
-  :root[data-theme="dark"] {
-    --tb-accent-soft: color-mix(in srgb, var(--tb-accent) 22%, transparent);
+
+@media (prefers-contrast: more) {
+  :root:root:root {
+    --tb-muted: var(--tb-fg);
+    --tb-faint: var(--tb-fg);
+    --tb-line: color-mix(in srgb, var(--tb-fg) 55%, transparent);
+    --tb-hairline: color-mix(in srgb, var(--tb-fg) 45%, transparent);
+    --tb-border: color-mix(in srgb, var(--tb-fg) 60%, transparent);
   }
 }
 
@@ -191,10 +232,14 @@
   box-sizing: border-box;
 }
 
+/* Until the first snapshot names the palette, the app's own canvas shows through. */
+html[data-theme] {
+  background: var(--tb-canvas);
+}
+
 html,
 body {
   margin: 0;
-  background: transparent;
   color: var(--tb-fg);
   font-family: var(--tb-font);
   font-size: var(--tb-size);
@@ -212,7 +257,7 @@ body {
   outline: none;
 }
 :focus-visible {
-  outline: auto;
+  outline: 3px solid var(--tb-ring);
   outline-offset: 0;
 }
 
@@ -223,39 +268,63 @@ body {
   -webkit-appearance: none;
   appearance: none;
   font: inherit;
-  font-size: var(--tb-size);
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 18px;
-  min-height: 26px;
-  padding: 2px 11px;
+  min-height: 24px;
+  padding: 2px 10px;
   color: var(--tb-fg);
   background: var(--tb-control-bg);
   border: 0;
-  border-radius: 999px;
-  box-shadow: var(--tb-control-ring);
+  border-radius: var(--tb-radius-control);
   cursor: default;
   white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 110ms ease, filter 110ms ease, transform 90ms ease;
+  transition: background-color 90ms ease;
+}
+.tb-button:hover:not(:disabled),
+.tb-cmd:hover:not(:disabled) {
+  background: var(--tb-surface-strong);
 }
 .tb-button:active:not(:disabled),
 .tb-cmd:active:not(:disabled) {
-  background-image: linear-gradient(var(--tb-control-pressed), var(--tb-control-pressed));
-  transform: scale(0.98);
+  background: var(--tb-control-pressed);
 }
 .tb-button:disabled,
 .tb-cmd:disabled {
   color: var(--tb-faint);
-  opacity: 0.72;
 }
 .tb-primary:not(:disabled) {
-  background: var(--tb-accent);
-  color: var(--tb-accent-fg);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--tb-accent) 26%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.32);
+  background: var(--tb-primary);
+  color: var(--tb-primary-fg);
 }
 .tb-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--tb-primary-hover);
+}
+.tb-primary:active:not(:disabled) {
+  background: var(--tb-primary-pressed);
+}
+
+/* A keycap beside or on a button. */
+.tb-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--tb-radius-key);
+  background: var(--tb-kbd-bg);
+  box-shadow: inset 0 0 0 0.5px var(--tb-kbd-border);
+  color: var(--tb-muted);
+  font-family: var(--tb-font);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+}
+button > .tb-kbd {
+  color: inherit;
 }
 
 select {
@@ -274,7 +343,7 @@ input[type="number"] {
   color: var(--tb-fg);
   background: var(--tb-field-bg);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--tb-radius-control);
   box-shadow: inset 0 0 0 0.5px var(--tb-border);
   padding: 6px 10px;
   box-sizing: border-box;
@@ -289,7 +358,8 @@ textarea.tb-autogrow {
 }
 textarea::placeholder,
 input::placeholder {
-  color: var(--tb-faint);
+  color: var(--tb-muted);
+  opacity: 1;
 }
 
 .tb-muted {
@@ -306,21 +376,19 @@ input::placeholder {
 }
 .tb-spinner {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--tb-accent);
+  background: var(--tb-faint);
   animation: tb-pulse 1.2s ease-in-out infinite;
 }
 @keyframes tb-pulse {
   0%,
   100% {
     opacity: 0.35;
-    transform: scale(0.84);
   }
   50% {
     opacity: 1;
-    transform: scale(1.1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -330,7 +398,7 @@ input::placeholder {
   }
 }
 
-/* Result text size (Settings → Text size). Scales the content only: toolbars, buttons and labels stay put. */
+/* Result text size (Settings → Display). Scales the content only: toolbars, buttons and labels stay put. */
 :root[data-text-size="small"] {
   --tb-text-scale: 0.9;
 }

@@ -28,19 +28,18 @@ afterEach(() => {
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 describe("the LaTeX preview view", () => {
-  it("shows preview and source, copies from the source card and format menu, and keeps shortcuts", async () => {
+  it("shows preview and source, copies from the toolbar and in any format from the row, and keeps shortcuts", async () => {
     const h = mount(startLatexPreviewView);
     h.push(snapshot({ props: { latex: "\\frac{a}{b}", image: null } }));
     expect(root.querySelector<HTMLTextAreaElement>(".tb-latex-input")!.value).toBe("\\frac{a}{b}");
     expect(root.querySelector(".tb-preview .katex-display")).not.toBeNull();
     expect(root.querySelector(".tb-preview [data-tb-style]")).toBeNull();
-    // Copy buttons are in the source card, not the toolbar.
-    expect(cmd("copy")).toBeNull();
-    root.querySelector<HTMLButtonElement>(".tb-copy-latex")!.click();
-    root.querySelector<HTMLButtonElement>(".tb-split-caret")!.click();
-    root.querySelector<HTMLButtonElement>('[data-copy-form="inline"]')!.click();
-    root.querySelector<HTMLButtonElement>(".tb-split-caret")!.click();
-    root.querySelector<HTMLButtonElement>('[data-copy-form="display"]')!.click();
+    // Copy is the toolbar's primary button; the formats are buttons under the source, no menu.
+    expect(cmd("copy")!.classList.contains("tb-primary")).toBe(true);
+    cmd("copy")!.click();
+    expect([...root.querySelectorAll(".tb-latex-source [data-copy-format]")].map((b) => b.textContent)).toEqual([expect.stringMatching(/^Plain LaTeX./), "Inline $…$", "Display $$…$$"]);
+    root.querySelector<HTMLButtonElement>('[data-copy-format="inline"]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-copy-format="display"]')!.click();
     expect(h.actions("copy").map((m) => m.payload.text)).toEqual(["\\frac{a}{b}", "$\\frac{a}{b}$", "$$\n\\frac{a}{b}\n$$"]);
     // ⌘C copies the default form; the other forms have no keys.
     key("c", { mod: true });
@@ -50,14 +49,13 @@ describe("the LaTeX preview view", () => {
     expect(h.actions("copy")).toHaveLength(4);
   });
 
-  it("copies in the form chosen in the tool's settings, and ticks it in the menu", () => {
+  it("copies in the form chosen in the tool's settings, and shows its keys on it", () => {
     const h = mount(startLatexPreviewView);
     h.push(snapshot({ props: { latex: "x^2", image: null }, paramValues: { copyFormat: "inline" } }));
     key("c", { mod: true });
-    root.querySelector<HTMLButtonElement>(".tb-copy-latex")!.click();
+    cmd("copy")!.click();
     expect(h.actions("copy").map((m) => m.payload.text)).toEqual(["$x^2$", "$x^2$"]);
-    const ticked = [...root.querySelectorAll("[data-copy-form]")].filter((b) => b.querySelector(".tb-menu-key")?.textContent === "✓");
-    expect(ticked.map((b) => b.getAttribute("data-copy-form"))).toEqual(["inline"]);
+    expect([...root.querySelectorAll("[data-copy-format]:has(kbd)")].map((b) => b.getAttribute("data-copy-format"))).toEqual(["inline"]);
     h.push(snapshot({ props: { latex: "x^2", image: null }, paramValues: { copyFormat: "display" } }));
     key("c", { mod: true });
     expect(h.actions("copy").at(-1)!.payload.text).toBe("$$\nx^2\n$$");
@@ -218,16 +216,16 @@ describe("command declarations", () => {
   const find = (h: ReturnType<typeof harness>, id: string): Declared | undefined => declared(h).find((c) => c.id === id);
   const toolbar = (): HTMLElement => root.querySelector<HTMLElement>(".tb-commandbar")!;
 
-  it("declares one copy command on ⌘C and ⌘R, none of them on the toolbar", () => {
+  it("declares ⌘R and one copy command on ⌘C, the primary one", () => {
     const h = mount(startLatexPreviewView);
     h.push(snapshot({ status: "running", props: { latex: null, draft: "" } }));
     expect(ids(h)).toEqual(["cancel", "copy", "close"]);
-    expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["cancel"]);
+    expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["cancel", "copy"]);
     expect(declared(h).filter((c) => c.enabled === false).map((c) => c.id)).toEqual(["copy"]);
     h.push(snapshot({ props: { latex: "x^2" } }));
     expect(ids(h)).toEqual(["retry", "copy", "close"]);
-    expect(declared(h).filter((c) => c.toolbar !== false)).toEqual([]);
-    expect(find(h, "copy")).toMatchObject({ group: "copy", shortcut: { key: "c", mod: true } });
+    expect(declared(h).filter((c) => c.toolbar !== false).map((c) => c.id)).toEqual(["copy"]);
+    expect(find(h, "copy")).toMatchObject({ primary: true, group: "output", shortcut: { key: "c", mod: true } });
     expect(find(h, "retry")).toMatchObject({ shortcut: { key: "r", mod: true } });
     h.command("copy");
     expect(h.actions("copy")[0]!.payload).toEqual({ text: "x^2" });

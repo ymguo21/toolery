@@ -11,6 +11,7 @@ import type {
   FollowUpState,
   Json,
   JsonObject,
+  Palette,
   ParamSpec,
   RunStatus,
   TextSize,
@@ -77,6 +78,7 @@ export interface SnapshotOptions {
   source?: "selection" | "screenshot" | "typed" | "file";
   textSize?: TextSize;
   markRevisions?: boolean;
+  palette?: Palette;
 }
 
 export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
@@ -98,6 +100,7 @@ export function snapshot(options: SnapshotOptions = {}): ViewSnapshot {
     ...(options.followUp ? { followUp: options.followUp } : {}),
     ...(options.textSize ? { textSize: options.textSize } : {}),
     ...(options.markRevisions !== undefined ? { markRevisions: options.markRevisions } : {}),
+    ...(options.palette ? { palette: options.palette } : {}),
   };
 }
 

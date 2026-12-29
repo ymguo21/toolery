@@ -1,6 +1,6 @@
 /**
  * Marks what the last follow-up revision changed in a result: new or
- * rewritten words get a blue background, removed ones a thin blue bar at
+ * rewritten words get the palette's highlight, removed ones a thin bar at
  * their place (hover shows what was removed). The comparison is with the
  * version the revision replaced, not with the first one, so the marks show
  * what this instruction did.

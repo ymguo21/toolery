@@ -155,6 +155,26 @@ export function parseAnswer(answer: string, finishReason: string | null): Parsed
   return { tables, note: note.length ? note.join("\n") : null, truncated: finishReason === "length" };
 }
 
+// ───────────────────────────── display ─────────────────────────────
+
+/** A number as tables print it: a sign or brackets, a currency sign, separators, a percent sign. */
+const NUMBER = /^\(?[+\-−±]?\s*\p{Sc}?\s*[+\-−]?\s*\.?\d[\d.,'’\s]*(?:[%‰]|\p{Sc})?\)?$/u;
+/** What stands in a cell without a value: a dash, or the mark for unreadable text. */
+const NO_VALUE = /^(?:[-–—−/]|\[\?\])?$/;
+
+/**
+ * How to align the columns on screen: as the answer says, and a column it
+ * says nothing about to the right when all its values are numbers. Only for
+ * display; what is copied keeps the alignment of the answer.
+ */
+export function displayAligns(table: Table): Align[] {
+  return table.align.map((align, column) => {
+    if (align !== null) return align;
+    const values = table.rows.map((row) => (row[column] ?? "").trim()).filter((value) => !NO_VALUE.test(value));
+    return values.length > 0 && values.every((value) => NUMBER.test(value)) ? "right" : null;
+  });
+}
+
 // ───────────────────────────── formats ─────────────────────────────
 
 /** All rows of a table, the header first. */

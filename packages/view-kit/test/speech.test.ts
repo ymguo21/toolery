@@ -162,7 +162,9 @@ describe("core/markdown reading aloud", () => {
     expect(headword()!.classList.contains("tb-speaking")).toBe(true);
     expect(headword()!.getAttribute("aria-label")).toBe("Stop reading");
     expect(command(h)?.label).toBe("Stop reading");
-    expect(root.querySelector('button[data-command="speak"] .tb-cmd-label')?.textContent).toBe("Stop reading");
+    // The heading's own button says and does this, so the toolbar has none; ⌥⌘S still works.
+    expect(command(h)?.toolbar).toBe(false);
+    expect(root.querySelector('button[data-command="speak"]')).toBeNull();
     // A snapshot that changes nothing keeps the one button and its state.
     h.push(snapshot({ props: { text: ENTRY, speak: "ran" }, actions: ["copy", "speak"], locale: "zh-Hans" }));
     expect(root.querySelectorAll(".tb-speak-btn")).toHaveLength(1);
@@ -171,6 +173,52 @@ describe("core/markdown reading aloud", () => {
     expect(headword()!.classList.contains("tb-speaking")).toBe(false);
     expect(command(h)?.label).toBe("朗读");
     expect(spoken(h)).toEqual([{ text: "run" }, { text: "" }]);
+  });
+
+  it("has a toolbar button only without a headword button, or to stop what that button does not read", () => {
+    const h = mount();
+    const actions: ("copy" | "speak")[] = ["copy", "speak"];
+    h.push(snapshot({ props: { text: "A plain answer." }, actions }));
+    expect(command(h)?.toolbar).toBeUndefined();
+    h.push(snapshot({ props: { text: ENTRY }, actions }));
+    expect(command(h)?.toolbar).toBe(false);
+    const range = document.createRange();
+    range.selectNodeContents(root.querySelector("li")!);
+    document.getSelection()!.addRange(range);
+    key("s", { mod: true, alt: true });
+    // The selection is read: the heading's button offers to read the word, so Stop goes on the toolbar.
+    expect(headword()!.classList.contains("tb-speaking")).toBe(false);
+    expect(command(h)).toMatchObject({ label: "Stop reading", icon: "stop-speak" });
+    expect(command(h)?.toolbar).toBeUndefined();
+    root.querySelector<HTMLButtonElement>('button[data-command="speak"]')!.click();
+    expect(command(h)?.toolbar).toBe(false);
+    expect(spoken(h).map((p) => p.text)).toEqual(["verb to move fast", ""]);
+    // The headword itself: its own button stops it.
+    document.getSelection()!.removeAllRanges();
+    key("s", { mod: true, alt: true });
+    expect(headword()!.classList.contains("tb-speaking")).toBe(true);
+    expect(command(h)?.toolbar).toBe(false);
+  });
+
+  it("takes the toolbar button away when a later streaming render draws the headword", async () => {
+    const h = mount();
+    h.push(snapshot({ status: "running", props: { text: "### run" }, actions: ["speak"] }));
+    expect(command(h)?.toolbar).toBeUndefined();
+    h.push(snapshot({ status: "running", props: { text: "### run /rʌn/" }, actions: ["speak"] }));
+    await tick(150);
+    expect(command(h)?.toolbar).toBe(false);
+  });
+
+  it("labels both states of the headword button without adding to the heading's text", () => {
+    const h = mount();
+    h.push(snapshot({ props: { text: ENTRY }, actions: ["speak"], locale: "zh-Hans" }));
+    const labels = (): (string | null)[] => [...headword()!.querySelectorAll("[data-label]")].map((face) => face.getAttribute("data-label"));
+    // Both are always there, so the button is as wide as the longer one.
+    expect(labels()).toEqual(["朗读", "停止"]);
+    headword()!.click();
+    expect(labels()).toEqual(["朗读", "停止"]);
+    expect(headword()!.getAttribute("aria-label")).toBe("停止朗读");
+    expect(root.querySelector("h3")!.textContent).toBe("run /rʌn/");
   });
 
   it("reads the selection, else the headword, else the speak prop, else the result, on ⌥⌘S", () => {

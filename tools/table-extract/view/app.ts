@@ -3,7 +3,7 @@ import {
   applyTheme,
   cancelCommand,
   closeCommand,
-  COPIED_FEEDBACK_MS,
+  CopyFormats,
   copyText,
   copyWithFeedback,
   createCommandBar,
@@ -21,7 +21,7 @@ import {
   type CommandSpec,
   type ViewOptions,
 } from "@toolery/view-kit/page";
-import { COPY_FORMATS, formatTables, parseAnswer, type Align, type CopyFormat, type ParsedAnswer, type Table } from "../lib/table.ts";
+import { COPY_FORMATS, displayAligns, formatTables, parseAnswer, type Align, type CopyFormat, type ParsedAnswer, type Table } from "../lib/table.ts";
 import { previousCells } from "./revision.ts";
 import { strings } from "./strings.ts";
 
@@ -32,17 +32,17 @@ const SOURCE_IMAGE_MAX_EDGE = 800;
 const UNREADABLE = "[?]";
 
 /**
- * The table view: the tables in the open result card, rows appearing while
- * the answer streams, the model's note and a warning when the answer was cut
- * off, and the follow-up conversation below.
+ * The table view: the tables open on the canvas, rows appearing while the
+ * answer streams, the model's note and a warning when the answer was cut
+ * off, in the well below the formats to copy in, and the follow-up log.
  *
  * Props: `tables`, `note`, `truncated` (the parse step's output), `draft`
  * (the AI step's text, parsed here while it streams) and `image` (the
  * screenshot, null for text).
  *
  * Toolbar: the source image toggle for a screenshot and Copy (primary, ⌘C),
- * which copies every table in the tool's `copyFormat`. "Copy as" in the
- * card's header copies in any of the four formats.
+ * which copies every table in the tool's `copyFormat`. The row in the well
+ * copies in any of the four formats.
  */
 export function startTableView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
   const toolbar = el("div");
@@ -56,11 +56,9 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
     image,
   ]);
 
-  // ── The result: the tables, open on the panel ──
+  // ── The result ──
   const title = el("span", { class: "tb-pane-title" });
   const size = el("span", { class: "tb-pill", attrs: { hidden: "" } });
-  const copyAsBtn = el("button", { class: "tb-card-btn tb-copy-as", attrs: { type: "button", "aria-haspopup": "menu", "aria-expanded": "false" } });
-  const copyMenu = el("div", { class: "tb-copy-menu", attrs: { role: "menu", hidden: "" } });
   const status = new StatusLine();
   const tablesBox = el("div", { class: "tb-tables", attrs: { "aria-live": "polite" } });
   const note = el("p", { class: "tb-table-note", attrs: { hidden: "" } });
@@ -70,7 +68,6 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
   const card = el("section", { class: "tb-card-open tb-table-result" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [title, size]),
-      el("div", { class: "tb-pane-header-right" }, [copyAsBtn, copyMenu]),
     ]),
     status.element,
     tablesBox,
@@ -79,10 +76,12 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
     unreadableHint,
     errors.element,
   ]);
+  const copyFormats = new CopyFormats<CopyFormat>((format) => copyText(view, view.snapshot, formatTables(tables, format)), options);
+  const formatsCard = el("section", { class: "tb-card tb-table-formats", attrs: { hidden: "" } }, [copyFormats.element]);
 
   // The follow-up conversation, below the result. Answers as plain text: the view bundles no Markdown.
   const thread = new FollowUpThread();
-  const container = el("div", { class: "tb-view tb-table-view" }, [toolbar, imageCard, card, thread.element]);
+  const container = el("div", { class: "tb-view tb-table-view" }, [toolbar, imageCard, card, formatsCard, thread.element]);
   root.replaceChildren(container);
 
   let locale = "en";
@@ -90,10 +89,6 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
   let tables: Table[] = [];
   /** What the tables were last drawn from; they are redrawn only when it changes. */
   let drawnKey = "";
-  let menuOpen = false;
-  /** The locale and default format the menu was built for; it is rebuilt only when they change, so an open menu keeps its items. */
-  let menuKey = "";
-  let copyTimer: ReturnType<typeof setTimeout> | null = null;
   let imageId: string | null = null;
   let imageReady = false;
   let showImage = false;
@@ -111,68 +106,6 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
   }
 
   const canCopy = (): boolean => !running && tables.length > 0;
-
-  function setMenuOpen(open: boolean): void {
-    menuOpen = open;
-    copyMenu.hidden = !open;
-    copyAsBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-
-  function flashCopyAs(ok: boolean): void {
-    if (copyTimer) clearTimeout(copyTimer);
-    copyAsBtn.textContent = t(locale, ok ? "copied" : "copyFailed");
-    copyAsBtn.classList.toggle("tb-copied", ok);
-    copyTimer = setTimeout(() => {
-      copyTimer = null;
-      copyAsBtn.classList.remove("tb-copied");
-      labelCopyAs();
-    }, COPIED_FEEDBACK_MS);
-  }
-
-  function labelCopyAs(): void {
-    if (copyTimer) return;
-    copyAsBtn.replaceChildren(el("span", { text: strings(locale).copyAs }), el("span", { class: "tb-copy-as-caret", text: "▾" }));
-  }
-
-  function copyIn(format: CopyFormat): void {
-    setMenuOpen(false);
-    if (!canCopy()) return;
-    void copyText(view, view.snapshot, formatTables(tables, format)).then((ok) => flashCopyAs(ok));
-  }
-
-  /** The four formats; the default one, which ⌘C copies, is ticked. */
-  function rebuildCopyMenu(): void {
-    const chosen = defaultFormat();
-    if (`${locale} ${chosen}` === menuKey) return;
-    menuKey = `${locale} ${chosen}`;
-    copyMenu.replaceChildren(
-      ...COPY_FORMATS.map((format) => {
-        const item = el("button", { class: "tb-copy-menu-item", attrs: { type: "button", role: "menuitem", "data-copy-format": format } }, [
-          el("span", { text: formatLabel(format) }),
-          el("span", { class: "tb-menu-key", text: format === chosen ? "✓" : "" }),
-        ]);
-        item.addEventListener("click", (event) => {
-          event.preventDefault();
-          copyIn(format);
-        });
-        return item;
-      }),
-    );
-  }
-
-  copyAsBtn.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setMenuOpen(!menuOpen);
-  });
-
-  const onDocumentClick = (event: MouseEvent): void => {
-    if (!menuOpen) return;
-    const target = event.target as Node | null;
-    if (target && (copyMenu.contains(target) || copyAsBtn.contains(target))) return;
-    setMenuOpen(false);
-  };
-  document.addEventListener("click", onDocumentClick);
 
   function syncImageVisibility(): void {
     imageCard.hidden = !imageReady || !showImage;
@@ -243,6 +176,7 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
     tablesBox.replaceChildren(
       ...list.map((table, index) => {
         const before = previous?.[index];
+        const aligns = displayAligns(table);
         const row = (cells: string[], r: number, tag: "th" | "td"): HTMLElement =>
           el(
             "tr",
@@ -252,7 +186,7 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
               const content = el("div", { class: "tb-cell" });
               fillCell(content, text);
               if (before) markCell(content, text, before[r]?.[c] ?? null, removed);
-              return el(tag, { class: alignClass(table.align[c] ?? null) }, [content]);
+              return el(tag, { class: alignClass(aligns[c] ?? null) }, [content]);
             }),
           );
         return el("div", { class: "tb-table-scroll" }, [
@@ -294,10 +228,12 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
     title.textContent = tables.length > 1 ? s.tables : s.table;
     size.hidden = tables.length === 0;
     size.textContent = tables.length === 1 ? s.size(tables[0]!.rows.length, tables[0]!.header.length) : s.count(tables.length);
-    labelCopyAs();
-    copyAsBtn.disabled = !canCopy();
-    if (copyAsBtn.disabled) setMenuOpen(false);
-    rebuildCopyMenu();
+    formatsCard.hidden = tables.length === 0;
+    copyFormats.update(
+      locale,
+      COPY_FORMATS.map((id) => ({ id, label: formatLabel(id) })),
+      { chosen: defaultFormat(), enabled: canCopy() },
+    );
 
     const settled = snapshot.state.status === "done";
     const noteText = shown.note ?? (settled && tables.length === 0 ? s.noTable : null);
@@ -320,8 +256,7 @@ export function startTableView(root: HTMLElement, view: TooleryView, options: Vi
     bar.destroy();
     stopResize();
     thread.destroy();
-    document.removeEventListener("click", onDocumentClick);
-    if (copyTimer) clearTimeout(copyTimer);
+    copyFormats.destroy();
   };
 }
 

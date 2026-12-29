@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeLatex, formatTables, parseAnswer, toCsv, toLatex, toMarkdown, toTsv, type Table } from "../lib/table.ts";
+import { displayAligns, escapeLatex, formatTables, parseAnswer, toCsv, toLatex, toMarkdown, toTsv, type Table } from "../lib/table.ts";
 
 const simple = "| Item | Qty |\n| --- | ---: |\n| Apples | 3 |\n| Pears | 12 |";
 const SIMPLE: Table = { header: ["Item", "Qty"], rows: [["Apples", "3"], ["Pears", "12"]], align: [null, "right"] };
@@ -152,5 +152,23 @@ describe("formats", () => {
     expect(formatTables([SIMPLE], "csv")).toBe(toCsv([SIMPLE]));
     expect(formatTables([SIMPLE], "markdown")).toBe(toMarkdown([SIMPLE]));
     expect(formatTables([SIMPLE], "latex")).toBe(toLatex([SIMPLE]));
+  });
+});
+
+describe("displayAligns", () => {
+  const column = (values: string[], align: Table["align"][number] = null): Table["align"][number] =>
+    displayAligns({ header: ["h"], rows: values.map((value) => [value]), align: [align] })[0]!;
+
+  it("puts numbers on the right, however they are written", () => {
+    for (const value of ["3", "-3", "−3.5", "1,204.50", "1 204,50", "1’204", ".5", "$12", "12 €", "+4%", "(1,200)", "¥ 300"]) {
+      expect(column([value]), value).toBe("right");
+    }
+    expect(column(["3", "", "—", "[?]", "12"])).toBe("right");
+  });
+
+  it("leaves text, mixed and empty columns, and what the answer aligned itself", () => {
+    for (const values of [["a"], ["3", "three"], ["3 kg"], ["v1.2"], ["12[?]5"], ["", "—"], []]) expect(column(values), values.join()).toBeNull();
+    expect(column(["3"], "left")).toBe("left");
+    expect(column(["3"], "center")).toBe("center");
   });
 });

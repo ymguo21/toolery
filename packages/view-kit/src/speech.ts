@@ -78,8 +78,11 @@ export class SpeechControl {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A speaker with two waves, drawn in the text colour. Built as elements: a view's policy allows no inline markup styles. */
-function speakerIcon(): SVGElement {
+/**
+ * A speaker with two waves, or crossed out for "stop reading", drawn in the
+ * text colour. Built as elements: a view's policy allows no inline markup styles.
+ */
+function speakerIcon(crossedOut: boolean): SVGElement {
   const icon = document.createElementNS(SVG, "svg");
   for (const [name, value] of Object.entries({ viewBox: "0 0 16 16", width: "13", height: "13", "aria-hidden": "true" })) icon.setAttribute(name, value);
   const path = (attributes: { [name: string]: string }): void => {
@@ -87,15 +90,25 @@ function speakerIcon(): SVGElement {
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
     icon.append(element);
   };
-  path({ d: "M2 6.2h2.2L7.6 3.3v9.4L4.2 9.8H2z", fill: "currentColor", stroke: "currentColor", "stroke-width": "1", "stroke-linejoin": "round" });
-  path({ d: "M10 5.8a3.2 3.2 0 0 1 0 4.4M12 3.9a6 6 0 0 1 0 8.2", fill: "none", stroke: "currentColor", "stroke-width": "1.2", "stroke-linecap": "round" });
+  // Crossed out, the speaker is an outline, so the stroke shows across it.
+  path({ d: "M2 6.2h2.2L7.6 3.3v9.4L4.2 9.8H2z", fill: crossedOut ? "none" : "currentColor", stroke: "currentColor", "stroke-width": "1", "stroke-linejoin": "round" });
+  path({ d: `M10 5.8a3.2 3.2 0 0 1 0 4.4M12 3.9a6 6 0 0 1 0 8.2${crossedOut ? "M1.8 1.8l12.4 12.4" : ""}`, fill: "none", stroke: "currentColor", "stroke-width": "1.2", "stroke-linecap": "round" });
   return icon;
 }
 
-/** The small speaker button for a card header or a heading. Keep it current with `updateSpeakButton`. */
-export function speakButton(className: string, onClick: () => void): HTMLButtonElement {
+/**
+ * The small speaker button for a card header or a heading, an icon alone or,
+ * with `label`, an icon and a word. Both of its states take up the same space,
+ * so it keeps its width. Keep it current with `updateSpeakButton`.
+ */
+export function speakButton(className: string, onClick: () => void, options: { label?: boolean } = {}): HTMLButtonElement {
   const button = el("button", { class: `tb-card-btn tb-speak-btn ${className}`, attrs: { type: "button" } });
-  button.append(speakerIcon());
+  const face = (name: string, crossedOut: boolean): HTMLElement => {
+    const element = el("span", { class: `tb-speak-face ${name}`, attrs: options.label ? { "data-label": "" } : {} });
+    element.append(speakerIcon(crossedOut));
+    return element;
+  };
+  button.append(el("span", { class: "tb-speak-faces", attrs: { "aria-hidden": "true" } }, [face("tb-speak-go", false), face("tb-speak-stop", true)]));
   button.addEventListener("click", (event) => {
     event.preventDefault();
     onClick();
@@ -108,6 +121,9 @@ export function updateSpeakButton(button: HTMLButtonElement, locale: string, sta
   const label = t(locale, state.speaking ? "stopSpeaking" : "speak");
   button.title = label;
   button.setAttribute("aria-label", label);
+  // The words are attributes that the stylesheet draws: as text they would be part of the heading the button is in.
+  button.querySelector(".tb-speak-go[data-label]")?.setAttribute("data-label", t(locale, "speak"));
+  button.querySelector(".tb-speak-stop[data-label]")?.setAttribute("data-label", t(locale, "stopSpeakingShort"));
   button.classList.toggle("tb-speaking", state.speaking);
   button.disabled = !state.enabled && !state.speaking;
 }

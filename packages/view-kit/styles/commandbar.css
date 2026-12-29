@@ -8,8 +8,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  padding-bottom: 10px;
-  border-bottom: 0.5px solid var(--tb-separator);
+  margin: 0;
+  padding: 9px 10px;
+  background: var(--tb-frame);
+  border-bottom: 1px solid var(--tb-line);
 }
 
 .tb-cmd-group {

@@ -1,25 +1,41 @@
 @import "@toolery/view-kit/styles/base.css";
 
+/* The formula takes the space there is, so the well stays at the bottom of the canvas. */
 .tb-latex-panes {
+  flex: 1 0 auto;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
-.tb-latex-source {
-  padding: 10px 13px 11px;
+.tb-latex-source:has(.tb-latex-input:focus) {
+  box-shadow: inset 0 0 0 1px var(--tb-accent), 0 0 0 3px var(--tb-ring);
 }
-.tb-latex-source:focus-within {
-  box-shadow: 0 0 0 2.5px var(--tb-accent-soft), inset 0 0 0 0.5px var(--tb-accent), var(--tb-card-shadow);
+.tb-latex-source > .tb-formats {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--tb-hairline);
 }
 
-/* Transparent field inside the single frosted source card (no double-boxed dark slab). */
 .tb-latex-field {
   position: relative;
-  border-radius: 8px;
-  background: transparent;
 }
 .tb-latex-input,
+.tb-latex-backdrop {
+  font-family: var(--tb-mono);
+  font-size: calc(12.5px * var(--tb-text-scale));
+  line-height: 1.6;
+  padding: 0;
+  border-radius: 0;
+}
+.tb-latex-input {
+  position: relative;
+  display: block;
+  min-height: 3.2em;
+  max-height: 18em;
+  background: transparent;
+  box-shadow: none;
+}
 .tb-latex-backdrop {
   font-family: var(--tb-mono);
   font-size: calc(12.5px * var(--tb-text-scale));
@@ -51,38 +67,43 @@
 .tb-latex-backdrop .tb-rev-del {
   width: 0;
   margin: 0;
-  box-shadow: 0 0 0 1px var(--tb-accent);
+  box-shadow: 0 0 0 1px var(--tb-mark-line);
 }
 .tb-latex-input:focus-visible {
   outline: none;
 }
 
-/* Open luminous math stage directly on the Liquid Glass panel. */
 .tb-latex-result {
-  padding: 0;
+  flex: 1 0 auto;
 }
 .tb-preview {
-  min-height: 104px;
-  padding: 22px 14px 18px;
-  background: radial-gradient(ellipse 72% 64% at 50% 50%, rgba(255, 255, 255, 0.42), transparent 72%);
-  border-radius: 16px;
+  flex: 1 0 auto;
+  min-height: 132px;
   overflow-x: auto;
-  font-size: calc(19px * var(--tb-text-scale));
+  font-size: calc(23px * var(--tb-text-scale));
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: opacity 150ms ease, box-shadow 260ms ease;
-}
-:root[data-theme="dark"] .tb-preview {
-  background: radial-gradient(ellipse 68% 60% at 50% 50%, rgba(168, 130, 255, 0.13), transparent 72%);
+  justify-content: safe center;
+  transition: opacity 150ms ease;
 }
 .tb-preview > .tb-math-display,
 .tb-preview > .katex-display {
   margin: 0;
   max-width: 100%;
 }
+/* Enter in the source: a blink says the formula was drawn again. */
 .tb-preview.tb-preview-pulse {
-  box-shadow: inset 0 0 0 1.5px var(--tb-accent);
+  animation: tb-preview-pulse 300ms ease;
+}
+@keyframes tb-preview-pulse {
+  from {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-preview.tb-preview-pulse {
+    animation: none;
+  }
 }
 .tb-preview.tb-stale {
   opacity: 0.45;
@@ -95,18 +116,18 @@
   color: var(--tb-danger);
   font-size: var(--tb-size-small);
   background: var(--tb-danger-bg);
-  padding: 7px 11px;
-  border-radius: 10px;
+  padding: 7px 10px;
+  border-radius: var(--tb-radius-well);
 }
 
 .tb-source-image {
-  padding: 9px 12px;
+  gap: 6px;
 }
 .tb-source-image-img {
   display: block;
   max-width: 100%;
   max-height: 140px;
   margin: 0 auto;
-  border: 0.5px solid var(--tb-hairline);
-  border-radius: 9px;
+  border-radius: var(--tb-radius-key);
+  box-shadow: 0 0 0 0.5px var(--tb-line);
 }

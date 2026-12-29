@@ -1,79 +1,21 @@
 /*
- * core/diff-review. Inherits macOS native tokens, cards and Markdown styles
- * from view-kit's styles/base.css.
+ * core/diff-review. Colours, zones and Markdown styles come from view-kit's
+ * styles/base.css.
  */
 @import "../../styles/base.css";
 
-:root,
-:root[data-theme="light"] {
-  --dr-del-bg: rgba(255, 59, 48, 0.13);
-  --dr-del-fg: #b81420;
-  --dr-ins-bg: rgba(52, 199, 89, 0.16);
-  --dr-ins-fg: #14712e;
-  --dr-current: var(--tb-accent);
-}
-:root[data-theme="dark"] {
-  --dr-del-bg: rgba(255, 69, 58, 0.22);
-  --dr-del-fg: #ff9a92;
-  --dr-ins-bg: rgba(48, 209, 88, 0.20);
-  --dr-ins-fg: #7de59a;
-}
-
-.dr {
-  padding: 8px 16px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-}
 .dr-body {
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.dr-doc-card:focus-within {
-  box-shadow: none;
-}
-
-.dr-progress-track {
-  height: 3px;
-  border-radius: 999px;
-  background: var(--tb-surface-strong);
-  overflow: hidden;
-}
-.dr-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--tb-green);
-  transition: width 220ms ease;
-}
-
-.dr-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 2px 0;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tb-muted);
-  -webkit-user-select: none;
-  user-select: none;
-}
-.dr-eyebrow-line {
-  flex: 1;
-  height: 0.5px;
-  background: var(--tb-separator);
 }
 
 .dr-doc-summary {
   flex-wrap: wrap;
-  gap: 5px;
 }
 .dr-sr-summary {
   font-weight: 600;
   color: var(--tb-fg);
-  font-size: 12px;
-  margin-right: 2px;
 }
 .dr-muted {
   color: var(--tb-muted);
@@ -81,12 +23,13 @@
   margin: 0;
 }
 
-/* Editable document text */
+/* ───────── the document ───────── */
+
 .dr-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: calc(14.5px * var(--tb-text-scale));
-  line-height: 1.72;
+  font-size: calc(15.5px * var(--tb-text-scale));
+  line-height: 1.9;
 }
 .dr-edit-input {
   width: 100%;
@@ -95,87 +38,84 @@
   box-shadow: none;
   border-radius: 0;
   padding: 0;
-  font-size: calc(14.5px * var(--tb-text-scale));
-  line-height: 1.65;
+  font-size: calc(15.5px * var(--tb-text-scale));
+  line-height: 1.7;
   max-height: 16em;
 }
 .dr-edit-input:focus-visible {
   outline: none;
 }
-
 .dr-dim,
 .dr-streaming {
   color: var(--tb-muted);
 }
 
-/* Inline diff spans + numbered anchor badge */
 .dr-chg {
-  border-radius: 6px;
-  padding: 1px 3px;
+  border-radius: var(--tb-radius-key);
+  padding: 2px 3px;
+  margin: 0 -1px;
   scroll-margin: 24px;
-  cursor: pointer;
-  transition: box-shadow 120ms ease, background-color 120ms ease;
+  cursor: default;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 90ms ease;
 }
-.dr-chg[data-current] {
-  box-shadow: 0 0 0 1.5px var(--dr-current);
-  background: var(--tb-accent-soft);
+.dr-chg:hover {
+  background: var(--tb-surface);
 }
 .dr-idx {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  margin-right: 3px;
-  border-radius: 999px;
+  margin-right: 2px;
   font-size: 10px;
-  font-weight: 700;
+  line-height: 0;
+  vertical-align: super;
   font-variant-numeric: tabular-nums;
-  vertical-align: 0.14em;
-  background: var(--tb-surface-strong);
   color: var(--tb-muted);
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 120ms ease, color 120ms ease;
+}
+/* A change the last follow-up revision brought in. */
+.dr-chg[data-fresh] {
+  box-shadow: inset 0 -2px 0 var(--tb-mark-line);
+}
+.dr-chg[data-current] {
+  background: none;
+  box-shadow: 0 0 0 1px var(--tb-muted);
+}
+.dr-chg[data-current][data-fresh] {
+  box-shadow: 0 0 0 1px var(--tb-muted), inset 0 -2px 0 var(--tb-mark-line);
 }
 .dr-chg[data-current] .dr-idx {
-  background: var(--dr-current);
-  color: var(--tb-accent-fg);
+  color: var(--tb-fg);
+  font-weight: 700;
 }
 .dr-del {
-  background: var(--dr-del-bg);
-  color: var(--dr-del-fg);
+  color: var(--tb-red);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
-  border-radius: 4px;
-  padding: 0 3px;
 }
 .dr-ins {
-  background: var(--dr-ins-bg);
-  color: var(--dr-ins-fg);
+  background: var(--tb-green-soft);
+  color: var(--tb-green);
+  font-weight: 500;
   text-decoration: none;
-  border-radius: 4px;
-  padding: 0 3px;
+  border-radius: 3px;
+  padding: 1px 3px;
 }
 .dr-del + .dr-ins {
-  margin-left: 2px;
+  margin-left: 3px;
 }
-.dr-chg[data-state="accepted"] .dr-final {
+.dr-chg .dr-final {
   background: none;
   color: inherit;
-  padding: 0 1px;
-  text-decoration: underline dotted var(--tb-green);
+  font-weight: inherit;
+  padding: 0;
+  text-decoration: underline var(--tb-green);
   text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 .dr-chg[data-state="rejected"] .dr-final {
-  background: none;
-  color: inherit;
-  padding: 0 1px;
   text-decoration: underline dotted var(--tb-faint);
   text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
 }
 .dr-gone {
   color: var(--tb-muted);
@@ -190,133 +130,151 @@
   padding: 0 1px;
 }
 
-/* ───────── Collapsible Accordion Change List ───────── */
+/* ───────── the ledger ───────── */
 
-.dr-acc-list {
-  background: var(--tb-card-bg);
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
-  overflow: hidden;
+.dr-ledger {
+  padding: 5px 5px 8px;
+}
+.dr-ledger > .tb-pane-header,
+.dr-ledger > .dr-hint {
+  padding: 0 7px;
 }
 .dr-acc-item {
   position: relative;
+  border-radius: var(--tb-radius-control);
 }
-.dr-acc-item + .dr-acc-item {
-  border-top: 0.5px solid var(--tb-separator);
+.dr-acc-item + .dr-acc-item:not(.is-expanded)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 9px;
+  right: 9px;
+  height: 1px;
+  background: var(--tb-hairline);
+}
+.dr-acc-item.is-expanded + .dr-acc-item::after {
+  display: none;
+}
+.dr-acc-item:not(.is-expanded):hover {
+  background: var(--tb-surface);
+}
+/* The open change comes back up to the level of the document. */
+.dr-acc-item.is-expanded {
+  background: var(--tb-canvas);
+  box-shadow: 0 0 0 0.5px var(--tb-line);
 }
 .dr-acc-item.is-expanded::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 8px;
-  bottom: 8px;
+  top: 9px;
   width: 3px;
-  border-radius: 0 3px 3px 0;
+  height: 16px;
+  border-radius: 1.5px;
   background: var(--tb-accent);
-  z-index: 1;
 }
 .dr-acc-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
-  padding: 9px 12px;
+  gap: 4px 8px;
+  min-height: 34px;
+  padding: 5px 5px 5px 9px;
   cursor: default;
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 100ms ease;
 }
-.dr-acc-row:hover {
-  background: var(--tb-surface);
-}
-.dr-acc-item.is-expanded > .dr-acc-row {
-  background: var(--tb-accent-soft);
-}
-
 .dr-acc-dot {
-  width: 19px;
-  height: 19px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
   flex: none;
-  transition: background-color 120ms ease, color 120ms ease;
+  width: 15px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-muted);
 }
-.dr-dot-accepted {
-  background: var(--tb-green-soft);
+.dr-acc-item[data-state="accepted"] .dr-acc-dot {
   color: var(--tb-green);
 }
-.dr-dot-rejected {
-  background: var(--tb-red-soft);
+.dr-acc-item[data-state="rejected"] .dr-acc-dot {
   color: var(--tb-red);
 }
-.dr-dot-pending {
-  background: var(--tb-surface-strong);
-  color: var(--tb-muted);
-}
-.dr-acc-item.is-expanded .dr-dot-pending {
+.dr-fresh {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--tb-accent);
-  color: var(--tb-accent-fg);
 }
-
-
 .dr-acc-preview {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: calc(12.5px * var(--tb-text-scale));
+  align-items: baseline;
+  gap: 6px;
+  border-radius: var(--tb-radius-key);
+  font-size: calc(13.5px * var(--tb-text-scale));
   white-space: nowrap;
-  overflow: hidden;
 }
-.dr-acc-before {
-  color: var(--tb-muted);
-  text-decoration: line-through;
+.dr-acc-before,
+.dr-acc-after {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.dr-acc-before {
+  color: var(--tb-red);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
 .dr-acc-after {
   font-weight: 500;
-  color: var(--tb-fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+/* The open row shows the whole change. */
+.dr-acc-item.is-expanded .dr-acc-preview {
+  flex-wrap: wrap;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dr-acc-item:not([data-state="pending"]) .dr-acc-before,
+.dr-acc-item:not([data-state="pending"]) .dr-acc-after {
+  color: var(--tb-muted);
 }
 .dr-acc-item[data-state="rejected"] .dr-acc-before {
-  text-decoration: none;
   color: var(--tb-fg);
+  text-decoration: none;
   font-weight: 500;
 }
 .dr-acc-item[data-state="rejected"] .dr-acc-after {
   text-decoration: line-through;
-  color: var(--tb-muted);
   font-weight: 400;
 }
-
+.dr-arrow {
+  color: var(--tb-faint);
+  flex: none;
+}
 .dr-tag {
-  font-size: 10.5px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 4.5px;
-  background: var(--tb-surface);
-  color: var(--tb-muted);
   flex: none;
 }
 
-.dr-acc-quick {
+.dr-buttons {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+.dr-buttons > .tb-button {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
+  font-size: 12px;
+  padding: 2px 4px 2px 8px;
+}
+/* On a closed row only while the pointer or the keyboard is on it, as Mail's row actions. */
+.dr-acc-quick {
+  display: inline-flex;
   flex: none;
-  /* On a closed row only while the pointer or the keyboard is on it (as Mail's row actions); always on the open one. */
   opacity: 0;
   pointer-events: none;
-  transition: opacity 110ms ease;
+  transition: opacity 90ms ease;
 }
-.dr-acc-item.is-expanded .dr-acc-quick,
 .dr-acc-row:hover .dr-acc-quick,
 .dr-acc-row:focus-within .dr-acc-quick {
   opacity: 1;
@@ -326,155 +284,95 @@
   -webkit-appearance: none;
   appearance: none;
   border: 0;
-  width: 22px;
-  height: 20px;
-  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--tb-radius-control);
   background: transparent;
   color: var(--tb-muted);
   font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 12px;
   cursor: default;
   padding: 0;
-  transition: background-color 100ms ease, color 100ms ease;
+}
+.dr-acc-mini:hover {
+  background: var(--tb-hover);
 }
 .dr-mini-accept:hover,
 .dr-mini-accept.is-active {
-  background: var(--tb-green-soft);
   color: var(--tb-green);
 }
 .dr-mini-reject:hover,
 .dr-mini-reject.is-active {
-  background: var(--tb-red-soft);
   color: var(--tb-red);
 }
 
-.dr-acc-chevron {
-  color: var(--tb-faint);
-  font-size: 10.5px;
-  width: 12px;
-  text-align: center;
-  flex: none;
-  transition: transform 140ms ease, color 140ms ease;
-}
-.dr-acc-item.is-expanded .dr-acc-chevron {
-  transform: rotate(90deg);
-  color: var(--tb-muted);
-}
-
-/* Expanded change drawer */
 .dr-detail {
-  padding: 10px 13px 12px 40px;
-  background: var(--tb-card-elevated);
-  border-top: 0.5px solid var(--tb-separator);
+  padding: 0 12px 9px 32px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 6px;
 }
 .dr-pair {
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: var(--tb-surface);
   white-space: pre-wrap;
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
   align-items: baseline;
-  font-size: calc(13.5px * var(--tb-text-scale));
+  font-size: calc(13px * var(--tb-text-scale));
 }
-.dr-arrow {
-  color: var(--tb-faint);
-  flex: none;
+.dr-explain-body {
+  font-size: calc(13px * var(--tb-text-scale));
+  line-height: 1.6;
 }
-.dr-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+.dr-explain-body > :first-child {
+  margin-top: 0;
+}
+.dr-explain-body > :last-child {
+  margin-bottom: 0;
+}
+.dr-plain {
+  white-space: pre-wrap;
+}
+/* How much the change matters, as the first word of the explanation. */
+.dr-badge {
+  float: left;
+  margin-right: 7px;
+  font-size: calc(13px * var(--tb-text-scale));
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--tb-muted);
+}
+.dr-required {
+  color: var(--tb-red);
+}
+.dr-recommended {
+  color: var(--tb-amber);
 }
 
-/* Semantic macOS Liquid Glass capsule buttons inside expanded drawer & banners */
-.dr-detail button,
-.dr-banner button,
-.dr-error button {
-  -webkit-appearance: none;
-  appearance: none;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-  min-height: 26px;
-  padding: 2px 11px;
-  color: var(--tb-fg);
-  background: var(--tb-control-bg);
-  border: 0;
-  border-radius: 999px;
-  box-shadow: var(--tb-control-ring);
-  cursor: default;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  white-space: nowrap;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: filter 100ms ease, transform 90ms ease;
-}
-.dr-detail button:active:not(:disabled),
-.dr-banner button:active:not(:disabled),
-.dr-error button:active:not(:disabled) {
-  filter: brightness(0.92);
-  transform: scale(0.98);
-}
-.dr-detail button:disabled {
-  opacity: 0.45;
-}
-/* One primary button (Accept, on ↩), the others plain, as in a macOS dialog. */
-.dr-detail button.dr-btn-accept:not(:disabled) {
-  background: var(--tb-accent);
-  color: var(--tb-accent-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
-}
-.dr-detail button.dr-btn-reject:not(:disabled),
-.dr-detail button.dr-btn-explain:not(:disabled) {
-  color: var(--tb-fg);
-}
-.dr-detail kbd {
-  font: inherit;
-  font-size: 10.5px;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: 4px;
-  background: var(--tb-kbd-bg);
-  box-shadow: inset 0 0 0 0.5px var(--tb-kbd-border);
-  color: inherit;
-  opacity: 0.85;
-}
-.dr-detail button.dr-btn-accept:not(:disabled) kbd {
-  background: rgba(255, 255, 255, 0.22);
-  box-shadow: none;
-}
+/* ───────── messages ───────── */
 
 .dr-banner {
   display: flex;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 11px;
-  border-radius: 10px;
+  margin: 10px 10px 0;
+  padding: 7px 10px;
+  border-radius: var(--tb-radius-well);
   background: var(--tb-warn-bg);
   color: var(--tb-warn-fg);
   font-size: 12.5px;
 }
 .dr-error {
+  margin: 14px var(--tb-inset);
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--tb-radius-well);
   background: var(--tb-danger-bg);
   color: var(--tb-danger);
 }
 .dr-error[data-code="cancelled"] {
-  background: var(--tb-surface);
+  padding: 0;
+  background: none;
   color: var(--tb-muted);
 }
 .dr-error p {
@@ -496,68 +394,15 @@
 .dr-ok {
   color: var(--tb-green);
   font-weight: 600;
-  font-size: 12.5px;
 }
-.dr-working p {
+.dr-working > p {
   display: flex;
   gap: 8px;
   align-items: center;
   margin: 0;
 }
-.dr-spinner {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tb-accent);
-  animation: tb-pulse 1.2s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dr-spinner {
-    animation: none;
-    opacity: 0.8;
-  }
-}
-
-.dr-explain {
-  padding-top: 8px;
-  border-top: 0.5px solid var(--tb-separator);
-}
-.dr-explain-body {
-  font-size: calc(13px * var(--tb-text-scale));
-  line-height: 1.58;
-}
-.dr-explain-body > :first-child {
-  margin-top: 0;
-}
-.dr-explain-body > :last-child {
-  margin-bottom: 0;
-}
-.dr-plain {
-  white-space: pre-wrap;
-}
-.dr-badge {
-  display: inline-block;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1.5px 7px;
-  border-radius: 999px;
-  margin-bottom: 5px;
-  background: var(--tb-surface-strong);
-}
-.dr-required {
-  background: var(--tb-red-soft);
-  color: var(--tb-red);
-}
-.dr-recommended {
-  background: var(--tb-accent-soft);
-  color: var(--tb-accent);
-}
-.dr-optional {
-  color: var(--tb-muted);
-}
 .dr-status {
-  margin: 0;
+  margin: 0 var(--tb-inset) 12px;
   font-size: var(--tb-size-small);
 }
 .dr-status-ok {
@@ -565,20 +410,4 @@
 }
 .dr-status-error {
   color: var(--tb-red);
-}
-
-/* A change the last follow-up revision brought in: a small accent dot in the list, an accent underline in the text. */
-.dr-fresh {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--tb-accent);
-}
-.dr-chg[data-fresh] {
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--tb-accent) 55%, transparent);
-}
-/* Current and fresh: both the ring and the underline. */
-.dr-chg[data-current][data-fresh] {
-  box-shadow: 0 0 0 1.75px var(--dr-current), inset 0 -2px 0 color-mix(in srgb, var(--tb-accent) 55%, transparent);
 }

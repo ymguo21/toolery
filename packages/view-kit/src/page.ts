@@ -10,9 +10,10 @@
  */
 
 import type { CommandShortcut, TooleryView, ViewSnapshot } from "@toolery/protocol";
-import type { CommandBar, CommandSpec } from "./commands.ts";
+import { formatShortcut, type CommandBar, type CommandSpec } from "./commands.ts";
+import { COPIED_FEEDBACK_MS } from "./constants.ts";
 import type { SpeechControl } from "./speech.ts";
-import { copyText, el, renderError, requestClose } from "./ui.ts";
+import { button, copyText, el, renderError, requestClose } from "./ui.ts";
 import { t } from "./i18n.ts";
 
 export { el, button, copyText, speakText, requestClose, openUrl, renderError, autoGrow } from "./ui.ts";
@@ -33,7 +34,6 @@ export { COPIED_FEEDBACK_MS } from "./constants.ts";
 export { FollowUpThread, type AnswerRenderer, type FollowUpThreadOptions } from "./follow-up.ts";
 export { RevisionTracker, revisionEdits, markEdits, markRevision, clearMarks, readableText, type TextEdit } from "./revision.ts";
 
-/** The shortcuts views use for their usual commands. */
 /**
  * The shortcuts every tool shares, so a key does the same thing everywhere:
  * ⌘C copies the result (selected text is copied as usual), ⌘↩ writes it over
@@ -93,6 +93,72 @@ export class ErrorArea {
       this.element.hidden = true;
       this.element.replaceChildren();
     }
+  }
+}
+
+/**
+ * "Copy as": the formats a result can be copied in, as a row of buttons for
+ * the bottom of the well. The one ⌘C copies carries its keys.
+ *
+ *     const formats = new CopyFormats<Format>((format) => copyText(view, view.snapshot, write(format)));
+ *     well.append(formats.element);
+ *     formats.update(locale, [{ id: "csv", label: "CSV" }, …], { chosen: "csv", enabled: true });
+ */
+export class CopyFormats<Format extends string> {
+  readonly element = el("div", { class: "tb-formats", attrs: { role: "group" } });
+  private readonly timers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+  /** What the buttons were made from; they are made again only when it changes. */
+  private key = "";
+
+  /** `copy` copies the result in a format and resolves whether it worked. */
+  constructor(
+    private readonly copy: (format: Format) => Promise<boolean>,
+    private readonly options: ViewOptions = {},
+  ) {}
+
+  update(locale: string, formats: readonly { id: Format; label: string }[], state: { chosen: Format; enabled: boolean }): void {
+    const key = JSON.stringify([locale, formats, state.chosen]);
+    if (key !== this.key) {
+      this.key = key;
+      this.destroy();
+      this.element.setAttribute("aria-label", t(locale, "copyAs"));
+      this.element.replaceChildren(
+        el("span", { class: "tb-formats-label", text: t(locale, "copyAs"), attrs: { "aria-hidden": "true" } }),
+        ...formats.map((format) => this.formatButton(locale, format, format.id === state.chosen)),
+      );
+    }
+    for (const item of this.element.querySelectorAll("button")) item.disabled = !state.enabled;
+  }
+
+  private formatButton(locale: string, format: { id: Format; label: string }, chosen: boolean): HTMLButtonElement {
+    const done = el("span", { class: "tb-format-done", attrs: { "data-label": t(locale, "copied"), "aria-hidden": "true" } });
+    const item = button("tb-format", () => {
+      void this.copy(format.id).then((ok) => {
+        const result = t(locale, ok ? "copied" : "copyFailed");
+        done.dataset.label = result;
+        item.setAttribute("aria-label", `${format.label}: ${result}`);
+        item.classList.toggle("tb-copied", ok);
+        item.classList.toggle("tb-failed", !ok);
+        clearTimeout(this.timers.get(item));
+        this.timers.set(
+          item,
+          setTimeout(() => {
+            this.timers.delete(item);
+            item.classList.remove("tb-copied", "tb-failed");
+            item.removeAttribute("aria-label");
+          }, COPIED_FEEDBACK_MS),
+        );
+      });
+    });
+    item.dataset.copyFormat = format.id;
+    item.append(el("span", { class: "tb-format-faces" }, [el("span", { class: "tb-format-name", text: format.label }), done]));
+    if (chosen) item.append(el("kbd", { class: "tb-kbd", text: formatShortcut(SHORTCUTS.copy, this.options.mac) }));
+    return item;
+  }
+
+  destroy(): void {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
   }
 }
 

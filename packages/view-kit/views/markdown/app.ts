@@ -29,18 +29,24 @@ import {
   type CommandSpec,
   type ViewOptions,
 } from "../../src/page.ts";
+import { layOutEntry } from "./entry.ts";
 
 /**
- * core/markdown: the generic result view. Shows `props.text` inside a
- * translucent macOS card, `props.reasoning` as a collapsible disclosure card,
+ * core/markdown: the generic result view. Shows `props.text` open on the
+ * canvas, `props.reasoning` behind a disclosure line,
  * a status line while running, and errors with retry. `props.params` names
  * the tool's parameters to offer as toolbar controls. The follow-up
  * conversation follows below the result; a new version from a revision or
  * an undo arrives as `props.text` like any result.
  *
- * For a tool that may `speak`, a dictionary-style heading ("run /rʌn/") gets
- * a button that reads its headword, and a command reads the selected text,
- * else the headword, else `props.speak`, else the whole result.
+ * A result that is a dictionary entry (its first heading is "run /rʌn/") is
+ * laid out as one, see `layOutEntry`.
+ *
+ * For a tool that may `speak`, a dictionary-style heading gets a button that
+ * reads its headword, and a command reads the selected text, else the
+ * headword, else `props.speak`, else the whole result. The command has a
+ * toolbar button only where no heading has one, or to stop what no button in
+ * the page can: the reading of a selection.
  */
 export function startMarkdownView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
   const toolbar = el("div");
@@ -53,7 +59,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
   const container = el("div", { class: "tb-view tb-markdown-view" }, [toolbar, reasoning.element, card, thread.element]);
   root.replaceChildren(container);
   // While streaming, a render may come after the snapshot that caused it and draw a heading anew.
-  const markdown = hostMarkdown(content, view, { onRender: () => updateHeadwords() });
+  const markdown = hostMarkdown(content, view, { onRender: () => onRendered() });
   let currentText = "";
   const revisions = new RevisionTracker();
   let markedKey = "";
@@ -69,6 +75,21 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
       return word === null ? [] : [{ heading, word }];
     });
 
+  /** Whether a button in the page reads, or stops, what the command would. */
+  const inlineSpeaker = (): boolean => {
+    if (!view.snapshot?.tool.actions.includes("speak")) return false;
+    const words = headwords();
+    return words.length > 0 && (speech.speaking === null || words.some(({ word }) => word === speech.speaking));
+  };
+  let hadInlineSpeaker = false;
+
+  /** After each drawing of the text, which may come after the snapshot that caused it. */
+  function onRendered(): void {
+    layOutEntry(content, (heading) => headwordOf(readableText(heading)));
+    updateHeadwords();
+    if (inlineSpeaker() !== hadInlineSpeaker) bar.refresh();
+  }
+
   /** Gives each dictionary heading its button, and every button its current state. */
   function updateHeadwords(): void {
     const snapshot = view.snapshot;
@@ -76,7 +97,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
     for (const { heading, word } of headwords()) {
       let button = heading.querySelector<HTMLButtonElement>(".tb-speak-btn");
       if (!button) {
-        button = speakButton("tb-speak-headword", () => speech.toggle(word, word));
+        button = speakButton("tb-speak-headword", () => speech.toggle(word, word), { label: true });
         heading.append(button);
       }
       updateSpeakButton(button, snapshot.locale, { speaking: speech.speaking === word, enabled: true });
@@ -89,30 +110,33 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
     return { id: text, text };
   };
 
-  const commands = (snapshot: ViewSnapshot): CommandSpec[] => [
-    ...cancelCommand(view, snapshot),
-    ...retryCommand(view, snapshot),
-    ...speakCommand(snapshot, speech, {
-      enabled: currentText.trim() !== "" || (stringProp(snapshot, "speak") ?? "").trim() !== "",
-      what: whatToSpeak,
-    }),
-    {
-      id: "copy",
-      label: t(snapshot.locale, "copy"),
-      icon: "copy",
-      primary: true,
-      enabled: currentText !== "",
-      shortcut: SHORTCUTS.copy,
-      group: "output",
-      run: () => void copyWithFeedback(view, bar, "copy", currentText),
-    },
-    // A tool that declares "replace-selection" gets ⌘↩ like the built-in tools.
-    ...replaceCommand(view, snapshot, {
-      enabled: currentText !== "",
-      run: () => void view.act("replace-selection", { text: currentText }).catch(() => {}),
-    }).map((c) => ({ ...c, primary: false })),
-    ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
-  ];
+  const commands = (snapshot: ViewSnapshot): CommandSpec[] => {
+    hadInlineSpeaker = inlineSpeaker();
+    return [
+      ...cancelCommand(view, snapshot),
+      ...retryCommand(view, snapshot),
+      ...speakCommand(snapshot, speech, {
+        enabled: currentText.trim() !== "" || (stringProp(snapshot, "speak") ?? "").trim() !== "",
+        what: whatToSpeak,
+      }).map((c) => (hadInlineSpeaker ? { ...c, toolbar: false } : c)),
+      {
+        id: "copy",
+        label: t(snapshot.locale, "copy"),
+        icon: "copy",
+        primary: true,
+        enabled: currentText !== "",
+        shortcut: SHORTCUTS.copy,
+        group: "output",
+        run: () => void copyWithFeedback(view, bar, "copy", currentText),
+      },
+      // A tool that declares "replace-selection" gets ⌘↩ like the built-in tools.
+      ...replaceCommand(view, snapshot, {
+        enabled: currentText !== "",
+        run: () => void view.act("replace-selection", { text: currentText }).catch(() => {}),
+      }).map((c) => ({ ...c, primary: false })),
+      ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
+    ];
+  };
   const params = (snapshot: ViewSnapshot): string[] => stringListProp(snapshot, "params");
   const bar = createCommandBar(view, { container: toolbar, commands, params, mac: options.mac });
 
@@ -133,7 +157,7 @@ export function startMarkdownView(root: HTMLElement, view: TooleryView, options:
       markedKey = markKey;
       markRevision(content, before, (source, into) => setHtml(into, renderMarkdown(source)), t(locale, "removedPrefix"));
     }
-    updateHeadwords();
+    onRendered();
     errors.update(snapshot);
     thread.update(snapshot);
     bar.refresh();

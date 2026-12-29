@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { COPIED_FEEDBACK_MS } from "@toolery/view-kit/page";
 import { harness, key, snapshot, tick } from "@toolery/view-kit/testing";
 import type { FollowUpState } from "@toolery/protocol";
 import { parseAnswer, toCsv, toLatex, toMarkdown, toTsv, type Table } from "../lib/table.ts";
@@ -30,6 +31,8 @@ const done = (answer: string, extra: object = {}) => ({ ...parseAnswer(answer, "
 
 const cmd = (id: string): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>(`button[data-command="${id}"]`);
 const cells = (selector = "td"): string[] => [...root.querySelectorAll(selector)].map((cell) => cell.textContent ?? "");
+/** The formats whose button carries the keys of ⌘C. */
+const withKeys = (): (string | null)[] => [...root.querySelectorAll("[data-copy-format]:has(kbd)")].map((b) => b.getAttribute("data-copy-format"));
 const marked = (): string[] => [...root.querySelectorAll("mark.tb-rev")].map((m) => m.textContent ?? "");
 
 describe("the table view", () => {
@@ -66,7 +69,7 @@ describe("the table view", () => {
     expect(cmd("copy")?.disabled).toBe(false);
   });
 
-  it("copies every table in the chosen format with ⌘C and the primary command, and in any format from the menu", () => {
+  it("copies every table in the chosen format with ⌘C and the primary command, and in any format from the row", () => {
     const h = mount();
     const two = `${ANSWER}\n\n| a |\n| --- |\n| 1 |`;
     const tables = parseAnswer(two, "stop").tables;
@@ -76,36 +79,54 @@ describe("the table view", () => {
     expect(h.actions("copy").map((m) => m.payload.text)).toEqual([toTsv(tables), toTsv(tables)]);
     expect(h.commands()?.commands.find((c) => c.id === "copy")).toMatchObject({ primary: true, shortcut: { key: "c", mod: true } });
 
-    const menuItem = (format: string) => root.querySelector<HTMLButtonElement>(`[data-copy-format="${format}"]`)!;
-    const copyAs = root.querySelector<HTMLButtonElement>(".tb-copy-as")!;
-    expect(copyAs.textContent).toBe("Copy as▾");
-    for (const format of ["markdown", "csv", "latex", "tsv"]) {
-      copyAs.click();
-      expect(root.querySelector<HTMLElement>(".tb-copy-menu")?.hidden).toBe(false);
-      menuItem(format).click();
-      expect(root.querySelector<HTMLElement>(".tb-copy-menu")?.hidden).toBe(true);
-    }
+    const button = (format: string) => root.querySelector<HTMLButtonElement>(`.tb-table-formats [data-copy-format="${format}"]`)!;
+    expect(root.querySelector(".tb-formats-label")?.textContent).toBe("Copy as");
+    for (const format of ["markdown", "csv", "latex", "tsv"]) button(format).click();
     expect(h.actions("copy").slice(2).map((m) => m.payload.text)).toEqual([toMarkdown(tables), toCsv(tables), toLatex(tables), toTsv(tables)]);
-    const ticked = [...root.querySelectorAll("[data-copy-format]")].filter((b) => b.querySelector(".tb-menu-key")?.textContent === "✓");
-    expect(ticked.map((b) => b.getAttribute("data-copy-format"))).toEqual(["tsv"]);
-    expect([...root.querySelectorAll("[data-copy-format]")].map((b) => b.textContent)).toEqual(["Spreadsheet (TSV)✓", "Markdown", "CSV", "LaTeX"]);
-
-    // A snapshot that arrives while the menu is open leaves its items in place.
-    copyAs.click();
-    const item = menuItem("csv");
-    h.push(snapshot({ props: done(two) }));
-    expect(menuItem("csv")).toBe(item);
-    item.click();
-    expect(h.actions("copy").at(-1)!.payload.text).toBe(toCsv(tables));
+    expect([...root.querySelectorAll("[data-copy-format]")].map((b) => b.querySelector(".tb-format-name")?.textContent)).toEqual(["Spreadsheet (TSV)", "Markdown", "CSV", "LaTeX"]);
+    expect(withKeys()).toEqual(["tsv"]);
   });
 
-  it("copies in the format chosen in the tool's settings, and ticks it", () => {
+  it("says Copied on the format's button for a moment, also over a snapshot, or that it failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const h = mount();
+      h.push(snapshot({ props: done(ANSWER) }));
+      const csv = root.querySelector<HTMLButtonElement>('[data-copy-format="csv"]')!;
+      csv.click();
+      h.answer("action", null);
+      await vi.advanceTimersByTimeAsync(0);
+      h.push(snapshot({ props: done(ANSWER) }));
+      expect(root.querySelector('[data-copy-format="csv"]')).toBe(csv);
+      expect(csv.classList.contains("tb-copied")).toBe(true);
+      expect(csv.getAttribute("aria-label")).toBe("CSV: Copied");
+      expect(csv.textContent).toBe("CSV");
+      await vi.advanceTimersByTimeAsync(COPIED_FEEDBACK_MS);
+      expect(csv.classList.contains("tb-copied")).toBe(false);
+      expect(csv.hasAttribute("aria-label")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aligns a column of numbers to the right when the answer does not say how, and copies it as it was", () => {
+    const h = mount();
+    const answer = "| Item | Qty | Id |\n| --- | --- | :--- |\n| Apples | 3 | 1 |\n| Pears | — | 2 |";
+    h.push(snapshot({ props: done(answer) }));
+    expect([...root.querySelectorAll("tr:first-child > *")].map((cell) => cell.className)).toEqual([
+      ...["tb-align-left", "tb-align-right", "tb-align-left"],
+      ...["tb-align-left", "tb-align-right", "tb-align-left"],
+    ]);
+    root.querySelector<HTMLButtonElement>('[data-copy-format="markdown"]')!.click();
+    expect(h.actions("copy").at(-1)!.payload.text).toContain("| --- | --- | :--- |");
+  });
+
+  it("copies in the format chosen in the tool's settings, and shows its keys on it", () => {
     const h = mount();
     h.push(snapshot({ props: done(ANSWER), paramValues: { copyFormat: "latex" } }));
     key("c", { mod: true });
     expect(h.actions("copy").at(-1)!.payload.text).toBe(toLatex(TABLES));
-    const ticked = [...root.querySelectorAll("[data-copy-format]")].filter((b) => b.querySelector(".tb-menu-key")?.textContent === "✓");
-    expect(ticked.map((b) => b.getAttribute("data-copy-format"))).toEqual(["latex"]);
+    expect(withKeys()).toEqual(["latex"]);
     h.push(snapshot({ props: done(ANSWER), paramValues: { copyFormat: "csv" } }));
     key("c", { mod: true });
     expect(h.actions("copy").at(-1)!.payload.text).toBe(toCsv(TABLES));
@@ -119,7 +140,7 @@ describe("the table view", () => {
     expect(note.textContent).toBe("Die Abbildung enthält keine Tabelle.");
     expect(root.querySelector("table")).toBeNull();
     expect(root.querySelector<HTMLElement>(".tb-table-result .tb-pill")?.hidden).toBe(true);
-    expect(root.querySelector<HTMLButtonElement>(".tb-copy-as")?.disabled).toBe(true);
+    expect(root.querySelector<HTMLElement>(".tb-table-formats")?.hidden).toBe(true);
     expect(h.commands()?.commands.find((c) => c.id === "copy")?.enabled).toBe(false);
     h.push(snapshot({ locale: "zh-Hans", props: { tables: [], note: null, truncated: false, draft: "```\n```" } }));
     expect(note.textContent).toBe("没有找到表格。");
