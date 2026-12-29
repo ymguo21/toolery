@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.2.4
 
 ### A new look, in three palettes
 
