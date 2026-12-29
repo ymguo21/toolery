@@ -6,7 +6,8 @@ import TooleryCore
 // tested apart:
 //
 //   AppShell      the shell: menu bar item, panel, tool list, web view, toolbar
-//   HostServices  reads the selection, writes back, takes screenshots, runs OCR
+//   HostServices  reads the selection, writes back, takes screenshots, runs OCR,
+//                 reads text aloud
 //   SettingsUI    the main window, the tool list settings and the hotkeys
 //
 // The shell only knows these protocols. Every completion handler is called on
@@ -75,6 +76,18 @@ public protocol CaptureService: AnyObject {
 
 extension CaptureService {
     public func prepare() {}
+}
+
+// MARK: - Speech
+
+/// Reads text aloud with the voices on this Mac, offline. Used on the main thread.
+public protocol SpeechService: AnyObject {
+    /// Starts reading `text`, in place of whatever is being read, and returns
+    /// at once. `language` is a BCP 47 tag; nil lets the service detect the
+    /// language. Text of only whitespace just stops.
+    func speak(_ text: String, language: String?)
+    /// Stops reading immediately. Does nothing when nothing is being read.
+    func stop()
 }
 
 // MARK: - Tools and hotkeys

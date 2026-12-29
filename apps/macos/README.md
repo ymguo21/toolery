@@ -10,10 +10,10 @@ core (`packages/core`) runs inside it in JavaScriptCore; views run in WKWebView.
 |---|---|
 | `TooleryCore` (library) | Runs `core.js` in JavaScriptCore and implements the native side of the core's boundary: provider transport, credentials, tool folders and discovery, installing tools, images, settings. No AppKit. |
 | `toolery-run` (executable) | Runs one tool headless and prints the final pipeline state as JSON. |
-| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), `DisplaySettings` (text size, revision marks; kept in `UserDefaults`), `KeyCombo` (the follow-up undo shortcut), and `ToolBadge`, the badge drawn for a tool. |
+| `AppContracts` | The protocols between the shell and the services (`SelectionService`, `CaptureService`, `SpeechService`, `ToolSettings`, `ProviderChecker`, `HotkeyCenter`), `DisplaySettings` (text size, revision marks; kept in `UserDefaults`), `KeyCombo` (the follow-up undo shortcut), and `ToolBadge`, the badge drawn for a tool. |
 | `SelectionKit` | Reads the selected text of other apps and writes back (Accessibility, the Copy menu item, ⌘C; AX write or paste). |
 | `CaptureKit` | Region screenshots (the system's `screencapture`) and OCR (Vision). |
-| `HostServices` | SelectionKit and CaptureKit behind the AppContracts protocols. |
+| `HostServices` | SelectionKit and CaptureKit behind the AppContracts protocols, and reading aloud (`SystemSpeechService`). |
 | `SettingsUI` | The main window (Tools, AI Provider, Settings), the setup guide (move to Applications, permissions, provider, hotkey), the tool list, global hotkeys and the follow-up undo shortcut, installing and removing tools, Open at login. |
 | `AppShell` | Menu bar item, the panel with the tool list, the result view (native toolbar over a transparent WKWebView, and the follow-up bar below it for tools that have one), the `toolery-view:` scheme, the actions views ask for, and fake services. Knows the other parts only through AppContracts. |
 | `TooleryApp` (executable) | Plugs the real services into the shell. |
@@ -140,6 +140,22 @@ A tool's badge in the panel, the panel's toolbar and the main window is `ToolBad
 (`Sources/AppContracts/ToolBadge.swift`), made from the manifest's `icon`: its SF
 Symbol and color, `wand.and.stars` on orange when the tool has no `icon`, and
 `wand.and.stars` for a symbol name the system does not have.
+
+## Reading aloud
+
+The `speak` action reads text with `AVSpeechSynthesizer` and the voices installed on the
+Mac (`SystemSpeechService` in HostServices); nothing is downloaded and nothing leaves the
+Mac. It answers as soon as reading starts, a new request replaces the one being read, and
+empty text stops it. The shell also stops it when the panel closes or another session
+starts, and ignores a request that arrives after that.
+
+`VoiceChoice` picks the voice. The language is the request's tag, or the one
+`NLLanguageRecognizer` finds; a text of fewer than 20 letters says too little for that and
+goes by its script (Chinese, Japanese, Korean, else English). Then the voices of exactly
+that language and region come before those of the same language, and among them premium
+before enhanced before default quality; the system's own voice for the language wins among
+equals, and novelty voices are never used. The user installs better voices under
+Accessibility in System Settings.
 
 ## The follow-up bar
 

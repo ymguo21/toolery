@@ -1,5 +1,18 @@
 # Changes
 
+## Unreleased
+
+### Hear how it is pronounced
+
+- **Explain** has a speaker button beside the headword of a dictionary entry, and **Read aloud** in the toolbar for the selected text, the headword or the text being explained.
+- **Translate** has a speaker button on the original and on the translation.
+- ⌥⌘S reads aloud in both, and stops when pressed again. The voices installed on your Mac do the reading, offline; closing the panel stops it.
+
+### For tool authors
+
+- New action `speak` (`{ text, language? }`) and command icons `speak` and `stop-speak`. `core/markdown` offers reading aloud to a tool that declares the action, and takes a `speak` prop: what to read when nothing is selected and the result is not a dictionary entry.
+- `@toolery/view-kit` has `speakText`, `SpeechControl`, `speakButton` and `speakCommand` for a view of your own.
+
 ## 0.2.3
 
 ### Word lookup moves from Translate to Explain

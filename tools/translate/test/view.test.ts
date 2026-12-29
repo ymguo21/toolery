@@ -202,6 +202,86 @@ describe("screenshots", () => {
   });
 });
 
+describe("reading aloud", () => {
+  const props = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh-Hans", targetLanguage: "en", kind: "word" };
+  const actions: ("copy" | "speak")[] = ["copy", "speak"];
+  const source = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>(".tb-source-pane .tb-speak-source")!;
+  const translated = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>(".tb-target-pane .tb-speak-translation")!;
+
+  it("reads either card in its language from a button beside Copy, one at a time", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props, actions }));
+    expect(source().nextElementSibling?.classList.contains("tb-copy-source")).toBe(true);
+    expect(translated().nextElementSibling?.classList.contains("tb-copy-translation")).toBe(true);
+    source().click();
+    expect(source().classList.contains("tb-speaking")).toBe(true);
+    translated().click();
+    expect(source().classList.contains("tb-speaking")).toBe(false);
+    expect(translated().title).toBe("Stop reading");
+    translated().click();
+    expect(translated().title).toBe("Read aloud");
+    expect(h.actions("speak").map((m) => m.payload)).toEqual([{ text: "你好", language: "zh-Hans" }, { text: "Hello", language: "en" }, { text: "" }]);
+  });
+
+  it("reads an edited source as it is now, leaving its language to the host", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props, actions }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    input.value = "Good morning";
+    input.dispatchEvent(new Event("input"));
+    source().click();
+    expect(h.actions("speak")[0]!.payload).toEqual({ text: "Good morning" });
+  });
+
+  it("disables the buttons with nothing to read, but never the one that stops", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props, actions }));
+    translated().click();
+    h.push(snapshot({ status: "running", props: { ...props, source: "", translation: "" }, actions }));
+    expect(source().disabled).toBe(true);
+    expect(translated().disabled).toBe(false);
+    translated().click();
+    expect(h.actions("speak").at(-1)!.payload).toEqual({ text: "" });
+    expect(translated().disabled).toBe(true);
+  });
+
+  it("reads the translation on ⌥⌘S, without a toolbar button", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props, actions }));
+    expect(cmd("speak")).toBeNull();
+    key("s", { mod: true, alt: true });
+    expect(h.actions("speak")[0]!.payload).toEqual({ text: "Hello", language: "en" });
+    expect(translated().classList.contains("tb-speaking")).toBe(true);
+  });
+
+  it("reads the translation as it is shown, without Markdown syntax", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: { ...props, translation: "See [the **docs**](https://example.com/a).\n\n- `one`\n- two" }, actions }));
+    translated().click();
+    translated().click();
+    key("s", { mod: true, alt: true });
+    const spoken = { text: "See the docs.\none\ntwo", language: "en" };
+    expect(h.actions("speak").map((m) => m.payload)).toEqual([spoken, { text: "" }, spoken]);
+  });
+
+  it("reads the text selected in the source field on ⌥⌘S", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: { ...props, source: "Good morning all" }, actions }));
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    input.focus();
+    input.setSelectionRange(5, 12);
+    key("s", { mod: true, alt: true, target: input });
+    expect(h.actions("speak")[0]!.payload).toEqual({ text: "morning" });
+  });
+
+  it("hides the buttons when the manifest does not allow speak", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props }));
+    expect(source().hidden && translated().hidden).toBe(true);
+    expect(h.commands()?.commands.some((c) => c.id === "speak")).toBe(false);
+  });
+});
+
 describe("follow-ups", () => {
   const conversation = { placeholder: "Ask about the translation, or ask for a change", available: true, turns: [], pending: null, undoable: 0 };
   const base = { source: "你好", translation: "Hello", reasoning: null, sourceLanguage: "zh", targetLanguage: "en", kind: "sentence" };

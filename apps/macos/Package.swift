@@ -8,7 +8,8 @@
 //   AppContracts  The protocols between the three parts below.
 //   SelectionKit  Reads the selected text of other apps and writes back.
 //   CaptureKit    Region screenshots and OCR.
-//   HostServices  SelectionKit and CaptureKit behind the AppContracts protocols.
+//   HostServices  SelectionKit, CaptureKit and the system's speech behind the
+//                 AppContracts protocols.
 //   SettingsUI    Main window (tools, AI, settings), tool list settings, global hotkeys.
 //   AppShell      Menu bar item, panel, tool list, web view, native toolbar.
 //                 Knows the other parts only through AppContracts.
@@ -55,7 +56,12 @@ let package = Package(
         .testTarget(name: "SelectionKitTests", dependencies: ["SelectionKit"], swiftSettings: swift5),
         .target(name: "CaptureKit", swiftSettings: swift5, linkerSettings: [.linkedFramework("Vision")]),
         .testTarget(name: "CaptureKitTests", dependencies: ["CaptureKit"], swiftSettings: swift5),
-        .target(name: "HostServices", dependencies: ["AppContracts", "TooleryCore", "SelectionKit", "CaptureKit"], swiftSettings: swift5),
+        .target(
+            name: "HostServices",
+            dependencies: ["AppContracts", "TooleryCore", "SelectionKit", "CaptureKit"],
+            swiftSettings: swift5,
+            linkerSettings: [.linkedFramework("AVFoundation"), .linkedFramework("NaturalLanguage")]
+        ),
         .testTarget(name: "HostServicesTests", dependencies: ["HostServices"], swiftSettings: swift5),
 
         .target(

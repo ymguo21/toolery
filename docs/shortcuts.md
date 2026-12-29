@@ -28,6 +28,7 @@ You record these in the main window; none is set until you do. The setup guide a
 | ⌘C | Copy the result. With text selected in the panel, copy that text, as usual |
 | ⌘↩ | Replace the original selection with the result (tools that can write back, when the text came from a selection) |
 | ⌘R | Make the result again (Retry after an error) |
+| ⌥⌘S | Read aloud, and again to stop (Explain, Translate and other tools that can read aloud): the text selected in the panel, else the word looked up or the translation |
 | ⌥⌘Z | Undo the last change a follow-up made to the result. Change it in Settings → Shortcuts |
 | Tab | Go to the follow-up field |
 | Esc | Close the panel; a run still going stops |
@@ -66,4 +67,4 @@ The menu bar (shown while the main window is open) has what every Mac app has: �
 
 ## For tool authors
 
-Views get these keys from `SHORTCUTS`, `retryCommand`, `replaceCommand` and `closeCommand` in `@toolery/view-kit/page`; see [Views](views.md#commands-and-the-toolbar). Use them rather than keys of your own.
+Views get these keys from `SHORTCUTS`, `retryCommand`, `replaceCommand`, `speakCommand` and `closeCommand` in `@toolery/view-kit/page`; see [Views](views.md#commands-and-the-toolbar). Use them rather than keys of your own.

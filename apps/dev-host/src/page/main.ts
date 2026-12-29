@@ -9,6 +9,7 @@
 import type { FollowUpState, ParamSpec, ViewToolbar } from "@toolery/protocol";
 import { FRAME_CHANNEL } from "@toolery/view-bridge";
 import { followUpBar } from "./follow-up-model.ts";
+import { speakForPanel, stopSpeaking } from "./speech.ts";
 import { localized, setLocale, tr, translatePage } from "./strings.ts";
 import { renderNativeToolbar, toolbarShortcut } from "./toolbar.ts";
 
@@ -494,6 +495,7 @@ async function runTool(tool: ToolInfo): Promise<void> {
   }
   try {
     const result = await api<{ panelId: string; viewUrl: string | null; viewProblem: string | null }>("/api/run", { toolId: tool.id, input: built.input });
+    stopSpeaking();
     panel = { id: result.panelId, toolId: tool.id, selection: built.selection, queue: Promise.resolve(), toolbar: null, params: null, followUp: null };
     pipeline = null;
     renderPipeline();
@@ -514,6 +516,7 @@ async function runTool(tool: ToolInfo): Promise<void> {
 
 function closePanelUi(): void {
   panel = null;
+  stopSpeaking();
   $("panel").hidden = true;
   $("panel-empty").hidden = false;
   ($("frame") as HTMLIFrameElement).removeAttribute("src");
@@ -551,7 +554,8 @@ function confirmUrl(url: string): Promise<boolean> {
   });
 }
 
-async function perform(action: string, payload: JsonObject): Promise<Json> {
+/** `panelId`: the panel whose view asked, which may have closed since. */
+async function perform(action: string, payload: JsonObject, panelId: string | null): Promise<Json> {
   const doc = $("doc") as HTMLTextAreaElement;
   const text = typeof payload.text === "string" ? payload.text : "";
   switch (action) {
@@ -582,14 +586,17 @@ async function perform(action: string, payload: JsonObject): Promise<Json> {
       window.open(url, "_blank", "noopener,noreferrer");
       return { opened: true };
     }
+    case "speak":
+      speakForPanel(panelId, panel?.id ?? null, text, typeof payload.language === "string" ? payload.language : undefined);
+      return null;
     default:
       throw { code: "bad_request", message: `Unknown action ${action}` };
   }
 }
 
-async function answerAction(id: string, action: string, payload: JsonObject): Promise<void> {
+async function answerAction(id: string, panelId: string | null, action: string, payload: JsonObject): Promise<void> {
   try {
-    const value = await perform(action, payload);
+    const value = await perform(action, payload, panelId);
     await api(`/api/actions/${id}`, { ok: true, value });
   } catch (error) {
     const info = error && typeof error === "object" && "code" in error ? (error as ErrorInfo) : { code: "unknown", message: String(error) };
@@ -653,7 +660,7 @@ function onEvent(event: PageEvent): void {
       if (panel && event.panelId === panel.id) closePanelUi();
       break;
     case "action":
-      void answerAction(event.id, event.action, event.payload);
+      void answerAction(event.id, event.panelId, event.action, event.payload);
       break;
     case "settings":
       void loadState();

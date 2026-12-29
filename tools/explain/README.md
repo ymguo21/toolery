@@ -15,6 +15,8 @@ Text: selected in another app, typed into the panel, or recognised from a screen
 
 The view is `core/markdown`, with `text` and `reasoning` from `explain` and `params: ["level"]`, so the level is a pop-up in the panel's toolbar; changing it explains again.
 
+A dictionary entry has a speaker button beside its headword, which reads the dictionary form and not the pronunciation, so an inflected or misspelled word is heard as the word that was looked up. Read aloud in the toolbar (⌥⌘S) reads the text selected in the panel, else the headword, else the text being explained (`"speak": "$input.text"`). The Mac's own voices read, offline.
+
 The step's variables:
 
 | Variable | Value |
@@ -41,7 +43,7 @@ Turn `sendImage` off on the Tools page for a provider whose model cannot read im
 
 ## Actions
 
-`copy`, `open-url` and `close`, the three `core/markdown` uses: its Copy button, links in an answer (opened only after the user agrees), and Esc. An explanation never replaces the text it explains, so the tool does not ask for `replace-selection` or `insert-after-selection`.
+`copy`, `open-url`, `speak` and `close`, which `core/markdown` uses for its Copy button, links in an answer (opened only after the user agrees), reading aloud, and Esc. An explanation never replaces the text it explains, so the tool does not ask for `replace-selection` or `insert-after-selection`.
 
 ## Follow-up
 

@@ -50,7 +50,7 @@ The only third-party runtime libraries are in view-kit: markdown-it, KaTeX, high
 **The macOS app** (`apps/macos`, see its [README](../apps/macos/README.md)):
 
 - `core.js` runs in one JavaScriptCore context, on one serial queue. It holds the runtime, the gateway, the core steps, and the step scripts of every loaded tool.
-- Swift implements the native side of the boundary: the HTTP transport (URLSession, with the credentials, which never enter JavaScript), the tool folders and safe file reads, images (resizing and encoding), timers, actions (clipboard, writing back into other apps, opening links), and everything around a run: hotkeys, reading the selection, region screenshots and OCR, the panel, the native toolbar, settings.
+- Swift implements the native side of the boundary: the HTTP transport (URLSession, with the credentials, which never enter JavaScript), the tool folders and safe file reads, images (resizing and encoding), timers, actions (clipboard, writing back into other apps, opening links, reading aloud), and everything around a run: hotkeys, reading the selection, region screenshots and OCR, the panel, the native toolbar, settings.
 - Each view runs in a WKWebView, served from the app's resources (core views) or the tool's folder (a tool's own view), under an origin of its own, with a Content-Security-Policy and a content rule list that blocks network requests.
 
 **The development host** (`apps/dev-host`, see its [README](../apps/dev-host/README.md)):

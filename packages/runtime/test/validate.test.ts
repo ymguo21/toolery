@@ -29,7 +29,7 @@ describe("validateManifest", () => {
         note: { type: "string", default: "", multiline: true },
       },
       on: { explain: [{ id: "x", use: "./steps/x.js", with: { id: "$event.id", lit: "$$5" } }] },
-      actions: ["copy", "replace-selection"],
+      actions: ["copy", "replace-selection", "speak"],
       icon: { symbol: "character.bubble", color: "blue" },
       panel: "screenshot",
     });

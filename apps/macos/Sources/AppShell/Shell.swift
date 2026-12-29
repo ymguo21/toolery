@@ -5,19 +5,21 @@ import TooleryCore
 import WebKit
 import os
 
-/// The four services the shell is given. Everything else (the core, the
+/// The five services the shell is given. Everything else (the core, the
 /// settings file, credentials, the tools, images) the shell sets up itself.
 public struct ShellServices {
     public var selection: SelectionService
     public var capture: CaptureService
     public var tools: ToolSettings
     public var hotkeys: HotkeyCenter
+    public var speech: SpeechService
 
-    public init(selection: SelectionService, capture: CaptureService, tools: ToolSettings, hotkeys: HotkeyCenter) {
+    public init(selection: SelectionService, capture: CaptureService, tools: ToolSettings, hotkeys: HotkeyCenter, speech: SpeechService) {
         self.selection = selection
         self.capture = capture
         self.tools = tools
         self.hotkeys = hotkeys
+        self.speech = speech
     }
 }
 
@@ -507,8 +509,9 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
 
     // MARK: - Closing
 
-    /// Closes the session shown in the panel, if any.
+    /// Closes the session shown in the panel, if any, and stops what it was reading aloud.
     private func endSession() {
+        services.speech.stop()
         guard let result else { return }
         self.result = nil
         core.close(session: result.session)
@@ -599,8 +602,11 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
 
     // MARK: - Actions
 
-    /// Carries out what a view asked for (`ActionPerformer`, on the main thread).
-    fileprivate func perform(_ action: String, payload: JSONValue, completion: @escaping (Result<String, ErrorInfo>) -> Void) {
+    /// The session shown in the panel.
+    var shownSession: String? { result?.session }
+
+    /// Carries out what the view of `sessionId` asked for (`ActionPerformer`, on the main thread).
+    func perform(_ action: String, payload: JSONValue, sessionId: String, completion: @escaping (Result<String, ErrorInfo>) -> Void) {
         switch action {
         case "copy":
             completion(ActionPayload.text(payload).map { text in
@@ -612,6 +618,12 @@ public final class TooleryShell: NSObject, NSMenuDelegate {
             case .success(let text): writeBack(text, replacing: action == "replace-selection", completion: completion)
             case .failure(let error): completion(.failure(error))
             }
+        case "speak":
+            completion(ActionPayload.speech(payload).map { speech in
+                // A request that arrives after its panel closed must not read or stop anything for the next one.
+                if shownSession == sessionId { services.speech.speak(speech.text, language: speech.language) }
+                return "null"
+            })
         case "close":
             closePanel()
             completion(.success("null"))
@@ -675,7 +687,7 @@ private final class ShellActions: ActionPerformer {
     func perform(_ action: String, payload: JSONValue, context: ActionContext, completion: @escaping (Result<String, ErrorInfo>) -> Void) {
         DispatchQueue.main.async { [weak shell] in
             guard let shell else { return completion(.failure(ErrorInfo(code: "cancelled", message: "The app is quitting"))) }
-            shell.perform(action, payload: payload, completion: completion)
+            shell.perform(action, payload: payload, sessionId: context.sessionId, completion: completion)
         }
     }
 }

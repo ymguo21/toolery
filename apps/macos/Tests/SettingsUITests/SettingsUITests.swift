@@ -145,6 +145,10 @@ final class SettingsControllerTests: XCTestCase {
             """)
         let chinese = Strings(language: "zh-Hans").installDetails(version: "1", description: "", inputs: ["text"], actions: [])
         XCTAssertEqual(chinese, "版本 1\n处理：选中或输入的文字\n可以：只显示结果\n它会把输入发给你为它选的 AI Provider。")
+        for (language, phrase) in [("en", "May: read text aloud\n"), ("zh-Hans", "可以：朗读文字\n")] {
+            let details = Strings(language: language).installDetails(version: "1", description: "", inputs: ["text"], actions: ["speak"])
+            XCTAssertTrue(details.contains(phrase), details)
+        }
     }
 
     func testInterfaceLanguageIsSavedAndUsedAtOnce() {

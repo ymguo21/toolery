@@ -14,7 +14,7 @@ Toolery runs tools written by other people on text and screenshots from your scr
 - **Call the AI provider you configured for it**, with any content and as often as its steps ask, at your provider's cost. A tool does not choose the provider or the model; you do, per tool.
 - **Read the files in its own folder**, such as its prompts.
 - **Show a view**: a web page in the panel.
-- **Ask for the actions its manifest declares**, and no others: copy text to the clipboard, replace the selected text or insert text after it in the app you took it from, open a web address (the app shows the address and opens it only if you agree), close the panel. The install dialog lists the declared actions.
+- **Ask for the actions its manifest declares**, and no others: copy text to the clipboard, replace the selected text or insert text after it in the app you took it from, open a web address (the app shows the address and opens it only if you agree), read text aloud with a voice installed on your Mac, close the panel. The install dialog lists the declared actions.
 
 ### What a tool cannot do, and how that is enforced
 
