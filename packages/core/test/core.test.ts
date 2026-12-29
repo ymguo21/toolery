@@ -154,6 +154,28 @@ describe("createCore", () => {
     expect(rec.logs.some((l) => l.level === "error" && l.message.includes("setAppearance needs an object"))).toBe(true);
   });
 
+  it("passes the palette to open and later sessions, and ignores one it does not know", async () => {
+    const { rec, api } = setup();
+    start(api, "v", "norm", {});
+    api.viewMessage("v", JSON.stringify({ type: "ready" }));
+    await settle();
+    expect(lastSnapshot(rec).palette).toBeUndefined();
+    for (const palette of ["paper", "slate", "neutral"]) {
+      api.setAppearance(JSON.stringify({ palette }));
+      expect(lastSnapshot(rec).palette).toBe(palette);
+    }
+    api.setAppearance(JSON.stringify({ palette: "paper" }));
+    for (const palette of ["sepia", "", 3, null]) api.setAppearance(JSON.stringify({ palette }));
+    expect(rec.logs.filter((l) => l.message.startsWith("setAppearance: ignoring palette"))).toHaveLength(4);
+    // Another setting keeps it, and a session opened later has it too.
+    api.setAppearance(JSON.stringify({ textSize: "large" }));
+    expect(lastSnapshot(rec)).toMatchObject({ palette: "paper", textSize: "large" });
+    start(api, "w", "norm", {});
+    api.viewMessage("w", JSON.stringify({ type: "ready" }));
+    await settle();
+    expect(lastSnapshot(rec, "w").palette).toBe("paper");
+  });
+
   it("rerun: unknown session, malformed change, accumulated params", async () => {
     const { rec, api } = setup();
     expect(JSON.parse(api.rerun("nope", "{}"))).toMatchObject({ ok: false, error: { code: "bad_request" } });

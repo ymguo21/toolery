@@ -10,11 +10,13 @@
 import { createGateway, providerOrigin } from "@toolery/gateway";
 import { createRuntime, localize, type ResolvedTool, type Run } from "@toolery/runtime";
 import {
+  PALETTES,
   TEXT_SIZES,
   TooleryError,
   type FollowUpState,
   type HostBridge,
   type JsonObject,
+  type Palette,
   type PipelineInput,
   type RuntimeToViewMessage,
   type StepDefinition,
@@ -193,6 +195,7 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
     if (session.appearance.locale !== undefined) snapshot.locale = session.appearance.locale;
     if (session.appearance.textSize !== undefined) snapshot.textSize = session.appearance.textSize;
     if (session.appearance.markRevisions !== undefined) snapshot.markRevisions = session.appearance.markRevisions;
+    if (session.appearance.palette !== undefined) snapshot.palette = session.appearance.palette;
     if (snapshot.followUp) snapshot.followUp = localizedFollowUp(session, snapshot.followUp);
     session.lastSnapshot = snapshot;
     return { type: "snapshot", snapshot };
@@ -471,6 +474,8 @@ export function createCore(native: NativeHost, options: CoreOptions): CoreApi {
         else if (value.textSize !== undefined) warn(`setAppearance: ignoring textSize ${JSON.stringify(value.textSize)}`);
         if (typeof value.markRevisions === "boolean") change.markRevisions = value.markRevisions;
         else if (value.markRevisions !== undefined) warn(`setAppearance: ignoring markRevisions ${JSON.stringify(value.markRevisions)}`);
+        if (PALETTES.includes(value.palette as Palette)) change.palette = value.palette as Palette;
+        else if (value.palette !== undefined) warn(`setAppearance: ignoring palette ${JSON.stringify(value.palette)}`);
         appearance = { ...appearance, ...change };
         for (const session of sessions.values()) {
           session.appearance = { ...session.appearance, ...change };

@@ -34,6 +34,7 @@ import type {
   InputKind,
   JsonObject,
   LocalizedString,
+  Palette,
   PanelEntry,
   ParamSpec,
   PipelineInput,
@@ -283,8 +284,8 @@ export interface CoreApi {
   /**
    * The user changed the theme, the interface language or a display setting.
    * `appearanceJson` is `{ theme?: "light" | "dark", locale?: string,
-   * textSize?: "small" | "default" | "large" | "larger", markRevisions?: boolean }`;
-   * fields left out keep their value. Every
+   * textSize?: "small" | "default" | "large" | "larger", markRevisions?: boolean,
+   * palette?: "neutral" | "paper" | "slate" }`; fields left out keep their value. Every
    * open view gets its last snapshot again with the new values, and later
    * snapshots of the open sessions carry them too.
    */
@@ -448,6 +449,7 @@ export interface AppearanceChange {
   locale?: string;
   textSize?: TextSize;
   markRevisions?: boolean;
+  palette?: Palette;
 }
 
 /** Re-exported for the host documentation: the JSON shapes named above. */

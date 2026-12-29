@@ -17,6 +17,10 @@ export type Theme = "light" | "dark";
 export type TextSize = "small" | "default" | "large" | "larger";
 export const TEXT_SIZES: readonly TextSize[] = ["small", "default", "large", "larger"];
 
+/** The colours the user chose in Settings, for the app and its views alike. "neutral" follows the system accent colour. */
+export type Palette = "neutral" | "paper" | "slate";
+export const PALETTES: readonly Palette[] = ["neutral", "paper", "slate"];
+
 /**
  * Everything a view needs to draw itself. Sent whole on every update.
  *
@@ -41,6 +45,8 @@ export interface ViewSnapshot {
    * (relative to the version before it). Absent means true.
    */
   markRevisions?: boolean;
+  /** The palette the user chose; absent means "neutral". Changes while a panel is open, like `theme`. */
+  palette?: Palette;
   /**
    * True when the host draws the view's commands and parameter controls itself,
    * outside the page (the macOS app does, as a native toolbar). The view then
