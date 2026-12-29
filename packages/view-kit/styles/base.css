@@ -2,37 +2,51 @@
 @import "./tokens.css";
 @import "./commandbar.css";
 
-/* ───────── layout & macOS Liquid Glass surfaces ───────── */
+/* ───────── the zones of a page: canvas, well, log (see DESIGN.md) ───────── */
 
 .tb-view {
-  padding: 8px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+}
+/* A page with a window of its own fills it, so the log sits at the bottom of a short result. */
+:root[data-fill] .tb-view {
+  min-height: 100vh;
+}
+/* Whatever has no zone of its own lies on the canvas, inset like its text. */
+:where(.tb-view > *) {
+  margin: 14px var(--tb-inset) 0;
+}
+:where(.tb-view > :last-child) {
+  margin-bottom: 14px;
 }
 
+/* The well: one recessed block for what supports the result. */
 .tb-card {
-  background: var(--tb-card-bg);
-  border-radius: 15px;
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
-  padding: 10px 13px 12px;
+  margin: 10px;
+  padding: 6px 10px 10px;
+  border-radius: var(--tb-radius-well);
+  background: var(--tb-well);
+  box-shadow: inset 0 0 0 0.5px var(--tb-line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transition: box-shadow 140ms ease;
+  gap: 4px;
 }
-.tb-card-elevated {
-  background: var(--tb-card-elevated);
-}
-/* Open, de-boxed main result area that lets content breathe directly on the glass panel. */
+/* The result itself, open on the canvas. */
 .tb-card-open {
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 2px 3px 4px;
+  margin: 0;
+  padding: 18px var(--tb-inset) 20px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.tb-card + .tb-card {
+  margin-top: 0;
+}
+.tb-card-open:has(+ .tb-card:not([hidden])) {
+  padding-bottom: 10px;
+}
+.tb-card:not([hidden]) + .tb-card-open {
+  padding-top: 6px;
 }
 
 .tb-content {
@@ -46,7 +60,7 @@
   color: var(--tb-muted);
 }
 
-/* Section / card header */
+/* The head of a zone: its name, a detail, quiet actions. */
 .tb-pane-header {
   display: flex;
   gap: 8px;
@@ -54,61 +68,70 @@
   justify-content: space-between;
   font-size: var(--tb-size-small);
   color: var(--tb-muted);
-  min-height: 22px;
+  min-height: 24px;
 }
 .tb-pane-header-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
 }
 .tb-pane-header-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
   flex: none;
-  position: relative;
+  /* The buttons have no plate, so their labels line up with the text's edge. */
+  margin-right: -6px;
 }
 .tb-pane-title {
   font-weight: 600;
-  letter-spacing: 0.01em;
+}
+.tb-card-open .tb-pane-title {
+  color: var(--tb-fg);
 }
 
-/* Pills & subtle corner action buttons */
+/* A tag. In the head of a zone it is plain text beside the name. */
 .tb-pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-  background: var(--tb-surface);
+  padding: 1px 5px;
+  border-radius: var(--tb-radius-key);
+  font-size: 11.5px;
+  background: var(--tb-hover);
   color: var(--tb-muted);
   white-space: nowrap;
 }
 .tb-pill-accent {
   background: var(--tb-accent-soft);
-  color: var(--tb-accent);
+  color: var(--tb-accent-text);
+}
+.tb-pane-header .tb-pill {
+  padding: 0;
+  background: none;
+  color: var(--tb-muted);
+  font-size: inherit;
 }
 .tb-pill-button {
   -webkit-appearance: none;
   appearance: none;
   border: 0;
   font: inherit;
-  font-size: 11px;
   font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--tb-accent-soft);
-  color: var(--tb-accent);
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--tb-radius-control);
+  background: transparent;
+  color: var(--tb-accent-text);
   cursor: default;
   white-space: nowrap;
-  transition: filter 110ms ease;
+  transition: background-color 90ms ease;
 }
 .tb-pill-button:hover {
-  filter: brightness(0.95);
+  background: var(--tb-accent-soft);
 }
 
+/* A quiet button: no plate until the pointer is on it. */
 .tb-card-btn {
   -webkit-appearance: none;
   appearance: none;
@@ -118,9 +141,9 @@
   font: inherit;
   font-size: var(--tb-size-small);
   font-weight: 500;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--tb-radius-control);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -128,10 +151,10 @@
   white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color 90ms ease, color 90ms ease;
 }
 .tb-card-btn:hover:not(:disabled) {
-  background: var(--tb-surface-strong);
+  background: var(--tb-hover);
   color: var(--tb-fg);
 }
 .tb-card-btn:active:not(:disabled) {
@@ -139,118 +162,101 @@
 }
 .tb-card-btn:disabled {
   color: var(--tb-faint);
-  opacity: 0.65;
 }
 .tb-card-btn.tb-copied {
-  background: var(--tb-green-soft);
   color: var(--tb-green);
 }
 
-/* Speaker button: an icon alone, tinted while its text is being read */
+/* Speaker button. The icon (and label) of both states share one grid cell, so its width never changes. */
 .tb-speak-btn {
-  width: 24px;
-  padding: 0;
+  min-width: 26px;
   justify-content: center;
+}
+.tb-speak-faces {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+.tb-speak-face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The label is drawn from an attribute, so it is not part of the text of the heading the button sits in. */
+.tb-speak-face[data-label]::after {
+  content: attr(data-label);
+}
+.tb-speak-btn:not(.tb-speaking) .tb-speak-stop,
+.tb-speak-btn.tb-speaking .tb-speak-go {
+  visibility: hidden;
 }
 .tb-card-btn.tb-speaking,
 .tb-card-btn.tb-speaking:hover:not(:disabled) {
   background: var(--tb-accent-soft);
-  color: var(--tb-accent);
+  color: var(--tb-accent-text);
 }
 .tb-markdown h3 > .tb-speak-btn {
-  margin: -4px 0 -4px 5px;
+  margin: -4px 0 -4px 6px;
   vertical-align: middle;
+  letter-spacing: 0;
 }
 
-/* Split copy pill + compact frosted popover menu */
-.tb-split-copy {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  background: var(--tb-surface);
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
-}
-.tb-split-copy > .tb-card-btn {
-  border-radius: 999px 0 0 999px;
-  padding-left: 9px;
-}
-.tb-split-caret {
-  -webkit-appearance: none;
-  appearance: none;
-  border: 0;
-  border-left: 0.5px solid var(--tb-separator);
-  background: transparent;
-  color: var(--tb-muted);
-  font: inherit;
-  font-size: 9px;
-  height: 22px;
-  width: 21px;
-  border-radius: 0 999px 999px 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: default;
-  padding: 0 2px 0 0;
-  transition: background-color 110ms ease, color 110ms ease;
-}
-.tb-split-caret:hover:not(:disabled) {
-  background: var(--tb-surface-strong);
-  color: var(--tb-fg);
-}
-.tb-split-caret:disabled {
-  color: var(--tb-faint);
-}
-.tb-copy-menu {
-  position: absolute;
-  top: 26px;
-  right: 0;
-  min-width: 142px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--tb-popover-bg);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.20), 0 0 0 0.5px var(--tb-hairline), inset 0 0.5px 0 var(--tb-rim);
-  z-index: 20;
+/* One result, several formats to copy it in: a row of small buttons at the bottom of the well. */
+.tb-formats {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--tb-size-small);
+  color: var(--tb-muted);
 }
-.tb-copy-menu-item {
-  -webkit-appearance: none;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--tb-fg);
-  font: inherit;
+.tb-formats-label {
+  margin-right: 4px;
+  font-weight: 600;
+}
+.tb-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
-  padding: 5px 9px;
-  border-radius: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  cursor: default;
-  text-align: left;
-  white-space: nowrap;
+  padding: 2px 8px;
 }
-.tb-copy-menu-item:hover:not(:disabled) {
-  background: var(--tb-accent);
-  color: var(--tb-accent-fg);
+.tb-format > .tb-kbd {
+  margin-right: -4px;
 }
-.tb-copy-menu-item:hover:not(:disabled) .tb-menu-key {
-  color: inherit;
-  opacity: 0.8;
+/* "Copied", or a cross, takes the place of the name without changing the button's width. */
+.tb-format-faces {
+  display: grid;
+  justify-items: center;
 }
-.tb-menu-key {
-  font-size: 11px;
-  color: var(--tb-muted);
+.tb-format-faces > * {
+  grid-area: 1 / 1;
+}
+.tb-format-faces > [data-label]::after {
+  content: attr(data-label);
+}
+.tb-format:not(.tb-copied) .tb-format-done,
+.tb-format:not(.tb-failed) .tb-format-fail,
+.tb-format.tb-copied .tb-format-name,
+.tb-format.tb-failed .tb-format-name {
+  visibility: hidden;
+}
+.tb-format.tb-copied {
+  color: var(--tb-green);
+}
+.tb-format.tb-failed {
+  color: var(--tb-danger);
 }
 
 /* Error & notice callouts */
 .tb-error {
   background: var(--tb-danger-bg);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 59, 48, 0.22);
-  border-radius: 14px;
-  padding: 10px 13px;
+  border-radius: var(--tb-radius-well);
+  padding: 10px 12px;
+}
+.tb-view > .tb-error {
+  margin-bottom: 14px;
 }
 .tb-error-text {
   margin: 0 0 8px;
@@ -258,26 +264,20 @@
   font-weight: 500;
 }
 .tb-error.tb-notice {
-  background: var(--tb-surface);
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
-  padding: 8px 12px;
+  background: none;
+  padding: 0;
 }
 .tb-error.tb-notice p {
   margin: 0;
 }
 
-/* Collapsible reasoning disclosure */
+/* The model's reasoning: a disclosure line on the canvas, its text set off by a rule. */
 .tb-reasoning {
-  background: var(--tb-card-bg);
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
   color: var(--tb-muted);
-  overflow: hidden;
 }
 .tb-reasoning > summary {
   font-size: var(--tb-size-small);
   font-weight: 500;
-  padding: 7px 12px;
   cursor: default;
   list-style: none;
   display: flex;
@@ -293,108 +293,94 @@
   content: "";
   width: 5px;
   height: 5px;
-  border-right: 1.5px solid var(--tb-faint);
-  border-bottom: 1.5px solid var(--tb-faint);
+  border-right: 1.5px solid var(--tb-muted);
+  border-bottom: 1.5px solid var(--tb-muted);
   transform: rotate(-45deg);
-  transition: transform 140ms ease, border-color 140ms ease;
+  transition: transform 140ms ease;
   flex: none;
 }
 .tb-reasoning[open] > summary::before {
   transform: rotate(45deg);
-  border-color: var(--tb-muted);
 }
 .tb-reasoning-body {
-  padding: 0 12px 10px;
+  margin: 8px 0 0 2px;
+  padding-left: 11px;
+  border-left: 1px solid var(--tb-line);
   font-size: calc(13px * var(--tb-text-scale));
   line-height: var(--tb-leading-content);
 }
 
-/* Follow-up conversation: divider line + Messages-style bubbles + frosted answers */
+/* The log: the follow-ups as a record, docked at the bottom of the page. */
 .tb-thread {
+  margin: auto 0 0;
+  padding: 9px var(--tb-inset) 11px;
+  background: var(--tb-log);
+  border-top: 1px solid var(--tb-line);
   display: flex;
   flex-direction: column;
-  gap: 11px;
-}
-.tb-thread-divider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--tb-faint);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  margin-top: 2px;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.tb-thread-divider::before,
-.tb-thread-divider::after {
-  content: "";
-  flex: 1;
-  height: 0.5px;
-  background: var(--tb-separator);
+  gap: 9px;
 }
 .tb-thread-turn {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.tb-thread-turn::before {
+  content: "›" / "";
+  color: var(--tb-muted);
+  font-size: calc(14px * var(--tb-text-scale));
+  line-height: 1.4;
 }
 .tb-thread-question {
-  align-self: flex-end;
-  max-width: 84%;
+  grid-column: 2;
   margin: 0;
-  padding: 7px 13px;
-  border-radius: 17px 17px 5px 17px;
-  background: var(--tb-accent);
-  color: var(--tb-accent-fg);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 2px 8px color-mix(in srgb, var(--tb-accent) 22%, transparent);
-  font-size: var(--tb-size-content);
+  font-size: calc(13px * var(--tb-text-scale));
+  font-weight: 600;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .tb-thread-answer {
-  align-self: flex-start;
-  max-width: 94%;
-  border-radius: 16px 16px 16px 5px;
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+.tb-thread-answer > .tb-content {
+  font-size: calc(13.5px * var(--tb-text-scale));
 }
 .tb-thread-status {
-  padding: 0 3px;
+  grid-column: 2 / -1;
+  font-size: 12.5px;
 }
 .tb-thread-status.tb-thread-error {
   color: var(--tb-danger);
 }
-/* A revision: one compact line under the request, on the right like it. */
+/* A revision: the mark on the line of the request, what changed below it. */
 .tb-thread-status.tb-thread-revision {
-  align-self: flex-end;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 2px 6px;
-  max-width: 85%;
+  display: contents;
+}
+.tb-thread-mark {
+  grid-column: 3;
+  grid-row: 1;
+  font-size: var(--tb-size-small);
+  color: var(--tb-muted);
+  white-space: nowrap;
+}
+.tb-thread-mark::before {
+  content: "✓ " / "";
+}
+.tb-thread-note {
+  grid-column: 2 / -1;
   font-size: var(--tb-size-small);
   color: var(--tb-muted);
 }
-.tb-thread-mark {
-  font-weight: 500;
-}
-.tb-thread-mark::before {
-  content: "✓ ";
-  color: var(--tb-accent);
-}
 .tb-thread-undone .tb-thread-question {
-  background: var(--tb-surface);
   color: var(--tb-muted);
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
+  font-weight: 400;
   text-decoration: line-through;
-  opacity: 0.6;
-}
-.tb-thread-undone .tb-thread-status {
-  opacity: 0.55;
 }
 .tb-thread-undone .tb-thread-mark::before {
-  content: "↶ ";
-  color: var(--tb-muted);
+  content: "↶ " / "";
 }
 .tb-thread-plain {
   white-space: pre-wrap;
@@ -442,13 +428,13 @@
   padding-left: 1.45em;
 }
 .tb-markdown blockquote {
-  border-left: 2.5px solid var(--tb-separator);
+  border-left: 2px solid var(--tb-line);
   padding-left: 11px;
   color: var(--tb-muted);
 }
 .tb-markdown hr {
   border: 0;
-  border-top: 0.5px solid var(--tb-separator);
+  border-top: 1px solid var(--tb-hairline);
   margin: 12px 0;
 }
 .tb-markdown a {
@@ -472,20 +458,19 @@
   width: 100%;
   display: block;
   overflow-x: auto;
-  border-radius: 11px;
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline);
 }
 .tb-markdown th,
 .tb-markdown td {
-  border-bottom: 0.5px solid var(--tb-separator);
-  padding: 6px 10px;
+  border-bottom: 1px solid var(--tb-hairline);
+  padding: 7px 14px 7px 0;
 }
 .tb-markdown tr:last-child td {
   border-bottom: 0;
 }
 .tb-markdown th {
-  background: var(--tb-surface);
+  border-bottom-color: var(--tb-line);
   font-weight: 600;
+  font-size: 0.9em;
   color: var(--tb-muted);
 }
 .tb-align-left {
@@ -500,8 +485,8 @@
 .tb-markdown code {
   font-family: var(--tb-mono);
   font-size: 0.9em;
-  background: var(--tb-code-bg);
-  border-radius: 4px;
+  background: var(--tb-hover);
+  border-radius: var(--tb-radius-key);
   padding: 0.12em 0.35em;
 }
 
@@ -510,8 +495,8 @@
 pre.tb-code {
   position: relative;
   background: var(--tb-code-bg);
-  box-shadow: inset 0 0 0 0.5px var(--tb-hairline), var(--tb-card-shadow);
-  border-radius: 12px;
+  box-shadow: inset 0 0 0 0.5px var(--tb-line);
+  border-radius: var(--tb-radius-well);
   padding: 0;
   max-height: 400px;
   overflow: auto;
@@ -526,8 +511,8 @@ pre.tb-code {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 8px 5px 11px;
-  background: var(--tb-code-head);
-  border-bottom: 0.5px solid var(--tb-separator);
+  background: var(--tb-code-bg);
+  border-bottom: 1px solid var(--tb-hairline);
   min-height: 28px;
 }
 .tb-code-lang {
@@ -556,20 +541,19 @@ pre.tb-code > code {
   color: var(--tb-muted);
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--tb-radius-key);
   padding: 1px 7px;
   cursor: default;
   transition: background-color 110ms ease, color 110ms ease;
 }
 .tb-code-copy:hover {
-  background: var(--tb-surface-strong);
+  background: var(--tb-hover);
   color: var(--tb-fg);
 }
 .tb-code-copy:active {
   background: var(--tb-control-pressed);
 }
 .tb-code-copy.tb-copied {
-  background: var(--tb-green-soft);
   color: var(--tb-green);
 }
 
@@ -637,13 +621,13 @@ pre.tb-code > code {
   color: inherit;
 }
 
-/* What the last follow-up revision changed (see src/revision.ts): new text on a soft accent
-   background, a removal as a thin accent bar. Hover shows what was removed. */
+/* What the last follow-up revision changed (see src/revision.ts): new text marked with the
+   palette's highlight, a removal as a thin bar. Hover shows what was removed. */
 mark.tb-rev {
-  background: var(--tb-accent-soft);
+  background: var(--tb-mark);
   color: inherit;
-  border-radius: 3px;
-  padding: 0 1.5px;
+  border-radius: 2px;
+  box-shadow: inset 0 -1.5px 0 var(--tb-mark-line);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -651,20 +635,15 @@ mark.tb-rev {
   position: relative;
   display: inline-block;
   width: 2px;
-  height: 0.78em;
+  height: 0.8em;
   margin: 0 1px;
   border-radius: 1px;
-  background: var(--tb-accent);
+  background: var(--tb-mark-line);
   vertical-align: -0.06em;
-  opacity: 0.65;
-  transition: opacity 110ms ease;
 }
 /* A wider target for the pointer than the bar itself, without moving the text. */
 .tb-rev-del::after {
   content: "";
   position: absolute;
   inset: -3px -5px;
-}
-.tb-rev-del:hover {
-  opacity: 1;
 }

@@ -45,8 +45,9 @@ private final class ResultContainerView: NSView {
     }
 }
 
-/// One session's result: the native toolbar on top of a transparent web view
-/// that shows the tool's view over the panel's material.
+/// One session's result: the native toolbar and, for a tool with `followUp`,
+/// the input bar as the panel's frame, and between them the web view with the
+/// tool's view, which draws its zones itself.
 final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let session: String
     let tool: ToolSummary
@@ -59,11 +60,21 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
     private let core: CoreHost
     private let toolbar: ToolbarView
     private let webView: ViewWebView
+    /// The canvas under the page, seen until the page has drawn its own.
+    private let canvas = ZoneFill(Zones().canvas)
     /// The input bar at the bottom, for a tool with `followUp`; nil otherwise.
     private let followUpBar: FollowUpBar?
     /// The first follow-up of the panel pins it, so the conversation survives a click elsewhere.
     private var sentFollowUp = false
     private let fields: [String: ParamField]
+    /// The colours of the native parts; the page gets the palette in its snapshots.
+    var zones = Zones() {
+        didSet {
+            toolbar.zones = zones
+            followUpBar?.zones = zones
+            canvas.color = zones.canvas
+        }
+    }
     /// The page's own address; nothing else may load in the panel.
     private var page: URL?
 
@@ -90,9 +101,9 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         channel.owner = self
         configuration.userContentController.add(self, name: "toolery")
         webView.navigationDelegate = self
-        // A transparent page over the panel's material. `drawsBackground` is
-        // not public API on macOS; through key-value coding it is the one
-        // setting that makes the page transparent on a panel.
+        // A page is white until it has drawn itself; transparent, it shows the
+        // palette's canvas instead. `drawsBackground` is not public API on
+        // macOS; through key-value coding it is the one setting for this.
         if webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) || webView.responds(to: NSSelectorFromString("setDrawsBackground:")) {
             webView.setValue(false, forKey: "drawsBackground")
         }
@@ -106,6 +117,9 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         let barHeight = followUpBar == nil ? 0 : PanelGeometry.followUpBarHeight
         webView.frame = NSRect(x: 0, y: barHeight, width: width, height: height - PanelGeometry.toolbarHeight - barHeight)
         webView.autoresizingMask = [.width, .height]
+        canvas.frame = webView.frame
+        canvas.autoresizingMask = [.width, .height]
+        view.addSubview(canvas)
         view.addSubview(webView)
         view.addSubview(toolbar)
         if let followUpBar {
@@ -185,6 +199,7 @@ final class ResultController: NSObject, WKScriptMessageHandler, WKNavigationDele
         guard abs(followUpBar.frame.height - barHeight) > 0.5 || abs(followUpBar.frame.width - bounds.width) > 0.5 else { return }
         followUpBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: barHeight)
         webView.frame = NSRect(x: 0, y: barHeight, width: bounds.width, height: max(0, bounds.height - PanelGeometry.toolbarHeight - barHeight))
+        canvas.frame = webView.frame
     }
 
     /// Sends a follow-up the user typed. True when the core accepted it.

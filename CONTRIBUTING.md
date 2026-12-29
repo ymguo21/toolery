@@ -53,7 +53,7 @@ swift test
 
 Run `bundle-resources.sh` again after changing anything under `packages/` or `tools/`.
 
-[Architecture](docs/architecture.md) explains how the parts fit together; each package's README describes its API.
+[Architecture](docs/architecture.md) explains how the parts fit together; each package's README describes its API. [DESIGN.md](DESIGN.md) is the design system: read it before you change how something looks.
 
 ## What we expect from a change
 

@@ -1,3 +1,4 @@
+import AppContracts
 import AppKit
 import QuartzCore
 import TooleryCore
@@ -22,9 +23,9 @@ enum FollowUpInput {
 
     /// Lines the field grows to before it scrolls.
     static let maxLines = 5
-    /// The field's inset around the text, and the bar's margin around the floating capsule.
-    static let textInset = CGSize(width: 10, height: 7)
-    static let barPadding: CGFloat = 9
+    /// The field's inset around the text, and the bar's margin above and below the field.
+    static let textInset = CGSize(width: 2, height: 7)
+    static let barPadding: CGFloat = 7
 
     /// The hint in the field: the state's placeholder, else the manifest's,
     /// else the app's own.
@@ -79,6 +80,7 @@ enum FollowUpInput {
 /// starts typing; draws the placeholder while it is empty.
 final class FollowUpTextView: NSTextView {
     var placeholder = "" { didSet { needsDisplay = true } }
+    var placeholderColor = NSColor.placeholderTextColor { didSet { needsDisplay = true } }
     var onFocusChange: (Bool) -> Void = { _ in }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -100,61 +102,72 @@ final class FollowUpTextView: NSTextView {
         guard string.isEmpty, !placeholder.isEmpty, let font else { return }
         let padding = textContainer?.lineFragmentPadding ?? 0
         let origin = NSPoint(x: textContainerOrigin.x + padding, y: textContainerOrigin.y)
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.placeholderTextColor]
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: placeholderColor]
         let width = bounds.width - origin.x - padding
         (placeholder as NSString).draw(with: NSRect(x: origin.x, y: origin.y, width: width, height: bounds.height - origin.y),
                                        options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
     }
 }
 
-/// Floating Liquid Glass composer capsule around the text view and inline
-/// action controls, as in Messages: elevated frosted surface with specular
-/// border, smooth focus ring transition, dimmed while nothing can be typed.
+/// The field of the bar: the mark that also starts each request in the log,
+/// the text view, and room at the right for the buttons. Its edge takes the
+/// accent, with a ring around it, while it has the keyboard; it is dimmed
+/// while nothing can be typed.
 final class FollowUpFieldBox: NSView {
     let scrollView = NSScrollView()
     private let ring = CALayer()
-    /// Right padding reserved inside the capsule for the embedded action buttons.
+    private let prompt = NSImageView()
+    var zones = Zones() { didSet { updateColors() } }
+    /// Right padding reserved for the action buttons.
     var trailingInset: CGFloat = 34 { didSet { needsLayout = true } }
-    static let maxCornerRadius: CGFloat = 17
+    /// Left of the text: the prompt mark.
+    static let leadingInset: CGFloat = 22
+    private static let ringWidth: CGFloat = 3
 
-    var focused = false { didSet { updateFocusRing(animated: true) } }
+    var focused = false {
+        didSet {
+            updateColors()
+            updateFocusRing()
+        }
+    }
     var isEnabled = false { didSet { alphaValue = isEnabled ? 1 : 0.55 } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = Self.maxCornerRadius
+        layer?.cornerRadius = Zones.controlRadius
+        layer?.cornerCurve = .continuous
         layer?.masksToBounds = false
-        layer?.borderWidth = 0.5
-        layer?.shadowOpacity = 1
-        layer?.shadowRadius = 8
-        layer?.shadowOffset = CGSize(width: 0, height: -2)
-        ring.cornerRadius = Self.maxCornerRadius + 2.5
-        ring.borderWidth = 3
+        ring.cornerRadius = Zones.controlRadius + Self.ringWidth
+        ring.cornerCurve = .continuous
+        ring.borderWidth = Self.ringWidth
         ring.opacity = 0
         layer?.addSublayer(ring)
+        prompt.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
+        prompt.setAccessibilityElement(false)
+        addSubview(prompt)
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
-        scrollView.wantsLayer = true
-        scrollView.layer?.masksToBounds = true
         addSubview(scrollView)
         updateColors()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// The height of one line of the field, which the prompt mark is centred on.
+    var lineHeight: CGFloat = 30 { didSet { needsLayout = true } }
+
     override func layout() {
         super.layout()
-        let radius = min(Self.maxCornerRadius, bounds.height / 2)
-        layer?.cornerRadius = radius
-        scrollView.layer?.cornerRadius = radius
-        scrollView.frame = NSRect(x: 0, y: 0, width: max(20, bounds.width - trailingInset), height: bounds.height)
+        prompt.frame = NSRect(x: 7, y: bounds.height - lineHeight, width: 12, height: lineHeight)
+        scrollView.frame = NSRect(
+            x: Self.leadingInset, y: 0, width: max(20, bounds.width - Self.leadingInset - trailingInset), height: bounds.height)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        ring.cornerRadius = radius + 2.5
-        ring.frame = bounds.insetBy(dx: -2.5, dy: -2.5)
+        ring.frame = bounds.insetBy(dx: -Self.ringWidth, dy: -Self.ringWidth)
         CATransaction.commit()
     }
 
@@ -163,9 +176,9 @@ final class FollowUpFieldBox: NSView {
         updateColors()
     }
 
-    private func updateFocusRing(animated: Bool) {
+    private func updateFocusRing() {
         let target: Float = focused ? 1 : 0
-        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let anim = CABasicAnimation(keyPath: "opacity")
             anim.fromValue = ring.presentation()?.opacity ?? ring.opacity
             anim.toValue = target
@@ -178,15 +191,12 @@ final class FollowUpFieldBox: NSView {
 
     private func updateColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let fill = dark ? NSColor.white.withAlphaComponent(0.095) : NSColor.white.withAlphaComponent(0.78)
-            let border = dark ? NSColor.white.withAlphaComponent(0.16) : NSColor.black.withAlphaComponent(0.11)
-            let shadow = dark ? NSColor.black.withAlphaComponent(0.28) : NSColor.black.withAlphaComponent(0.07)
-            layer?.backgroundColor = fill.cgColor
-            layer?.borderColor = border.cgColor
-            layer?.shadowColor = shadow.cgColor
-            ring.borderColor = NSColor.keyboardFocusIndicatorColor.withAlphaComponent(0.45).cgColor
+            layer?.backgroundColor = (focused ? zones.canvas : zones.field).cgColor
+            layer?.borderColor = (focused ? zones.accent : zones.fieldEdge).cgColor
+            layer?.borderWidth = focused ? 1 : 0.5
+            ring.borderColor = zones.focusRing.cgColor
         }
+        prompt.contentTintColor = focused ? zones.accentText : zones.secondaryText
     }
 }
 
@@ -207,7 +217,7 @@ final class FollowUpActionButton: NSButton {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var intrinsicContentSize: NSSize { NSSize(width: 24, height: 24) }
+    override var intrinsicContentSize: NSSize { NSSize(width: 22, height: 22) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -233,7 +243,7 @@ final class FollowUpActionButton: NSButton {
 /// The input bar at the bottom of a result whose tool has `followUp`: a text
 /// field that grows with what is typed (one line to five, then it scrolls),
 /// an undo button while there is a revision to undo, and a send or stop
-/// button, with a hairline above, over the panel's material. Return sends,
+/// button. It is part of the panel's frame, with a line above. Return sends,
 /// ⇧↩ or ⌥↩ start a new line; the field keeps its text when the core refuses
 /// it. Nothing is sent while an input method is composing.
 final class FollowUpBar: NSView, NSTextViewDelegate {
@@ -245,7 +255,9 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     var onUndo: () -> Void = {}
     /// The bar wants another height (the field grew or shrank).
     var onHeightChange: (CGFloat) -> Void = { _ in }
+    var zones = Zones() { didSet { applyZones() } }
 
+    private let line = ZoneFill(Zones().line)
     let textView = FollowUpTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
     private let box = FollowUpFieldBox()
     private let button = FollowUpActionButton()
@@ -260,9 +272,9 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     /// The height last passed to `onHeightChange`.
     private var reportedHeight = PanelGeometry.followUpBarHeight
 
-    private static let margin: CGFloat = 12
-    private static let innerRightPad: CGFloat = 5
-    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 20, weight: .regular)
+    private static let margin: CGFloat = 8
+    private static let innerRightPad: CGFloat = 4
+    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 18, weight: .regular)
     private static let undoSymbolConfig = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
 
     init(declared: ToolSummary.FollowUp, strings: Strings) {
@@ -270,6 +282,9 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         self.strings = strings
         super.init(frame: NSRect(x: 0, y: 0, width: PanelGeometry.width, height: PanelGeometry.followUpBarHeight))
         wantsLayer = true
+        line.frame = NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1)
+        line.autoresizingMask = [.width, .minYMargin]
+        addSubview(line)
 
         textView.isRichText = false
         textView.importsGraphics = false
@@ -295,7 +310,6 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         box.addSubview(button)
 
         undoButton.title = ""
-        undoButton.isPillFramed = true
         undoButton.image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: strings.followUpUndo)?.withSymbolConfiguration(Self.undoSymbolConfig)
         undoButton.imagePosition = .imageLeading
         undoButton.toolTip = strings.followUpUndo
@@ -303,10 +317,9 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         undoButton.target = self
         undoButton.action = #selector(undoClicked)
         undoButton.isHidden = true
-        undoButton.frame.size = NSSize(width: 38, height: 24)
-        undoButton.updateAppearance()
         box.addSubview(undoButton)
 
+        applyZones()
         update(nil)
     }
 
@@ -336,11 +349,27 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
     private func applyFont() {
         let font = NSFont.systemFont(ofSize: fontSize)
         textView.font = font
-        textView.typingAttributes = [.font: font, .foregroundColor: NSColor.textColor]
+        textView.typingAttributes = [.font: font, .foregroundColor: zones.text]
+    }
+
+    private func applyZones() {
+        line.color = zones.line
+        box.zones = zones
+        undoButton.zones = zones
+        textView.placeholderColor = zones.secondaryText
+        textView.insertionPointColor = zones.accent
+        updateTextColor()
+        applyFont()
+        shownButton = nil
+        updateButton()
+    }
+
+    private func updateTextColor() {
+        textView.textColor = isFieldEnabled ? zones.text : zones.faintText
     }
 
     // The empty parts drag the panel, like the toolbar.
-    override var mouseDownCanMoveWindow: Bool { true }
+    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
 
     /// The height of one line of the field's font.
     private var lineHeight: CGFloat {
@@ -367,17 +396,18 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
         let undoSize = undoButton.isHidden ? .zero : undoButton.frame.size
         let trailingInset = Self.innerRightPad + buttonSize.width + (undoButton.isHidden ? 6 : 5 + undoSize.width + 6)
         box.trailingInset = trailingInset
-        let textWidth = max(40, boxWidth - trailingInset)
+        let textWidth = max(40, boxWidth - FollowUpFieldBox.leadingInset - trailingInset)
         // The text wraps at the new width before its height is measured.
         if abs(textView.frame.width - textWidth) > 0.5 { textView.frame.size.width = textWidth }
         let oneLine = FollowUpInput.fieldHeight(textHeight: lineHeight, lineHeight: lineHeight)
+        box.lineHeight = oneLine
         let wanted = wantedFieldHeight
         // Never taller than the bar the panel gave (it keeps at most half of itself for the bar).
         let fieldHeight = min(wanted, max(oneLine, bounds.height - 2 * FollowUpInput.barPadding))
         let fieldY = ((bounds.height - fieldHeight) / 2).rounded()
         box.frame = NSRect(x: Self.margin, y: fieldY, width: boxWidth, height: fieldHeight)
 
-        // Controls sit inside the right edge of the floating capsule, aligned with the bottom line.
+        // The buttons sit inside the right edge of the field, on its last line.
         let innerCenterY = min(fieldHeight, oneLine) / 2
         let buttonX = boxWidth - Self.innerRightPad - buttonSize.width
         button.setFrameOrigin(NSPoint(x: buttonX, y: (innerCenterY - buttonSize.height / 2).rounded()))
@@ -413,7 +443,7 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
             box.isEnabled = enabled
             textView.isEditable = enabled
             textView.isSelectable = enabled
-            textView.textColor = enabled ? .textColor : .disabledControlTextColor
+            updateTextColor()
             if !enabled, window?.firstResponder === textView { window?.makeFirstResponder(nil) }
         }
         let undo = FollowUpInput.undo(state: state)
@@ -426,8 +456,7 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
             shownUndoCount = undoCount
             undoButton.title = undoCount > 0 ? " \(undoCount)" : ""
             undoButton.updateAppearance()
-            let fit = undoButton.intrinsicContentSize
-            undoButton.frame.size = NSSize(width: max(36, fit.width - 4), height: 22)
+            undoButton.frame.size = NSSize(width: undoButton.intrinsicContentSize.width, height: 22)
             needsLayout = true
         }
         if undoButton.isEnabled != undo.enabled { undoButton.isEnabled = undo.enabled }
@@ -454,12 +483,12 @@ final class FollowUpBar: NSView, NSTextViewDelegate {
             symbol = "stop.circle.fill"
             label = strings.followUpStop
             button.isEnabled = true
-            tint = .labelColor
+            tint = zones.text
         case .send(let enabled):
             symbol = "arrow.up.circle.fill"
             label = strings.followUpSend
             button.isEnabled = enabled
-            tint = enabled ? .controlAccentColor : .tertiaryLabelColor
+            tint = enabled ? zones.accent : zones.faintText
         }
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(Self.symbolConfig)
         button.toolTip = label

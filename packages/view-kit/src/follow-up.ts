@@ -1,5 +1,6 @@
 /**
- * The follow-up conversation of a panel, drawn below a view's result. No
+ * The follow-up conversation of a panel: a log at the bottom of a view, below
+ * the result, with one entry per message. No
  * Markdown here: a view that renders Markdown passes `renderAnswer`
  * (`markdownAnswers` from `@toolery/view-kit`); without it, answers are plain text.
  */
@@ -38,7 +39,7 @@ type ItemState =
 class ThreadItem {
   readonly element = el("div", { class: "tb-thread-turn" });
   private readonly question = el("p", { class: "tb-thread-question" });
-  private readonly answer = el("div", { class: "tb-card tb-thread-answer", attrs: { hidden: "" } });
+  private readonly answer = el("div", { class: "tb-thread-answer", attrs: { hidden: "" } });
   private readonly status = el("div", { class: "tb-status tb-thread-status", attrs: { hidden: "", role: "status" } });
   private readonly renderer: AnswerRenderer;
   /** What the item was last drawn from. */
@@ -120,7 +121,6 @@ class ThreadItem {
  */
 export class FollowUpThread {
   readonly element = el("section", { class: "tb-thread", attrs: { hidden: "" } });
-  private readonly divider = el("div", { class: "tb-thread-divider", attrs: { "aria-hidden": "true" } });
   private items: ThreadItem[] = [];
   private pending: ThreadItem | null = null;
   private readonly renderAnswer: (element: HTMLElement) => AnswerRenderer;
@@ -161,7 +161,6 @@ export class FollowUpThread {
     const pending = snapshot.followUp?.pending ?? null;
     const { locale } = snapshot;
     this.element.setAttribute("aria-label", t(locale, "followUps"));
-    this.divider.textContent = t(locale, "followUpDivider");
 
     const items: ThreadItem[] = [];
     turns.forEach((turn, index) => {
@@ -196,15 +195,9 @@ export class FollowUpThread {
       this.pending = null;
     }
     const children = this.pending ? [...items, this.pending] : items;
-    if (children.length === 0) {
-      this.divider.remove();
-    } else {
-      if (this.element.firstChild !== this.divider) this.element.insertBefore(this.divider, this.element.firstChild);
-      children.forEach((item, index) => {
-        const slot = index + 1;
-        if (this.element.children[slot] !== item.element) this.element.insertBefore(item.element, this.element.children[slot] ?? null);
-      });
-    }
+    children.forEach((item, index) => {
+      if (this.element.children[index] !== item.element) this.element.insertBefore(item.element, this.element.children[index] ?? null);
+    });
     this.element.hidden = children.length === 0;
     // A new message: follow the conversation from here, so its answer is seen as it streams.
     if (appeared) this.following = true;

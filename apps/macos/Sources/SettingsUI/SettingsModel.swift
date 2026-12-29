@@ -55,6 +55,7 @@ final class SettingsModel: ObservableObject {
     /// Reads everything again; called each time the window opens.
     func reload() {
         settings = store.current()
+        display = DisplaySettings.load(defaults)
         fileProblem = store.problem
         saveError = nil
         refreshKeys()
@@ -179,6 +180,17 @@ final class SettingsModel: ObservableObject {
         display.save(defaults)
         changed()
     }
+
+    /// One of `DisplaySettings.palettes`. The app and open panels follow at once.
+    func setPalette(_ palette: String) {
+        guard DisplaySettings.palettes.contains(palette), palette != display.palette else { return }
+        display.palette = palette
+        display.save(defaults)
+        changed()
+    }
+
+    /// The colours of the windows.
+    var zones: Zones { Zones(display.palette) }
 
     // MARK: Providers
 

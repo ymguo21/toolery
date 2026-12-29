@@ -5,31 +5,38 @@ import Foundation
 /// How results look, as the user set it in Settings. Kept in
 /// `UserDefaults`; the main window writes it and calls `ToolSettings.onChange`,
 /// and the shell reads it then and passes it to the core (`setAppearance`)
-/// and to the open panel.
+/// and to the open panel and tool list.
 public struct DisplaySettings: Equatable {
     /// The size of the result text: one of `textSizes`.
     public var textSize: String
     /// Whether what a follow-up revision changed is marked in the result.
     public var markRevisions: Bool
+    /// The colours of the app and its views: one of `palettes` (see `Zones`).
+    public var palette: String
 
     public static let textSizes = ["small", "default", "large", "larger"]
+    public static let palettes = ["neutral", "paper", "slate"]
     public static let textSizeKey = "display.textSize"
     public static let markRevisionsKey = "display.markRevisions"
+    public static let paletteKey = "display.palette"
 
-    public init(textSize: String = "default", markRevisions: Bool = true) {
+    public init(textSize: String = "default", markRevisions: Bool = true, palette: String = "neutral") {
         self.textSize = Self.textSizes.contains(textSize) ? textSize : "default"
         self.markRevisions = markRevisions
+        self.palette = Self.palettes.contains(palette) ? palette : "neutral"
     }
 
     public static func load(_ defaults: UserDefaults = .standard) -> DisplaySettings {
         DisplaySettings(
             textSize: defaults.string(forKey: textSizeKey) ?? "default",
-            markRevisions: defaults.object(forKey: markRevisionsKey) as? Bool ?? true)
+            markRevisions: defaults.object(forKey: markRevisionsKey) as? Bool ?? true,
+            palette: defaults.string(forKey: paletteKey) ?? "neutral")
     }
 
     public func save(_ defaults: UserDefaults = .standard) {
         defaults.set(textSize, forKey: Self.textSizeKey)
         defaults.set(markRevisions, forKey: Self.markRevisionsKey)
+        defaults.set(palette, forKey: Self.paletteKey)
     }
 
     /// How much larger than the default the result text is; the same steps

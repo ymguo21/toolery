@@ -49,11 +49,11 @@ Several tables are joined by a blank line in every format.
 
 ## Parameters
 
-`copyFormat` (enum, default `tsv`, label "Copy as"): what ⌘C and the toolbar's Copy copy. Options: Spreadsheet (Numbers, Excel), Markdown, CSV, LaTeX. It is set on the Tools page; the view's "Copy as" menu copies in any format and ticks the one chosen there.
+`copyFormat` (enum, default `tsv`, label "Copy as"): what ⌘C and the toolbar's Copy copy. Options: Spreadsheet (Numbers, Excel), Markdown, CSV, LaTeX. It is set on the Tools page; the view's "Copy as" row has a button for each format, with ⌘C on the one chosen there.
 
 ## View (`view/`)
 
-It gets `tables`, `note` and `truncated` from `parse`, `draft` from `extract` and `image` (`$input.image?`). The tables are in the open result card: a header row, cells aligned as `align` says, text as recognised with its line breaks, wide tables scrolling inside the card, long cells wrapping. While the answer streams, rows appear as they arrive, after a status line. The card's header shows the size and "Copy as" with the four formats. Below the tables: the model's note, a warning when the answer was cut off, and a line explaining `[?]` when a cell has one.
+It gets `tables`, `note` and `truncated` from `parse`, `draft` from `extract` and `image` (`$input.image?`). The tables lie on the canvas: a header row, cells aligned as `align` says (a column of numbers with no alignment of its own goes to the right), text as recognised with its line breaks, wide tables scrolling sideways, long cells wrapping. While the answer streams, rows appear as they arrive, after a status line. The header shows the size. A well below holds "Copy as" with the four formats. Under the tables: the model's note, a warning when the answer was cut off, and a line explaining `[?]` when a cell has one.
 
 Commands: Source image (a toggle, for a screenshot), Copy (primary, ⌘C), Cancel while running, Retry (⌘R) and Close (Esc). Actions: `copy` for copying, `close` for Esc. The tool never writes into another app, so it does not ask for `replace-selection`.
 

@@ -5,7 +5,7 @@ import {
   autoGrow,
   cancelCommand,
   closeCommand,
-  COPIED_FEEDBACK_MS,
+  CopyFormats,
   copyText,
   copyWithFeedback,
   createCommandBar,
@@ -32,18 +32,21 @@ const PREVIEW_DEBOUNCE_MS = 150;
 /** Longest edge, in px, of the source screenshot shown next to the preview. */
 const SOURCE_IMAGE_MAX_EDGE = 800;
 
+type CopyForm = "plain" | "inline" | "display";
+
 /**
- * The LaTeX preview view: prominent KaTeX preview card + editable LaTeX source card.
+ * The LaTeX preview view: the formula, open on the canvas, and in the well
+ * below it the editable LaTeX with the formats to copy it in.
  *
- * Top toolbar stays clean: only a "Source image" toggle (when a screenshot was
- * provided) and Cancel while running. Copy lives in the top-right corner of the
- * LaTeX source card (with a tiny ▾ menu for `$…$` / `$$…$$`). Pressing Enter in
+ * Toolbar: a "Source image" toggle (when a screenshot was provided), Cancel
+ * while running, and Copy (primary, ⌘C), which copies in the tool's
+ * `copyFormat`. The row under the source copies in any format. Pressing Enter in
  * the LaTeX source field renders immediately (Shift+Enter inserts a newline).
  */
 export function startLatexPreviewView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
   const toolbar = el("div");
 
-  // ── Optional source image comparison card (toggled from toolbar) ──
+  // ── The source image, toggled from the toolbar ──
   const imageTitle = el("span", { class: "tb-pane-title" });
   const imageMeta = el("span", { class: "tb-pill" });
   const image = el("img", { class: "tb-source-image-img", attrs: { alt: "" } });
@@ -52,18 +55,15 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     image,
   ]);
 
-  // ── Open luminous preview stage (de-boxed hero over Liquid Glass) ──
+  // ── The formula ──
   const preview = el("div", { class: "tb-preview", attrs: { "aria-live": "polite" } });
   const previewError = el("div", { class: "tb-preview-error", attrs: { hidden: "", role: "alert" } });
   const previewPane = el("section", { class: "tb-card-open tb-pane tb-latex-result" }, [preview, previewError]);
 
-  // ── Single frosted source card (editable LaTeX + corner Copy format pill) ──
+  // ── The source ──
   const sourceTitle = el("span", { class: "tb-pane-title" });
-  const copyPlainBtn = el("button", { class: "tb-card-btn tb-copy-latex", attrs: { type: "button" } });
-  const copyCaretBtn = el("button", { class: "tb-split-caret", attrs: { type: "button", "aria-haspopup": "menu", "aria-expanded": "false" }, text: "▾" });
-  const splitCopy = el("div", { class: "tb-split-copy" }, [copyPlainBtn, copyCaretBtn]);
-  const copyMenu = el("div", { class: "tb-copy-menu", attrs: { role: "menu", hidden: "" } });
-  const input = el("textarea", { class: "tb-latex-input", attrs: { spellcheck: "false", rows: "4", autocapitalize: "off", autocomplete: "off" } });
+  const copyFormats = new CopyFormats<CopyForm>((form) => copyText(view, view.snapshot, formats()[form]), options);
+  const input = el("textarea", { class: "tb-latex-input", attrs: { spellcheck: "false", rows: "2", autocapitalize: "off", autocomplete: "off" } });
   // A textarea cannot hold marks: what the last follow-up revision changed is drawn on a layer
   // behind it, with the same text laid out the same way, in transparent ink.
   const backdrop = el("div", { class: "tb-latex-backdrop", attrs: { "aria-hidden": "true" } });
@@ -72,9 +72,9 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   const sourcePane = el("section", { class: "tb-card tb-pane tb-latex-source" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle]),
-      el("div", { class: "tb-pane-header-right" }, [splitCopy, copyMenu]),
     ]),
     field,
+    copyFormats.element,
   ]);
 
   const panes = el("div", { class: "tb-latex-panes" }, [previewPane, sourcePane]);
@@ -92,12 +92,10 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   let lastRunId: string | null = null;
   let lastGood = "";
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let copyTimer: ReturnType<typeof setTimeout> | null = null;
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
   let imageId: string | null = null;
   let imageReady = false;
   let showImage = false;
-  let menuOpen = false;
   const revisions = new RevisionTracker();
   /** The version text the revision marks are drawn for; null when none are shown. */
   let markedBefore: string | null = null;
@@ -117,9 +115,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     backdrop.scrollTop = input.scrollTop;
   }
 
-  type CopyForm = "plain" | "inline" | "display";
-
-  /** The form ⌘C and the Copy button use: the tool's "copyFormat" setting. */
+  /** The form ⌘C and Copy use: the tool's "copyFormat" setting. */
   function defaultForm(): CopyForm {
     const value = view.snapshot?.state.params.copyFormat;
     return value === "inline" || value === "display" ? value : "plain";
@@ -128,53 +124,6 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   function formats(): { plain: string; inline: string; display: string } {
     const plain = input.value.trim();
     return { plain, inline: `$${plain}$`, display: `$$\n${plain}\n$$` };
-  }
-
-  function flashCopyButton(ok: boolean): void {
-    if (copyTimer) clearTimeout(copyTimer);
-    copyPlainBtn.textContent = t(locale, ok ? "copied" : "copyFailed");
-    copyPlainBtn.classList.toggle("tb-copied", ok);
-    copyTimer = setTimeout(() => {
-      copyPlainBtn.textContent = t(locale, "copy");
-      copyPlainBtn.classList.remove("tb-copied");
-      copyTimer = null;
-    }, COPIED_FEEDBACK_MS);
-  }
-
-  function copyForm(form: CopyForm): void {
-    const text = formats()[form];
-    if (!text) return;
-    setMenuOpen(false);
-    void copyText(view, view.snapshot, text).then((ok) => flashCopyButton(ok));
-  }
-
-  function setMenuOpen(open: boolean): void {
-    menuOpen = open;
-    copyMenu.hidden = !open;
-    copyCaretBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-
-  /** The menu next to Copy: the three forms, the default one checked (it is what ⌘C copies). */
-  function rebuildCopyMenu(): void {
-    const chosen = defaultForm();
-    const entries: Array<{ label: string; form: CopyForm }> = [
-      { label: strings(locale).copyPlainShort, form: "plain" },
-      { label: strings(locale).copyInlineShort, form: "inline" },
-      { label: strings(locale).copyDisplayShort, form: "display" },
-    ];
-    copyMenu.replaceChildren(
-      ...entries.map((entry) => {
-        const item = el("button", { class: "tb-copy-menu-item", attrs: { type: "button", role: "menuitem", "data-copy-form": entry.form } }, [
-          el("span", { text: entry.label }),
-          el("span", { class: "tb-menu-key", text: entry.form === chosen ? "✓" : "" }),
-        ]);
-        item.addEventListener("click", (event) => {
-          event.preventDefault();
-          copyForm(entry.form);
-        });
-        return item;
-      }),
-    );
   }
 
   /** Renders `tex`. On failure keeps the last good preview, dimmed, and (unless `quiet`) shows why. */
@@ -218,11 +167,14 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     imageCard.hidden = !imageReady || !showImage;
   }
 
-  function syncCopyButtons(): void {
-    const hasText = input.value.trim() !== "";
-    copyPlainBtn.disabled = !hasText;
-    copyCaretBtn.disabled = !hasText;
-    if (!hasText) setMenuOpen(false);
+  function syncCopyFormats(): void {
+    const s = strings(locale);
+    const labels: { id: CopyForm; label: string }[] = [
+      { id: "plain", label: s.copyPlainShort },
+      { id: "inline", label: s.copyInlineShort },
+      { id: "display", label: s.copyDisplayShort },
+    ];
+    copyFormats.update(locale, labels, { chosen: defaultForm(), enabled: input.value.trim() !== "" });
   }
 
   const commands = (snapshot: ViewSnapshot): CommandSpec[] => {
@@ -242,44 +194,22 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
       });
     }
     list.push(
-      // One copy command, in the form chosen in the tool's settings; the Copy button's menu offers the others.
+      // One copy command, in the form chosen in the tool's settings; the row under the source has the others.
       {
         id: "copy",
         label: t(loc, "copy"),
         icon: "copy",
-        toolbar: false,
+        primary: true,
         enabled: hasText,
         shortcut: SHORTCUTS.copy,
-        group: "copy",
-        run: () => {
-          void copyWithFeedback(view, bar, "copy", formats()[defaultForm()]);
-          flashCopyButton(true);
-        },
+        group: "output",
+        run: () => void copyWithFeedback(view, bar, "copy", formats()[defaultForm()]),
       },
       ...closeCommand(view, snapshot).map((c) => ({ ...c, toolbar: false })),
     );
     return list;
   };
   const bar = createCommandBar(view, { container: toolbar, commands, mac: options.mac });
-
-  copyPlainBtn.addEventListener("click", (event) => {
-    event.preventDefault();
-    copyForm(defaultForm());
-  });
-
-  copyCaretBtn.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setMenuOpen(!menuOpen);
-  });
-
-  const onDocumentClick = (event: MouseEvent): void => {
-    if (!menuOpen) return;
-    const target = event.target as Node | null;
-    if (target && (copyMenu.contains(target) || splitCopy.contains(target))) return;
-    setMenuOpen(false);
-  };
-  document.addEventListener("click", onDocumentClick);
 
   input.addEventListener("scroll", () => {
     backdrop.scrollTop = input.scrollTop;
@@ -288,7 +218,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
   input.addEventListener("input", () => {
     // The user's own edit: the marks no longer match the text.
     if (markedBefore !== null) paintRevision(null);
-    syncCopyButtons();
+    syncCopyFormats();
     bar.refresh();
     dirty = true;
     if (timer) clearTimeout(timer);
@@ -359,9 +289,6 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
 
     imageTitle.textContent = strings(locale).sourceImage;
     sourceTitle.textContent = strings(locale).latexSource;
-    copyCaretBtn.title = strings(locale).moreCopyFormats;
-    if (!copyTimer) copyPlainBtn.textContent = t(locale, "copy");
-    rebuildCopyMenu();
     loadImage(isImageRef(snapshot.props.image) ? snapshot.props.image : null);
 
     if (latex !== null && latex !== lastLatexProp) {
@@ -384,7 +311,7 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     } else if (before !== markedBefore || (before !== null && backdrop.textContent !== `${input.value} `)) {
       paintRevision(before);
     }
-    syncCopyButtons();
+    syncCopyFormats();
     status.update(running && latex === null && !draft, locale);
     errors.update(snapshot);
     thread.update(snapshot);
@@ -397,9 +324,8 @@ export function startLatexPreviewView(root: HTMLElement, view: TooleryView, opti
     bar.destroy();
     stopResize();
     thread.destroy();
-    document.removeEventListener("click", onDocumentClick);
+    copyFormats.destroy();
     if (timer) clearTimeout(timer);
-    if (copyTimer) clearTimeout(copyTimer);
     if (flashTimer) clearTimeout(flashTimer);
   };
 }

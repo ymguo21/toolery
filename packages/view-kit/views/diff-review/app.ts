@@ -1,8 +1,9 @@
 /**
- * The `core/diff-review` view: inline proofreading diff with an editable
- * document card and a collapsible accordion change list so every change's
- * accepted / rejected / pending state is immediately visible. Questions the
- * user sends about the review (follow-ups) follow below it. A new diff for the same
+ * The `core/diff-review` view: the document with its changes inline, open on
+ * the canvas and editable, and below it the ledger, a well that lists each
+ * change once with its state. The open row holds the buttons and the
+ * explanation of its change. Questions the user sends about the review
+ * (follow-ups) follow in the log. A new diff for the same
  * original, from a revision, an undo or a rerun, keeps the decisions already made (`carryReview`).
  */
 
@@ -98,7 +99,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   let scrollPending = false;
   /** The one change whose details are open; null when none is (all decided, or the user closed it). */
   let expandedId: string | null = null;
-  /** Which runs came from a follow-up revision, and the changes each revision brought in (blue dots). */
+  /** Which runs came from a follow-up revision, and the changes each revision brought in (marked with a dot). */
   const revisions = new RevisionTracker();
   const freshByRun = new Map<string, Set<string>>();
   let fresh: ReadonlySet<string> = new Set();
@@ -107,7 +108,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   let copiedFlash = false;
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const container = el("div", { class: "dr", role: "application" });
+  const container = el("div", { class: "tb-view dr", role: "application" });
   const toolbar = el("div");
   const body = el("div", { class: "dr-body" });
   // The follow-up conversation, below the review. Outside
@@ -150,7 +151,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       if (previous && previous.original === original) {
         const carried = carryReview(previous, diff.changes);
         session.adopt(carried.decisions, carried.currentId);
-        // A revision's new changes get a blue dot, kept with its run so an undo and a redo of it show them again.
+        // A revision's new changes get a dot, kept with its run so an undo and a redo of it show them again.
         if (revisions.isRevision(runId) && !freshByRun.has(runId)) freshByRun.set(runId, new Set(carried.fresh));
       }
       memory = null;
@@ -368,7 +369,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
   // ── rendering ──
 
   const button = (label: string, keys: string | null, onClick: () => void, extra: Record<string, string> = {}): HTMLButtonElement => {
-    const b = el("button", { type: "button", ...extra }, label, keys ? el("kbd", {}, keys) : null);
+    const b = el("button", { type: "button", class: "tb-button", ...extra }, label, keys ? el("kbd", { class: "tb-kbd" }, keys) : null);
     b.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -460,12 +461,6 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
 
     const card = el("section", { class: "tb-card-open dr-doc-card" }, el("header", { class: "tb-pane-header" }, left, right));
 
-    if (diff && session && diff.changes.length > 0) {
-      const fill = el("div", { class: "dr-progress-fill" });
-      fill.style.width = `${Math.round((session.decidedCount / diff.changes.length) * 100)}%`;
-      card.append(el("div", { class: "dr-progress-track", "aria-hidden": "true" }, fill));
-    }
-
     if (editing) {
       const area = el("textarea", { class: "dr-edit-input", rows: "2", spellcheck: "false" });
       area.value = editDraft;
@@ -500,7 +495,6 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       }
       text.addEventListener("dblclick", () => enterEdit());
       card.append(text);
-      card.append(el("p", { class: "tb-hint dr-hint" }, strings.pendingHint));
     } else {
       const text = el("div", { class: "dr-text" }, original);
       text.addEventListener("dblclick", () => enterEdit());
@@ -536,101 +530,91 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
     return box;
   };
 
-  const renderAccordion = (diff: DiffResult): HTMLElement | null => {
+  /** The ledger: every change once, as a row. The open row has the buttons, and below it what there is to read about the change. */
+  const renderLedger = (diff: DiffResult): HTMLElement | null => {
     if (!session || diff.changes.length === 0) return null;
     const list = el("div", { class: "dr-acc-list" });
-    diff.changes.forEach((change, index) => {
-      const decision = session!.decision(change.id);
-      const isExpanded = expandedId === change.id;
-      const iconChar = decision === "accepted" ? "✓" : decision === "rejected" ? "✕" : String(index + 1);
+    diff.changes.forEach((change, index) => list.append(renderRow(change, index, diff)));
+    return el(
+      "section",
+      { class: "tb-card dr-ledger", "aria-label": strings.suggestions },
+      el("header", { class: "tb-pane-header" }, el("span", { class: "tb-pane-title" }, strings.suggestions)),
+      list,
+      el("p", { class: "tb-hint dr-hint" }, strings.pendingHint),
+    );
+  };
 
-      const quickAccept = el(
-        "button",
-        {
-          class: `dr-acc-mini dr-mini-accept${decision === "accepted" ? " is-active" : ""}`,
-          type: "button",
-          title: strings.accept,
-          "aria-label": strings.accept,
-          "data-quick": "accept",
-        },
-        "✓",
-      );
-      quickAccept.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        decide("accepted", change.id);
+  const renderRow = (change: ReviewChange, index: number, diff: DiffResult): HTMLElement => {
+    const decision = session!.decision(change.id);
+    const isExpanded = expandedId === change.id;
+
+    const quickButton = (name: "accept" | "reject", to: "accepted" | "rejected", mark: string): HTMLButtonElement =>
+      button(mark, null, () => decide(to, change.id), {
+        class: `dr-acc-mini dr-mini-${name}${decision === to ? " is-active" : ""}`,
+        title: strings[name],
+        "aria-label": strings[name],
+        "data-quick": name,
       });
 
-      const quickReject = el(
-        "button",
-        {
-          class: `dr-acc-mini dr-mini-reject${decision === "rejected" ? " is-active" : ""}`,
-          type: "button",
-          title: strings.reject,
-          "aria-label": strings.reject,
-          "data-quick": "reject",
-        },
-        "✕",
-      );
-      quickReject.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        decide("rejected", change.id);
-      });
-
-      const row = el(
+    let actions: HTMLElement;
+    if (isExpanded) {
+      const explainButton = button(strings.explain, "E", () => explain(change), { class: "tb-button dr-btn-explain", "data-action": "explain" });
+      explainButton.disabled = !canExplain(change);
+      actions = el(
         "div",
-        {
-          class: "dr-acc-row",
-          role: "button",
-          tabindex: "0",
-          "aria-expanded": isExpanded ? "true" : "false",
-        },
-        el("span", { class: `dr-acc-dot dr-dot-${decision}`, title: strings.decision[decision] }, iconChar),
-        fresh.has(change.id) ? el("span", { class: "dr-fresh", title: strings.freshChange, "aria-label": strings.freshChange }) : null,
-        el(
-          "div",
-          { class: "dr-acc-preview" },
-          el("span", { class: "dr-acc-before" }, describePiece(change.before)),
-          el("span", { class: "dr-arrow", "aria-hidden": "true" }, "→"),
-          el("span", { class: "dr-acc-after" }, describePiece(change.after)),
-        ),
-        el("span", { class: "dr-tag" }, strings.kind[change.kind]),
-        el("div", { class: "dr-acc-quick" }, quickAccept, quickReject),
-        el("span", { class: "dr-acc-chevron", "aria-hidden": "true" }, "▸"),
+        { class: "dr-buttons" },
+        button(strings.accept, mac ? "↩" : "Enter", () => decide("accepted", change.id), { class: "tb-button dr-btn-accept", "data-action": "accept" }),
+        button(strings.reject, mac ? "⌫" : "Backspace", () => decide("rejected", change.id), { class: "tb-button dr-btn-reject", "data-action": "reject" }),
+        explainButton,
       );
+    } else {
+      actions = el("div", { class: "dr-acc-quick" }, quickButton("accept", "accepted", "✓"), quickButton("reject", "rejected", "✕"));
+    }
 
-      const toggleRow = (): void => {
-        if (expandedId === change.id) {
-          expandedId = null;
-        } else {
-          session?.selectId(change.id);
-          expandedId = change.id;
-        }
-        rerender();
-      };
-      row.addEventListener("click", toggleRow);
-      row.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          toggleRow();
-        }
-      });
+    const preview = el(
+      "div",
+      { class: "dr-acc-preview", role: "button", tabindex: "0", "aria-expanded": isExpanded ? "true" : "false" },
+      el("span", { class: "dr-acc-before" }, describePiece(change.before)),
+      el("span", { class: "dr-arrow", "aria-hidden": "true" }, "→"),
+      el("span", { class: "dr-acc-after" }, describePiece(change.after)),
+    );
+    const row = el(
+      "div",
+      { class: "dr-acc-row" },
+      el(
+        "span",
+        { class: "dr-acc-dot", title: strings.decision[decision] },
+        decision === "accepted" ? "✓" : decision === "rejected" ? "✕" : String(index + 1),
+      ),
+      fresh.has(change.id) ? el("span", { class: "dr-fresh", title: strings.freshChange, "aria-label": strings.freshChange }) : null,
+      preview,
+      // Most changes are to the wording; only another kind is worth a tag.
+      change.kind === "text" ? null : el("span", { class: "tb-pill dr-tag" }, strings.kind[change.kind]),
+      actions,
+    );
+    const toggleRow = (): void => {
+      if (expandedId === change.id) {
+        expandedId = null;
+      } else {
+        session?.selectId(change.id);
+        expandedId = change.id;
+      }
+      rerender();
+    };
+    row.addEventListener("click", toggleRow);
+    preview.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleRow();
+      }
+    });
 
-      const item = el(
-        "div",
-        {
-          class: isExpanded ? "dr-acc-item is-expanded" : "dr-acc-item",
-          "data-id": change.id,
-          "data-state": decision,
-        },
-        row,
-      );
-
-      if (isExpanded) {
-        const detail = el(
-          "section",
-          { class: "dr-detail", "aria-label": format(strings.changeOf, { n: index + 1, total: diff.changes.length }) },
+    const item = el("div", { class: isExpanded ? "dr-acc-item is-expanded" : "dr-acc-item", "data-id": change.id, "data-state": decision }, row);
+    if (isExpanded) {
+      const detail = el("section", { class: "dr-detail", "aria-label": format(strings.changeOf, { n: index + 1, total: diff.changes.length }) });
+      // The row shows any other change as it is; one of only spaces needs its sides told apart.
+      if (change.kind === "whitespace") {
+        detail.append(
           el(
             "div",
             { class: "dr-pair" },
@@ -639,31 +623,13 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
             el("ins", { class: "dr-ins" }, describePiece(change.after)),
           ),
         );
-        if (session!.autoRejected.has(change.id) && decision === "rejected") {
-          detail.append(el("p", { class: "dr-muted" }, strings.autoRejected));
-        }
-        const explainButton = button(strings.explain, "E", () => explain(change), {
-          class: "dr-btn-explain",
-          "data-action": "explain",
-        });
-        explainButton.disabled = !canExplain(change);
-        detail.append(
-          el(
-            "div",
-            { class: "dr-buttons" },
-            button(strings.accept, mac ? "↩" : "Enter", () => decide("accepted", change.id), { class: "dr-btn-accept", "data-action": "accept" }),
-            button(strings.reject, mac ? "⌫" : "Backspace", () => decide("rejected", change.id), { class: "dr-btn-reject", "data-action": "reject" }),
-            explainButton,
-          ),
-        );
-        const explanation = renderExplanation(change, diff);
-        if (explanation) detail.append(explanation);
-        item.append(detail);
       }
-
-      list.append(item);
-    });
-    return list;
+      if (session!.autoRejected.has(change.id) && decision === "rejected") detail.append(el("p", { class: "dr-muted" }, strings.autoRejected));
+      const explanation = renderExplanation(change, diff);
+      if (explanation) detail.append(explanation);
+      if (detail.childElementCount > 0) item.append(detail);
+    }
+    return item;
   };
 
   const renderError = (info: ErrorInfo | undefined): HTMLElement => {
@@ -704,8 +670,8 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       parts.push(
         el(
           "div",
-          { class: "tb-card tb-card-elevated dr-working", "aria-busy": "true" },
-          el("p", { class: "dr-muted" }, el("span", { class: "dr-spinner", "aria-hidden": "true" }), strings.working),
+          { class: "tb-card-open dr-working", "aria-busy": "true" },
+          el("p", { class: "dr-muted" }, el("span", { class: "tb-spinner", "aria-hidden": "true" }), strings.working),
           preview ? el("div", { class: "dr-text dr-streaming" }, preview) : el("div", { class: "dr-text dr-dim" }, original),
         ),
       );
@@ -724,13 +690,8 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
       }
       if (diff.coarse) parts.push(el("div", { class: "dr-banner", role: "note", "data-banner": "coarse" }, strings.coarse));
       parts.push(renderDocumentCard(diff, original));
-      const accordion = renderAccordion(diff);
-      if (accordion) {
-        parts.push(
-          el("div", { class: "dr-eyebrow", "aria-hidden": "true" }, el("span", {}, strings.suggestions), el("span", { class: "dr-eyebrow-line" })),
-          accordion,
-        );
-      }
+      const ledger = renderLedger(diff);
+      if (ledger) parts.push(ledger);
     }
     if (status) parts.push(el("p", { class: `dr-status dr-status-${status.kind}`, role: "status" }, status.text));
     body.replaceChildren(...parts);
@@ -855,7 +816,7 @@ export function mountDiffReview(root: HTMLElement, view: TooleryView, options: M
         run: () => void runAction("replace-selection"),
       });
     }
-    // Copy lives in the first card's top-right corner; ⌘C copies the result unless text is selected.
+    // Copy sits at the head of the document; ⌘C copies the result unless text is selected.
     if (allowed("copy") && (current === "review" || current === "identical")) {
       list.push({
         id: "copy",

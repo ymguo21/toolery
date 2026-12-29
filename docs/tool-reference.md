@@ -47,7 +47,7 @@ Installable folder (what the app and the development host load): `tool.json`, th
 | `name` | localized string | yes | Shown in the panel and on the Tools page. |
 | `version` | string | yes | Not empty. Not interpreted. |
 | `description` | localized string | no | One sentence shown under the name. |
-| `icon` | object `{ symbol, color? }` | no | The badge hosts show for the tool. See [`icon`](#icon). |
+| `icon` | object `{ symbol, color? }` | no | The symbol hosts show for the tool. See [`icon`](#icon). |
 | `input` | array of `"text"`, `"image"` | yes | Not empty, no duplicates. See [Input](#input). |
 | `panel` | `"hotkey"` or `"screenshot"` | no | Default `"hotkey"`. See [`panel`](#panel). |
 | `params` | object: name → parameter | no | See [Parameters](#parameters). |
@@ -75,10 +75,10 @@ Parameter names and event names start with a letter and contain letters, digits,
 "icon": { "symbol": "character.bubble", "color": "blue" }
 ```
 
-- `symbol`: the name of an [SF Symbol](https://developer.apple.com/sf-symbols/), not empty. The app draws it on a tinted badge in the panel's tool list, the panel's toolbar and the Tools page. A name the system does not know shows the default symbol, `wand.and.stars`; a host without SF Symbols (the development host) ignores it.
-- `color`: optional, one of `blue`, `green`, `purple`, `orange`, `red`, `pink`, `teal`, `yellow`, `gray`. Default `orange`.
+- `symbol`: the name of an [SF Symbol](https://developer.apple.com/sf-symbols/), not empty. The app draws it beside the tool's name in the panel's tool list, the panel's toolbar and the Tools page, in the colour of secondary text. A name the system does not know shows the default symbol, `wrench.and.screwdriver`; a host without SF Symbols (the development host) ignores it.
+- `color`: optional, one of `blue`, `green`, `purple`, `orange`, `red`, `pink`, `teal`, `yellow`, `gray`. Default `orange`. A tint for hosts that draw one; the macOS app does not.
 
-Without `icon` a tool gets the default badge: `wand.and.stars` on orange. The bundled tools use `character.bubble` / `blue` (translate), `text.badge.checkmark` / `green` (grammar-review), `function` / `purple` (formula-latex), `lightbulb` / `orange` (explain) and `tablecells` / `teal` (table-extract).
+Without `icon` a tool gets the default symbol, `wrench.and.screwdriver`. The bundled tools use `character.bubble` / `blue` (translate), `text.badge.checkmark` / `green` (grammar-review), `function` / `purple` (formula-latex), `lightbulb` / `orange` (explain) and `tablecells` / `teal` (table-extract).
 
 A pipeline is a straight sequence. There are no branches or loops in the manifest; a decision belongs inside a step (see `tools/translate/steps/build-prompt.ts`, which chooses between four prompt pairs).
 
@@ -406,9 +406,9 @@ It emits no events. Commands (see [Views](views.md#commands-and-the-toolbar)):
 
 Actions it uses: `copy` (the copy command and the copy button of code blocks), `replace-selection`, `open-url` (links in the text), `speak`, `close`. Without `copy` it falls back to the page's clipboard API.
 
-When `speak` is allowed, a level-3 heading made of a word and its pronunciation (`### run /rʌn/`, `### 你好 nǐ hǎo`) gets a small speaker button that reads the word without the pronunciation. A second click stops it.
+When `speak` is allowed, a level-3 heading made of a word and its pronunciation (`### run /rʌn/`, `### 你好 nǐ hǎo`) gets a Read aloud button that reads the word without the pronunciation; a second click stops it. When such a heading comes first, the result is laid out as a dictionary entry: a large headword, the senses (list items that start with the part of speech in italics), and the examples in a well. The examples are what follows a bold line of its own (`**Examples**`): for each, a sentence and, on the next line, its translation. While a headword has the button, the toolbar shows Read aloud only when something else is being read.
 
-With a [follow-up](#follow-up) it shows the conversation below the result: each message, each answer as Markdown (the pending one as it streams), a line for each revision (dimmed once undone), and why a message failed. A new version from a revision or an undo arrives as `text` like any result; the copy command copies the version shown. Once a revision is done, the words it changed relative to the version before it are marked (new text on a soft blue background, a thin blue bar where text was removed); an undo brings back the marks of the version it returns to. The user can turn the marks off in Settings (`markRevisions` in the snapshot).
+With a [follow-up](#follow-up) it shows the conversation below the result: each message, each answer as Markdown (the pending one as it streams), a line for each revision (dimmed once undone), and why a message failed. A new version from a revision or an undo arrives as `text` like any result; the copy command copies the version shown. Once a revision is done, the words it changed relative to the version before it are marked (new text underlined on the palette's highlight, a thin bar where text was removed); an undo brings back the marks of the version it returns to. The user can turn the marks off in Settings (`markRevisions` in the snapshot).
 
 ### `core/diff-review`
 
@@ -421,7 +421,7 @@ Shows a rewrite as inline changes that the user accepts or rejects one by one, t
 | `diff` | `DiffResult` | The output of `core/diff`. |
 | `params` | array of parameter names | The tool's parameters to offer as controls in the toolbar; changing one reruns the tool. Default: none. grammar-review passes `["strength"]`. |
 
-Event: `explain`, with payload `{ changeId, before, after, context, contextAfter, locale }`: the change (whitespace described in words), the sentence it is in, the sentence after it, and the interface language. The handler's last step should output `{ text }` (as `core/llm` does); partial `text` streams into the change card, and a first line `[required]`, `[recommended]` or `[optional]` becomes a badge. Without an `on.explain` handler, asking for an explanation shows a `step_not_found` error on the change.
+Event: `explain`, with payload `{ changeId, before, after, context, contextAfter, locale }`: the change (whitespace described in words), the sentence it is in, the sentence after it, and the interface language. The handler's last step should output `{ text }` (as `core/llm` does); partial `text` streams into the row of the change, and a first line `[required]`, `[recommended]` or `[optional]` becomes a word at its start. Without an `on.explain` handler, asking for an explanation shows a `step_not_found` error on the change.
 
 Commands:
 
@@ -430,9 +430,9 @@ Commands:
 | `cancel` | none | yes | while the revision streams |
 | `retry` | ⌘R | no (the error panel has it) | after an error or a cancellation, and once there is a result |
 | `previous`, `next` | ↑ ↓ | no | while reviewing |
-| `accept` | ↩ | no (on the change card) | while reviewing |
-| `reject` | ⌫ (also Delete) | no (on the change card) | while reviewing |
-| `explain` | E | no (on the change card) | the current change has no explanation yet, or its last one failed |
+| `accept` | ↩ | no (in the change's row) | while reviewing |
+| `reject` | ⌫ (also Delete) | no (in the change's row) | while reviewing |
+| `explain` | E | no (in the change's row) | the current change has no explanation yet, or its last one failed |
 | `accept-all` | none | yes | some change is not accepted |
 | `explain-all` | none | yes | some change can be explained |
 | `undo` | ⌘Z | no | a decision to undo |
@@ -440,11 +440,11 @@ Commands:
 | `copy` | ⌘C | no (on the text card) | while reviewing, or when there are no changes |
 | `close` | Esc | no | when `close` is allowed |
 
-Explaining one change is a button on the change card, and E explains the current one. One change is open at a time: the first undecided one when the review starts; each decision closes it and opens the next undecided one (wrapping to the top), and none when everything is decided.
+The current change's row in the list has the buttons Accept, Reject and Explain; E explains it too. One change is open at a time: the first undecided one when the review starts; each decision closes it and opens the next undecided one (wrapping to the top), and none when everything is decided.
 
 Actions it uses: `replace-selection`, `copy`, `close`. Undecided changes count as accepted for replace and copy. Changes that delete a line break start out rejected.
 
-With a [follow-up](#follow-up) it shows the conversation below the review, as `core/markdown` does. An answer starts no run, so the decisions, the current change and open explanations stay as they are while it is answered; `explain` keeps working beside it. When a revision, an undo or a rerun brings a new diff of the same original text, each decision already made carries over to the same change in the new diff (same removed and inserted text, matched in document order); new or altered changes are undecided, and the first undecided change opens. The changes a revision brought in get a blue dot (unless the user turned revision marks off).
+With a [follow-up](#follow-up) it shows the conversation below the review, as `core/markdown` does. An answer starts no run, so the decisions, the current change and open explanations stay as they are while it is answered; `explain` keeps working beside it. When a revision, an undo or a rerun brings a new diff of the same original text, each decision already made carries over to the same change in the new diff (same removed and inserted text, matched in document order); new or altered changes are undecided, and the first undecided change opens. The changes a revision brought in get a dot in the accent colour (unless the user turned revision marks off).
 
 ## The step API
 

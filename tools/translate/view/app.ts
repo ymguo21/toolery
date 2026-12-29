@@ -36,7 +36,8 @@ import {
 import { strings } from "./strings.ts";
 
 /**
- * The translate view: editable source card on top, Markdown translation card below.
+ * The translate view: the editable source in the well on top, the translation
+ * (Markdown) open on the canvas below it.
  *
  * Props: source, translation, reasoning, sourceLanguage, targetLanguage, kind.
  *
@@ -44,18 +45,19 @@ import { strings } from "./strings.ts";
  * Swap (the translation becomes the source, translated into the old source
  * language), and Replace original (primary CTA, when input is from a
  * replaceable selection).
- * Copy buttons sit cleanly in the top-right corner of both the Source and
- * Translation cards, each with a speaker button before it that reads the card
- * aloud (a second click stops). Pressing Enter in the source field retranslates immediately
+ * The source and the translation each have a Copy button at the head, and a
+ * speaker button before it that reads the text aloud (a second click stops).
+ * While selected text is read, which neither button stops, the toolbar has Stop.
+ * Pressing Enter in the source field retranslates immediately
  * (Shift+Enter inserts a newline).
  */
 export function startTranslateView(root: HTMLElement, view: TooleryView, options: ViewOptions = {}): () => void {
   const toolbar = el("div");
 
-  // ── Source card ──
+  // ── The source, in the well ──
   const sourceTitle = el("span", { class: "tb-pane-title" });
   const sourceLang = el("span", { class: "tb-lang tb-pill", attrs: { hidden: "" } });
-  const retranslatePill = el("button", { class: "tb-pill-button tb-retranslate-pill", attrs: { type: "button", hidden: "" } });
+  const retranslateBtn = el("button", { class: "tb-pill-button tb-retranslate-pill", attrs: { type: "button", hidden: "" } });
   const speakSourceBtn = speakButton("tb-speak-source", () => {
     // The detected language is that of the text that was translated, not of an edit since.
     speech.toggle("source", sourceInput.value, dirty ? null : view.snapshot && stringProp(view.snapshot, "sourceLanguage"));
@@ -66,14 +68,14 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   const sourcePane = el("section", { class: "tb-card tb-pane tb-source-pane" }, [
     el("header", { class: "tb-pane-header" }, [
       el("div", { class: "tb-pane-header-left" }, [sourceTitle, sourceLang]),
-      el("div", { class: "tb-pane-header-right" }, [retranslatePill, speakSourceBtn, copySourceBtn]),
+      el("div", { class: "tb-pane-header-right" }, [retranslateBtn, speakSourceBtn, copySourceBtn]),
     ]),
     sourceInput,
   ]);
 
-  // ── Translation card ──
+  // ── The translation, on the canvas ──
   const targetTitle = el("span", { class: "tb-pane-title" });
-  const targetLang = el("span", { class: "tb-lang tb-pill tb-pill-accent", attrs: { hidden: "" } });
+  const targetLang = el("span", { class: "tb-lang tb-pill", attrs: { hidden: "" } });
   const speakTranslationBtn = speakButton("tb-speak-translation", () => {
     const { id, text, language } = translationSpeech();
     speech.toggle(id, text, language);
@@ -215,7 +217,8 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
         run: () => void copyWithFeedback(view, bar, "copy", translation),
       },
     ];
-    // The cards have the buttons; the key reads selected text, else the translation.
+    // The page has the buttons; the key reads selected text, else the translation.
+    // Only the toolbar can show Stop for selected text, which has no button of its own.
     list.push(
       ...speakCommand(snapshot, speech, {
         enabled: translation.trim() !== "",
@@ -223,7 +226,7 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
           const selected = selectedText(container);
           return selected ? { id: "selection", text: selected } : translationSpeech();
         },
-      }).map((c) => ({ ...c, toolbar: false })),
+      }).map((c) => (speech.speaking === "selection" ? c : { ...c, toolbar: false })),
     );
     // Only a selection has a place to write back to (not the clipboard, typed text or a screenshot).
     list.push(...replaceCommand(view, snapshot, { label: strings(loc).replace, enabled: translation !== "", run: replaceOriginal }));
@@ -244,15 +247,15 @@ export function startTranslateView(root: HTMLElement, view: TooleryView, options
   function syncDirtyUI(): void {
     const hasText = sourceInput.value.trim() !== "";
     const show = dirty && hasText;
-    retranslatePill.hidden = !show;
-    retranslatePill.textContent = strings(locale).enterToRetranslate;
-    // The ⇧↩ tip lives in the pill's tooltip: a hint line under the box would push the translation down.
-    retranslatePill.title = strings(locale).retranslateHint;
+    retranslateBtn.hidden = !show;
+    retranslateBtn.textContent = strings(locale).enterToRetranslate;
+    // The ⇧↩ tip lives in the button's tooltip: a hint line under the field would push the translation down.
+    retranslateBtn.title = strings(locale).retranslateHint;
     copySourceBtn.disabled = !hasText;
     syncSpeakButtons();
   }
 
-  retranslatePill.addEventListener("click", (event) => {
+  retranslateBtn.addEventListener("click", (event) => {
     event.preventDefault();
     rerunWithSource();
   });

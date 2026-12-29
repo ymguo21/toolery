@@ -11,6 +11,7 @@ enum QuickInputKind {
 struct ToolRow: Identifiable {
     let id: String
     let name: String
+    /// What the tool does; shown for the selected row.
     let subtitle: String
     let badge: ToolBadge
 }
@@ -18,12 +19,15 @@ struct ToolRow: Identifiable {
 /// What the tool list shows. The shell fills it; the view only draws it.
 final class ToolListModel: NSObject, ObservableObject, NSTextFieldDelegate {
     @Published var strings = Strings(locale: "en")
+    @Published var zones = Zones() {
+        didSet { applyZones() }
+    }
     @Published var rows: [ToolRow] = []
     /// Nil when no row can be picked.
     @Published var selected: Int?
     /// The first line of the selection, or a screenshot's label.
     @Published var input: String?
-    /// Compact metadata badge (selection char count or screenshot dimensions).
+    /// The size of the input: characters of the selection, or the screenshot's dimensions.
     @Published var inputMeta: String?
     /// Small preview thumbnail when the input is a screenshot.
     @Published var inputThumbnail: NSImage?
@@ -62,22 +66,27 @@ final class ToolListModel: NSObject, ObservableObject, NSTextFieldDelegate {
     var grantTrust: () -> Void = {}
     var grantScreen: () -> Void = {}
 
-    static let headerHeight: CGFloat = 50
+    static let headerHeight: CGFloat = 44
     static let hintHeight: CGFloat = 34
-    static let rowHeight: CGFloat = 46
-    static let rowSpacing: CGFloat = 3
-    static let padding: CGFloat = 8
-    static let footerHeight: CGFloat = 30
+    static let rowHeight: CGFloat = 36
+    static let padding: CGFloat = 6
+    /// Fixed, so the panel keeps its size whatever the selected tool's description is.
+    static let footerHeight: CGFloat = 48
 
     override init() {
         super.init()
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 14)
+        field.font = .systemFont(ofSize: 13.5)
         field.lineBreakMode = .byTruncatingTail
         field.cell?.isScrollable = true
         field.delegate = self
+        applyZones()
+    }
+
+    private func applyZones() {
+        field.textColor = zones.text
     }
 
     func controlTextDidChange(_ notification: Notification) { typedChanged() }
@@ -86,13 +95,17 @@ final class ToolListModel: NSObject, ObservableObject, NSTextFieldDelegate {
     var height: CGFloat {
         let hints = [trustHint, screenHint, message != nil].filter { $0 }.count
         let count = max(rows.count, 1)
-        let listHeight = CGFloat(count) * Self.rowHeight + CGFloat(max(count - 1, 0)) * Self.rowSpacing + 2 * Self.padding
+        let listHeight = CGFloat(count) * Self.rowHeight + 2 * Self.padding
         return Self.headerHeight + CGFloat(hints) * Self.hintHeight + listHeight + Self.footerHeight
     }
 }
 
+/// The tool list: the input in the frame at the top, one row per tool on the
+/// canvas, and in the frame at the bottom what the selected tool does.
 struct ToolListView: View {
     @ObservedObject var model: ToolListModel
+
+    private var zones: Zones { model.zones }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -100,25 +113,13 @@ struct ToolListView: View {
             if model.trustHint { hint(model.strings.accessibilityHint, action: model.grantTrust) }
             if model.screenHint { hint(model.strings.screenRecordingHint, action: model.grantScreen) }
             if let message = model.message {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.red)
-                    Text(message)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, minHeight: ToolListModel.hintHeight, maxHeight: ToolListModel.hintHeight, alignment: .leading)
-                .background(Color.red.opacity(0.08))
-                .help(message)
+                notice(message, symbol: "exclamationmark.circle", ink: zones.red)
+                    .help(message)
             }
-            VStack(spacing: ToolListModel.rowSpacing) {
+            VStack(spacing: 0) {
                 if model.rows.isEmpty {
                     Text(model.strings.noTools)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(nsColor: zones.secondaryText))
                         .frame(maxWidth: .infinity, minHeight: ToolListModel.rowHeight, maxHeight: ToolListModel.rowHeight)
                 }
                 ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
@@ -126,55 +127,59 @@ struct ToolListView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { model.choose(index) }
                         .onHover { inside in if inside { model.hoverRow(index) } }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(row.name)
+                        .accessibilityHint(row.subtitle)
+                        .accessibilityAddTraits(index == model.selected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { model.choose(index) }
                 }
             }
-            .padding(.vertical, ToolListModel.padding)
-            .padding(.horizontal, 8)
+            .padding(ToolListModel.padding)
+            .background(Color(nsColor: zones.canvas))
             footer
         }
+        .foregroundStyle(Color(nsColor: zones.text))
         .ignoresSafeArea()
+    }
+
+    private func line(_ color: NSColor) -> some View {
+        Rectangle().fill(Color(nsColor: color)).frame(height: 1)
     }
 
     private var header: some View {
         HStack(spacing: 9) {
             sourceIcon
             if model.typing {
-                TypingField(field: model.field, placeholder: model.strings.typePlaceholder)
+                TypingField(field: model.field, placeholder: model.strings.typePlaceholder, placeholderColor: zones.secondaryText)
             } else {
                 Text(model.input ?? model.strings.noSelection)
-                    .font(.system(size: 14))
-                    .foregroundStyle(model.input == nil ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Color(nsColor: model.input == nil ? zones.secondaryText : zones.text))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
+            Spacer(minLength: 0)
             if let meta = model.inputMeta, !model.typing {
                 Text(meta)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 12))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                    .foregroundStyle(Color(nsColor: zones.secondaryText))
                     .fixedSize()
             }
-            Spacer(minLength: 6)
             Button(action: model.takeScreenshot) {
-                HStack(spacing: 4) {
-                    Image(systemName: "viewfinder")
-                        .font(.system(size: 11.5, weight: .medium))
-                    Text(model.strings.screenshot)
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Color.primary.opacity(0.065)))
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.11), lineWidth: 0.5))
+                Label(model.strings.screenshot, systemImage: "viewfinder")
+                    .labelStyle(.titleAndIcon)
+                    .fixedSize()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle(zones: zones))
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
         .frame(height: ToolListModel.headerHeight)
+        .overlay(alignment: .bottom) { line(zones.line) }
+        // Its empty parts drag the panel, like a title bar.
+        .contentShape(Rectangle())
+        .gesture(WindowDragGesture())
     }
 
     @ViewBuilder
@@ -183,12 +188,13 @@ struct ToolListView: View {
             Image(nsImage: thumb)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
-                .frame(width: 34, height: 24)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .frame(width: 36, height: 24)
+                .clipShape(RoundedRectangle(cornerRadius: Zones.keyRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: Zones.keyRadius, style: .continuous)
+                        .strokeBorder(Color(nsColor: zones.line), lineWidth: 0.5)
                 )
+                .accessibilityHidden(true)
         } else {
             let symbol: String = {
                 switch model.inputKind {
@@ -197,128 +203,153 @@ struct ToolListView: View {
                 case .selection: return "text.quote"
                 }
             }()
-            let tint: Color = model.inputKind == .image ? .purple : .secondary
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(model.inputKind == .image ? tint.opacity(0.16) : Color.primary.opacity(0.055))
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(tint)
-            }
-            .frame(width: 26, height: 26)
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color(nsColor: zones.secondaryText))
+                .frame(width: 18)
+                .accessibilityHidden(true)
         }
     }
 
     private func hint(_ text: String, action: @escaping () -> Void) -> some View {
+        notice(text, symbol: "exclamationmark.triangle", ink: zones.amber, grant: action)
+    }
+
+    /// A strip between the header and the rows, for something that needs
+    /// attention; with `grant`, a button that asks for the missing permission.
+    private func notice(_ text: String, symbol: String, ink: NSColor, grant: (() -> Void)? = nil) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(.orange)
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color(nsColor: ink))
+                .frame(width: 18)
             Text(text)
                 .font(.system(size: 12))
                 .lineLimit(1)
                 .truncationMode(.tail)
-            Spacer(minLength: 8)
-            Button(model.strings.grant, action: action)
-                .controlSize(.small)
+            Spacer(minLength: 0)
+            if let grant {
+                Button(model.strings.grant, action: grant)
+                    .buttonStyle(QuietButtonStyle(zones: zones))
+            }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
         .frame(height: ToolListModel.hintHeight)
-        .background(Color.orange.opacity(0.09))
+        .background(Color(nsColor: zones.amberSoft))
+        .background(Color(nsColor: zones.canvas))
+        .overlay(alignment: .bottom) { line(zones.hairline) }
     }
 
     private func rowView(_ row: ToolRow, index: Int, selected: Bool) -> some View {
         HStack(spacing: 11) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(row.badge.color.opacity(selected ? 0.22 : 0.14))
-                Image(systemName: row.badge.symbol)
-                    .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(row.badge.color)
-            }
-            .frame(width: 28, height: 28)
-
-            VStack(alignment: .leading, spacing: 1.5) {
-                Text(row.name)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if !row.subtitle.isEmpty {
-                    Text(row.subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-            }
-
+            Image(systemName: row.badge.symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color(nsColor: selected ? zones.text : zones.secondaryText))
+                .frame(width: 20)
+            Text(row.name)
+                .font(.system(size: 13.5, weight: selected ? .semibold : .regular))
+                .lineLimit(1)
             Spacer(minLength: 8)
-
-            // Clean single keycap: ↩ on the selected row, ⌘1–⌘9 on others.
             if selected {
-                keycap("↩", selected: true)
+                Text(model.strings.footerRun).font(.system(size: 12))
+                Keycap("↩", zones: zones, raised: true)
             } else if index < 9 {
-                keycap("⌘\(index + 1)", selected: false)
+                Keycap("⌘\(index + 1)", zones: zones)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 12)
+        .padding(.trailing, 9)
         .frame(height: ToolListModel.rowHeight)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(selected ? Color.accentColor.opacity(0.14) : Color.clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor.opacity(0.28) : Color.clear, lineWidth: 0.5)
-        )
-    }
-
-    private func keycap(_ text: String, selected: Bool) -> some View {
-        Text(text)
-            .font(.system(size: 11, weight: .medium))
-            .monospacedDigit()
-            .foregroundStyle(selected ? Color.white : Color.secondary)
-            .frame(minWidth: 22, minHeight: 20)
-            .padding(.horizontal, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                    .fill(selected ? Color.accentColor : Color.primary.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                    .strokeBorder(selected ? Color.clear : Color.primary.opacity(0.09), lineWidth: 0.5)
-            )
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: Zones.controlRadius, style: .continuous)
+                    .fill(Color(nsColor: zones.selected))
+            }
+        }
+        .overlay(alignment: .leading) {
+            if selected {
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Color(nsColor: zones.accent))
+                    .frame(width: 3, height: 16)
+            }
+        }
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
-            footerHint("↩", model.strings.footerRun)
-            if !model.rows.isEmpty {
-                let range = model.rows.count == 1 ? "⌘1" : "⌘1–\(min(model.rows.count, 9))"
-                footerHint(range, model.strings.footerQuick)
+        let subtitle = model.selected.flatMap { model.rows.indices.contains($0) ? model.rows[$0].subtitle : nil } ?? ""
+        return HStack(spacing: 16) {
+            Text(subtitle)
+                .font(.system(size: 12))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Each row has it as its hint.
+                .accessibilityHidden(true)
+            HStack(spacing: 5) {
+                Keycap("esc", zones: zones)
+                Text(model.strings.footerClose).font(.system(size: 12))
             }
-            Spacer()
-            footerHint("⎋", model.strings.footerClose)
+            .fixedSize()
         }
-        .padding(.horizontal, 14)
+        .foregroundStyle(Color(nsColor: zones.secondaryText))
+        .padding(.leading, 18)
+        .padding(.trailing, 14)
         .frame(height: ToolListModel.footerHeight)
+        .overlay(alignment: .top) { line(zones.line) }
+    }
+}
+
+/// A key as it is printed on the keyboard.
+private struct Keycap: View {
+    let key: String
+    let zones: Zones
+    /// On a selected row: in the canvas colour, to stand off the row's fill.
+    let raised: Bool
+
+    init(_ key: String, zones: Zones, raised: Bool = false) {
+        self.key = key
+        self.zones = zones
+        self.raised = raised
     }
 
-    private func footerHint(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 4) {
-            Text(key)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Zones.keyRadius, style: .continuous)
+        Text(key)
+            .font(.system(size: 11))
+            .monospacedDigit()
+            .foregroundStyle(Color(nsColor: raised ? zones.text : zones.secondaryText))
+            .padding(.horizontal, 4)
+            .frame(minWidth: 18, minHeight: 17)
+            .background(shape.fill(Color(nsColor: raised ? zones.canvas : .clear)))
+            .overlay(shape.strokeBorder(Color(nsColor: zones.line), lineWidth: 0.5))
+    }
+}
+
+/// Text without a plate until the pointer is on it, like the toolbar's buttons.
+private struct QuietButtonStyle: ButtonStyle {
+    let zones: Zones
+
+    func makeBody(configuration: Configuration) -> some View {
+        Plate(configuration: configuration, zones: zones)
+    }
+
+    private struct Plate: View {
+        let configuration: Configuration
+        let zones: Zones
+        @State private var hovered = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Color(nsColor: hovered ? zones.text : zones.secondaryText))
+                .padding(.horizontal, 8)
+                .frame(height: 24)
                 .background(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
+                    RoundedRectangle(cornerRadius: Zones.controlRadius, style: .continuous)
+                        .fill(Color(nsColor: configuration.isPressed ? zones.pressed : (hovered ? zones.hover : .clear)))
                 )
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+                .onHover { hovered = $0 }
         }
     }
 }
@@ -328,10 +359,13 @@ struct ToolListView: View {
 private struct TypingField: NSViewRepresentable {
     let field: NSTextField
     let placeholder: String
+    let placeholderColor: NSColor
 
     func makeNSView(context: Context) -> NSTextField { field }
 
     func updateNSView(_ field: NSTextField, context: Context) {
-        field.placeholderString = placeholder
+        field.placeholderAttributedString = NSAttributedString(
+            string: placeholder,
+            attributes: [.font: field.font ?? .systemFont(ofSize: 13.5), .foregroundColor: placeholderColor])
     }
 }

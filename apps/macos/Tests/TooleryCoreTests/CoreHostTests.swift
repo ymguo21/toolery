@@ -82,10 +82,11 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(rerun["status"], "done")
         XCTAssertEqual(rerun["steps"]?["translate"]?["output"]?["text"], "Hello everyone!")
 
-        t.host.setAppearance(theme: .dark, locale: "zh-Hans")
+        t.host.setAppearance(theme: .dark, locale: "zh-Hans", palette: "slate")
         let last = try XCTUnwrap(view.snapshots.last)
         XCTAssertEqual(last["theme"], "dark")
         XCTAssertEqual(last["locale"], "zh-Hans")
+        XCTAssertEqual(last["palette"], "slate")
 
         t.host.close(session: session)
         XCTAssertNil(t.host.state(session: session))

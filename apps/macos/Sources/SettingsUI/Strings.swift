@@ -162,6 +162,14 @@ struct Strings {
     var shortcutsReference: String { t("其他快捷键在所有工具里都一样：⌘C 复制结果，⌘↩ 替换原文，⌘R 重新生成，Esc 关闭。", "The other keys are the same in every tool: ⌘C copies the result, ⌘↩ replaces the original, ⌘R makes it again, Esc closes.") }
 
     var sectionDisplay: String { t("显示", "Display") }
+    var palette: String { t("配色", "Palette") }
+    func paletteName(_ palette: String) -> String {
+        switch palette {
+        case "paper": return t("暖纸", "Paper")
+        case "slate": return t("石板", "Slate")
+        default: return t("原生中性", "Native")
+        }
+    }
     var textSize: String { t("结果文字大小", "Result text size") }
     func textSizeName(_ size: String) -> String {
         switch size {
@@ -172,7 +180,7 @@ struct Strings {
         }
     }
     var markRevisions: String { t("标出追问带来的修改", "Mark what a follow-up changed") }
-    var markRevisionsHint: String { t("追问修改结果后，用蓝色标出这次改动的地方。", "After a follow-up changes the result, the changed words are shown in blue.") }
+    var markRevisionsHint: String { t("追问修改结果后，用颜色标出这次改动的地方。", "After a follow-up changes the result, the changed words are highlighted.") }
     /// A choice of `CoreSettings.interfaceChoices`; the languages are named in themselves.
     func interfaceChoiceName(_ choice: String) -> String {
         switch choice {
@@ -183,6 +191,7 @@ struct Strings {
     }
 
     // Setup guide
+    func guideStep(_ step: Int, of count: Int) -> String { t("第 \(step) 步，共 \(count) 步", "Step \(step) of \(count)") }
     var guideTitle: String { t("Toolery 设置向导", "Toolery Setup") }
     var guideContinue: String { t("继续", "Continue") }
     var guideBack: String { t("返回", "Back") }

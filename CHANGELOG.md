@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### A new look, in three palettes
+
+- Every panel has the same four zones: a translucent frame with the toolbar and the command bar, the result on the lightest surface, what supports it in one recessed well, and the follow-ups as a log directly above the field they are typed in. The main window and the setup guide are built the same way.
+- **Settings → Display → Palette**: Native (greys and your system accent), Paper (warm) and Slate (cool), each in light and dark. An open panel, the main window and the setup guide change at once.
+- **Explain** sets a dictionary entry like one: a large headword with a labelled Read aloud button, senses, examples in a well.
+- **English grammar** shows each change once, in a compact list with Accept, Reject and Explain in the current row.
+- **Formula to LaTeX** has Copy in the toolbar, and both it and **Extract table** show every copy format as a button instead of a menu. Columns of numbers in a table are right-aligned.
+- The primary button stays in place when the panel is narrow.
+- The toolbar shows Stop while selected text is read aloud in **Translate**, and leaves out Read aloud in **Explain** when the headword has the button.
+
 ### Hear how it is pronounced
 
 - **Explain** has a speaker button beside the headword of a dictionary entry, and **Read aloud** in the toolbar for the selected text, the headword or the text being explained.
@@ -10,6 +20,9 @@
 
 ### For tool authors
 
+- `DESIGN.md` describes the design system. The snapshot carries `palette`, and `applyTheme` applies it; a view that takes its colours from the tokens follows by itself. `@toolery/view-kit` has `CopyFormats`, the row of copy formats.
+- Changed in the view-kit styles: the page has an opaque background; `.tb-card` is the well. Gone: the tokens `--tb-card-elevated`, `--tb-card-shadow`, `--tb-rim` and `--tb-control-ring`, and the classes `.tb-card-elevated`, `.tb-split-copy`, `.tb-split-caret`, `.tb-copy-menu`, `.tb-copy-menu-item`, `.tb-menu-key` and `.tb-thread-divider`. A view that uses them loses that styling, not its function.
+- `icon.color` is still part of `tool.json`, but the app no longer draws it. A tool without an icon shows `wrench.and.screwdriver`.
 - New action `speak` (`{ text, language? }`) and command icons `speak` and `stop-speak`. `core/markdown` offers reading aloud to a tool that declares the action, and takes a `speak` prop: what to read when nothing is selected and the result is not a dictionary entry.
 - `@toolery/view-kit` has `speakText`, `SpeechControl`, `speakButton` and `speakCommand` for a view of your own.
 

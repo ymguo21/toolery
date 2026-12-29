@@ -37,24 +37,27 @@ final class PanelSnapshots: XCTestCase {
             let scenes = Snapshot.isChinese(locale) ? UISnapshotFixtures.scenes : UISnapshotFixtures.englishScenes
             let prefix = "panel-\(Snapshot.code(locale))"
 
-            for dark in [false, true] {
-                let suffix = dark ? "dark" : "light"
-                NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                let backdrop = Snapshot.backdrop(dark: dark)
-                defer { backdrop.orderOut(nil) }
+            for palette in Snapshot.palettes {
+                for dark in [false, true] {
+                    let theme = dark ? "dark" : "light"
+                    let suffix = Snapshot.suffix(dark: dark, palette: palette)
+                    NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                    let backdrop = Snapshot.backdrop(dark: dark)
+                    defer { backdrop.orderOut(nil) }
 
-                for kind in [QuickInputKind.selection, .typing, .image] {
-                    let name = "\(prefix)-list-\(kind)-\(suffix)"
-                    Snapshot.attempt(name) {
-                        try snapshotToolList(library.tools, locale: locale, input: kind, name: name, backdrop: backdrop, into: folder)
+                    for kind in [QuickInputKind.selection, .typing, .image] {
+                        let name = "\(prefix)-list-\(kind)-\(suffix)"
+                        Snapshot.attempt(name) {
+                            try snapshotToolList(library.tools, locale: locale, zones: Zones(palette), input: kind, name: name, backdrop: backdrop, into: folder)
+                        }
                     }
-                }
-                for scene in scenes where scene.name.hasSuffix("-\(suffix)") {
-                    let name = "\(prefix)-\(scene.name)"
-                    Snapshot.attempt(name) {
-                        let toolId = Self.toolId(of: scene)
-                        let tool = try XCTUnwrap(tools[toolId], "no tool \(toolId)")
-                        try snapshotResult(scene, tool: tool, locale: locale, host: host, handler: handler, name: name, backdrop: backdrop, into: folder)
+                    for scene in scenes where scene.name.hasSuffix("-\(theme)") {
+                        let name = "\(prefix)-\(scene.name.dropLast(theme.count))\(suffix)"
+                        Snapshot.attempt(name) {
+                            let toolId = Self.toolId(of: scene)
+                            let tool = try XCTUnwrap(tools[toolId], "no tool \(toolId)")
+                            try snapshotResult(scene, tool: tool, locale: locale, palette: palette, host: host, handler: handler, name: name, backdrop: backdrop, into: folder)
+                        }
                     }
                 }
             }
@@ -63,9 +66,10 @@ final class PanelSnapshots: XCTestCase {
 
     // MARK: - The tool list
 
-    private func snapshotToolList(_ tools: [ToolSummary], locale: String, input: QuickInputKind, name: String, backdrop: NSWindow, into folder: URL) throws {
+    private func snapshotToolList(_ tools: [ToolSummary], locale: String, zones: Zones, input: QuickInputKind, name: String, backdrop: NSWindow, into folder: URL) throws {
         let model = ToolListModel()
         model.strings = Strings(locale: locale)
+        model.zones = zones
         model.rows = tools.map { tool in
             ToolRow(
                 id: tool.id,
@@ -88,13 +92,14 @@ final class PanelSnapshots: XCTestCase {
         }
         let view = NSHostingView(rootView: ToolListView(model: model))
         let panel = PanelController()
+        panel.zones = zones
         panel.setContent(view, size: CGSize(width: PanelGeometry.width, height: model.height), resizable: false, focus: input == .typing ? model.field : nil)
         try show(panel, name: name, backdrop: backdrop, into: folder, settle: 0.8)
     }
 
     // MARK: - Result panels
 
-    private func snapshotResult(_ scene: UISnapshotFixtures.Scene, tool: ToolSummary, locale: String, host: CoreHost, handler: ViewSchemeHandler, name: String, backdrop: NSWindow, into folder: URL) throws {
+    private func snapshotResult(_ scene: UISnapshotFixtures.Scene, tool: ToolSummary, locale: String, palette: String, host: CoreHost, handler: ViewSchemeHandler, name: String, backdrop: NSWindow, into folder: URL) throws {
         let controller = ResultController(
             session: "snapshot-\(name)", tool: tool, core: host, schemeHandler: handler, networkBlock: nil,
             locale: locale, onPin: { _ in })
@@ -112,7 +117,9 @@ final class PanelSnapshots: XCTestCase {
         }
         let location = try XCTUnwrap(ViewFiles.location(tool.view.use))
         controller.load(try XCTUnwrap(ViewFiles.pageURL(toolId: tool.id, location: location)))
+        controller.zones = Zones(palette)
         let panel = PanelController()
+        panel.zones = Zones(palette)
         panel.setContent(controller.view, size: PanelGeometry.defaultResultSize, resizable: true)
         Snapshot.place(panel.panel)
         panel.panel.orderFrontRegardless()
@@ -120,7 +127,8 @@ final class PanelSnapshots: XCTestCase {
         waitForBridge(webView, name: name)
         if let spec = Self.toolbar(tool.id, locale: locale) { controller.channel.toolbarChanged(spec) }
         for message in scene.messages {
-            controller.channel.deliver(message)
+            // The core adds the palette to every snapshot.
+            controller.channel.deliver(message.replacingOccurrences(of: #""nativeToolbar":true"#, with: #""nativeToolbar":true,"palette":"\#(palette)""#))
             if let followUp = Self.followUp(in: message) { controller.channel.followUpChanged(followUp) }
             Snapshot.settle(0.4)
         }
@@ -194,13 +202,18 @@ final class PanelSnapshots: XCTestCase {
     private static func toolbar(_ toolId: String, locale: String) -> String? {
         let zh = Snapshot.isChinese(locale)
         let replace = #"{"id":"replace","label":"\#(zh ? "替换" : "Replace")","icon":"replace","primary":true,"group":"output","shortcut":{"key":"Enter","mod":true}}"#
+        let copy = #"{"id":"copy","label":"\#(zh ? "复制" : "Copy")","icon":"copy","primary":true,"group":"output","shortcut":{"key":"c","mod":true}}"#
         switch toolId {
         case "grammar-review":
             return #"{"params":["strength"],"commands":[{"id":"accept-all","label":"\#(zh ? "接受全部" : "Accept all")","icon":"accept-all","group":"all"},{"id":"explain-all","label":"\#(zh ? "解释全部" : "Explain all")","icon":"explain-all","group":"all"},\#(replace)]}"#
         case "translate":
             return #"{"params":["target"],"commands":[{"id":"swap","label":"\#(zh ? "互换" : "Swap")","icon":"swap","group":"source"},\#(replace)]}"#
+        case "explain":
+            return #"{"params":["level"],"commands":[\#(copy)]}"#
+        case "formula-latex", "table-extract":
+            return #"{"params":[],"commands":[\#(copy)]}"#
         case "summarize":
-            return #"{"params":[],"commands":[{"id":"copy","label":"\#(zh ? "复制" : "Copy")","icon":"copy","primary":true,"group":"output","shortcut":{"key":"c","mod":true}},{"id":"replace","label":"\#(zh ? "替换" : "Replace")","icon":"replace","group":"output","shortcut":{"key":"Enter","mod":true}}]}"#
+            return #"{"params":[],"commands":[\#(copy),{"id":"replace","label":"\#(zh ? "替换" : "Replace")","icon":"replace","group":"output","shortcut":{"key":"Enter","mod":true}}]}"#
         default:
             return #"{"params":[],"commands":[]}"#
         }

@@ -1,1 +1,89 @@
 @import "../../styles/base.css";
+
+/* A dictionary entry (see entry.ts). */
+.tb-entry {
+  font-size: calc(14.5px * var(--tb-text-scale));
+}
+.tb-entry > .tb-block > h3 {
+  margin: 0 0 13px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--tb-hairline);
+  font-size: calc(27px * var(--tb-text-scale));
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.tb-entry .tb-entry-sound {
+  font-size: calc(14.5px * var(--tb-text-scale));
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--tb-muted);
+}
+/* The parts of speech in a column of their own; a long one runs into the sense instead of over it. */
+.tb-entry .tb-entry-senses {
+  list-style: none;
+  padding: 0;
+}
+.tb-entry .tb-entry-senses > li {
+  padding-left: 44px;
+  text-indent: -44px;
+}
+.tb-entry .tb-entry-senses > li + li {
+  margin-top: 6px;
+}
+.tb-entry .tb-entry-senses > li > * {
+  text-indent: 0;
+}
+.tb-entry .tb-entry-senses > li > em:first-child {
+  display: inline-block;
+  min-width: 40px;
+  font-family: ui-serif, "New York", Georgia, serif;
+  color: var(--tb-muted);
+}
+
+/* The examples are the well. They are separate blocks of the Markdown, so each draws its part of it. */
+.tb-entry-example {
+  /* Holds the margins of its paragraphs, which would open gaps in the well. */
+  display: flow-root;
+  margin: 0 -10px;
+  padding: 0 10px;
+  background: var(--tb-well);
+  border: 0 solid var(--tb-line);
+  border-width: 0 0.5px;
+  font-size: calc(13.5px * var(--tb-text-scale));
+  line-height: 1.5;
+}
+.tb-entry-example-first {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top-width: 0.5px;
+  border-radius: var(--tb-radius-well) var(--tb-radius-well) 0 0;
+}
+.tb-entry-example-last {
+  padding-bottom: 10px;
+  border-bottom-width: 0.5px;
+  border-radius: 0 0 var(--tb-radius-well) var(--tb-radius-well);
+}
+.tb-entry-example-first.tb-entry-example-last {
+  border-radius: var(--tb-radius-well);
+}
+.tb-entry-example-last > :last-child {
+  margin-bottom: 0;
+}
+.tb-entry-example p,
+.tb-entry-example li:not(:has(p, ul, ol)) {
+  /* A sentence and its translation are lines of one paragraph. */
+  white-space: pre-line;
+}
+.tb-entry-example-first > p:first-child > strong:first-child {
+  font-size: var(--tb-size-small);
+  font-weight: 600;
+  color: var(--tb-muted);
+}
+.tb-entry .tb-entry-translation {
+  font-size: calc(12.5px * var(--tb-text-scale));
+  color: var(--tb-muted);
+}
+.tb-markdown-card:has(.tb-entry-example-last:last-child) {
+  padding-bottom: 10px;
+}

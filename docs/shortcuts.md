@@ -55,11 +55,11 @@ Accept all and Explain all are buttons.
 
 ## Formula
 
-⌘C copies in the form chosen in the tool's settings (Tools → Formula to LaTeX → Copy as): plain LaTeX, `$…$` or `$$…$$`. The menu beside the Copy button copies any of the three.
+⌘C copies in the form chosen in the tool's settings (Tools → Formula to LaTeX → Copy as): plain LaTeX, `$…$` or `$$…$$`. The buttons under the LaTeX copy any of the three.
 
 ## Extract table
 
-⌘C copies every table in the form chosen in the tool's settings (Tools → Extract table → Copy as): tab-separated values, which paste into separate cells in Numbers, Excel and Google Sheets, or Markdown, CSV or LaTeX. **Copy as** above the table copies in any of the four.
+⌘C copies every table in the form chosen in the tool's settings (Tools → Extract table → Copy as): tab-separated values, which paste into separate cells in Numbers, Excel and Google Sheets, or Markdown, CSV or LaTeX. The buttons under the table copy in any of the four.
 
 ## Menus
 

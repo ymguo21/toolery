@@ -274,6 +274,22 @@ describe("reading aloud", () => {
     expect(h.actions("speak")[0]!.payload).toEqual({ text: "morning" });
   });
 
+  it("shows Stop on the toolbar only while selected text is read, which no button beside the texts stops", () => {
+    const h = mount(startTranslateView);
+    h.push(snapshot({ props: { ...props, source: "Good morning all" }, actions }));
+    translated().click();
+    expect(cmd("speak")).toBeNull();
+    translated().click();
+    const input = root.querySelector<HTMLTextAreaElement>(".tb-source-input")!;
+    input.focus();
+    input.setSelectionRange(5, 12);
+    key("s", { mod: true, alt: true, target: input });
+    expect(h.commands()?.commands.find((c) => c.id === "speak")).toMatchObject({ label: "Stop reading", icon: "stop-speak" });
+    cmd("speak")!.click();
+    expect(cmd("speak")).toBeNull();
+    expect(h.actions("speak").at(-1)!.payload).toEqual({ text: "" });
+  });
+
   it("hides the buttons when the manifest does not allow speak", () => {
     const h = mount(startTranslateView);
     h.push(snapshot({ props }));

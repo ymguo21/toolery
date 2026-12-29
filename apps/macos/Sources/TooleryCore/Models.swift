@@ -323,7 +323,7 @@ public struct ToolSummary: Codable, Equatable, Sendable {
         public var use: String
     }
 
-    /// `ToolIcon`: the badge the tool asks for.
+    /// `ToolIcon`: the symbol the tool asks for, and a tint for hosts that draw one.
     public struct Icon: Codable, Equatable, Sendable {
         /// An SF Symbols name.
         public var symbol: String

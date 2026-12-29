@@ -8,7 +8,6 @@ const en = {
   copyInlineShort: "Inline $…$",
   copyDisplayShort: "Display $$…$$",
   copyPlainShort: "Plain LaTeX",
-  moreCopyFormats: "More copy formats",
   showSourceImage: "Source image",
   hideSourceImage: "Hide image",
 };
@@ -20,7 +19,6 @@ const zh: typeof en = {
   copyInlineShort: "行内 $…$",
   copyDisplayShort: "独立 $$…$$",
   copyPlainShort: "纯源码",
-  moreCopyFormats: "其他复制格式",
   showSourceImage: "原图",
   hideSourceImage: "隐藏原图",
 };
