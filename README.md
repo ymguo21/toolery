@@ -19,8 +19,8 @@ Every tool runs one pipeline, **input → AI → result → follow-up**, and is 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
-    <img src="docs/images/how-it-works-light.svg" width="100%" alt="The Toolery core runs every tool through one pipeline: input (text or a screenshot), AI (your own provider), result (rendered in a panel), and follow-up (ask, revise, undo), which loops back to the result. Below it, the tools plug in: the five built-in ones (Translate, English grammar, Formula → LaTeX, Explain and Extract table) and your own tools, each a folder with a tool.json.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.webp">
+    <img src="docs/images/how-it-works-light.webp" width="100%" alt="The Toolery core drawn as a small console. Its screen shows the pipeline every tool runs through: input (text or a screenshot), AI (your own provider), result (rendered in a panel) and follow-up (ask, revise, undo), which goes back to the result. Below the screen is a key for each tool: the five built-in ones (Translate, English grammar, Formula → LaTeX, Explain and Extract table) and a blue one for your own.">
   </picture>
 </p>
 
