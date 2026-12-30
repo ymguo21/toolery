@@ -76,5 +76,5 @@ CARD_VIEW = dict(frame=(1280, 640), scale=1.5, samples=128, turn=-28, elevation=
 PICTURES = {
     "light": dict(file="how-it-works-light.webp", theme="light", screen="light", view=FIGURE_VIEW),
     "dark": dict(file="how-it-works-dark.webp", theme="dark", screen="dark", view=FIGURE_VIEW),
-    "social": dict(file="social-preview.png", theme="light", screen="dark", view=CARD_VIEW),
+    "social": dict(file="social-preview.png", theme="light", screen="light", view=CARD_VIEW),
 }

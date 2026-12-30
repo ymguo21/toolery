@@ -5,7 +5,7 @@
 """Draws the README's how-it-works picture, light and dark, and the repository's social preview.
 
     uv run make-diagram.py                        all three, into docs/images
-    uv run make-diagram.py social --screen light  one of them, here with the light screen
+    uv run make-diagram.py social --screen dark   one of them, here with the dark screen
 
 README.md in this folder says what it needs. design.py has the words, colours and camera.
 """

@@ -31,7 +31,7 @@ Then, in this folder:
 ```sh
 uv run make-diagram.py                          # all three
 uv run make-diagram.py light                    # only one: light, dark or social
-uv run make-diagram.py social --screen light    # with the light screen instead of the dark one, or the other way round
+uv run make-diagram.py social --screen dark     # with the dark screen instead of the light one, or the other way round
 uv run make-diagram.py dark --out /tmp/try      # into another folder
 ```
 
